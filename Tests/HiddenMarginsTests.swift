@@ -286,7 +286,7 @@ final class HiddenMarginsTests: XCTestCase {
     /// New, turned and redrawn pages lose their margins too, and Undo brings the old ones back.
     func testPageEditsKeepTheMarginsHidden() async throws {
         let document = document(Array(repeating: block, count: 4))
-        let (model, view, undoManager) = await shown(document)
+        let (model, view, undoManager) = await shown(document) { $0.documentMode = .organizing }
         func areEdited(_ edit: () -> Void) { undoManager.beginUndoGrouping(); edit(); undoManager.endUndoGrouping() }
         areEdited { model.rotateRight(pagesAt: [1]) }
         let turned = try XCTUnwrap(document.page(at: 1))

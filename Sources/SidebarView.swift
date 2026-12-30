@@ -12,6 +12,7 @@ enum SidebarPanel: String, CaseIterable, Identifiable {
 }
 
 /// Sidebar with page thumbnails, the document's bookmarks and its comments.
+/// In Organizing the thumbnails are in place of the page view, so they are not here as well.
 /// `onChoose` runs after a page, bookmark or comment is chosen (iOS closes its sheet there).
 /// `isColumnShown` is false while the Mac's split view hides the sidebar's column, which keeps
 /// this view alive; on iOS the sidebar is there only while it is shown.
@@ -19,12 +20,18 @@ struct SidebarView: View {
     let model: ViewerModel
     var isColumnShown = true
     var onChoose: () -> Void = {}
+    /// The panel picked, which comes back after Organizing.
     @State private var panel: SidebarPanel = .thumbnails
+
+    private var panels: [SidebarPanel] {
+        model.showsPageGrid ? [.bookmarks, .comments] : SidebarPanel.allCases
+    }
+    private var shownPanel: SidebarPanel { panels.contains(panel) ? panel : .bookmarks }
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Sidebar", selection: $panel) {
-                ForEach(SidebarPanel.allCases) { panel in
+            Picker("Sidebar", selection: Binding(get: { shownPanel }, set: { panel = $0 })) {
+                ForEach(panels) { panel in
                     Text(panel.title).tag(panel)
                 }
             }
@@ -33,7 +40,7 @@ struct SidebarView: View {
             .padding(8)
 
             // Show the panel the person picked.
-            switch panel {
+            switch shownPanel {
             case .thumbnails:
                 ThumbnailList(model: model, isColumnShown: isColumnShown, onChoose: onChoose)
             case .bookmarks:

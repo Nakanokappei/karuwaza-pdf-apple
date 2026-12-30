@@ -2,7 +2,7 @@ import PDFKit
 import XCTest
 @testable import KaruwazaPDF
 
-/// What each mode (Viewing, Reviewing, Editing) lets be done, and what the file's permissions let
+/// What each mode (Viewing, Reviewing, Editing, Organizing) lets be done, and what the file's permissions let
 /// be chosen (DocumentMode.swift).
 @MainActor
 final class DocumentModeTests: XCTestCase {
@@ -26,11 +26,11 @@ final class DocumentModeTests: XCTestCase {
 
     // MARK: - Opening
 
-    func testAPDFOpensInViewingAndANewDocumentInEditing() {
+    func testAPDFOpensInViewingAndANewDocumentInOrganizing() {
         let pdf = ViewerModel(document: Fixtures.document(pages: [{ _ in }]))
         XCTAssertEqual(pdf.documentMode, .viewing)
         let new = ViewerModel(document: PDFDocument())
-        XCTAssertEqual(new.documentMode, .editing, "a document with no pages starts where pages can be put in")
+        XCTAssertEqual(new.documentMode, .organizing, "a document with no pages starts where pages can be put in")
     }
 
     // MARK: - Each mode
@@ -85,16 +85,27 @@ final class DocumentModeTests: XCTestCase {
         XCTAssertEqual(textFieldValue(document), "Hanako", "the form is not cleared")
     }
 
-    func testEditingChangesPagesAnnotationsAndTheDocumentButNotTheForm() throws {
+    func testEditingChangesAnnotationsAndTheDocumentButNeitherPagesNorTheForm() throws {
         let (model, undoManager, document) = model(in: .editing)
         let page = try XCTUnwrap(document.page(at: 0))
         XCTAssertFalse(model.canFillForms)
         XCTAssertNil(model.fillInPlacement)
         XCTAssertTrue(model.canAnnotate)
         XCTAssertTrue(model.canEditDocument)
+        XCTAssertFalse(model.canOrganizePages)
 
         Fixtures.asOneStep(undoManager) { model.rotateRight(pagesAt: [0]) }
-        XCTAssertEqual(page.rotation, 90)
+        XCTAssertEqual(page.rotation, 0, "rotating is Organizing's")
+        let redrawn = PDFPage()
+        Fixtures.asOneStep(undoManager) {
+            model.apply(.replace([PageReplacement(old: page, new: redrawn)]), actionName: "Replace")
+        }
+        XCTAssertTrue(document.page(at: 0) === redrawn, "what is on the page is Editing's")
+        undoManager.undo()
+        var info = model.documentInfo
+        info.title = "Changed"
+        Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
+        XCTAssertEqual(model.documentInfo.title, "Changed")
         var added = false
         Fixtures.asOneStep(undoManager) { added = self.addSquare(model, on: page) }
         XCTAssertTrue(added)
@@ -104,12 +115,58 @@ final class DocumentModeTests: XCTestCase {
         XCTAssertEqual(textFieldValue(document), "Hanako", "the form is filled in Viewing only")
     }
 
-    /// The tools on the thumbnails that change pages do nothing outside Editing.
-    func testThumbnailToolsAreRefusedOutsideEditing() {
+    func testOrganizingChangesThePagesOnly() throws {
+        let (model, undoManager, document) = model(in: .organizing)
+        let page = try XCTUnwrap(document.page(at: 0))
+        XCTAssertFalse(model.canFillForms)
+        XCTAssertNil(model.fillInPlacement)
+        XCTAssertFalse(model.canAnnotate)
+        XCTAssertFalse(model.canEditDocument)
+        XCTAssertTrue(model.showsPageGrid)
+
+        Fixtures.asOneStep(undoManager) { model.rotateRight(pagesAt: [0]) }
+        XCTAssertEqual(page.rotation, 90)
+        Fixtures.asOneStep(undoManager) { model.insertBlankPage(inGap: 1) }
+        XCTAssertEqual(document.pageCount, 2)
+        Fixtures.asOneStep(undoManager) { model.movePage(from: 1, to: 0) }
+        XCTAssertTrue(document.page(at: 1) === page)
+        Fixtures.asOneStep(undoManager) { model.deletePages(at: [0]) }
+        XCTAssertEqual(document.pageCount, 1)
+
+        let revision = model.revision
+        Fixtures.asOneStep(undoManager) {
+            model.apply(.replace([PageReplacement(old: page, new: PDFPage())]), actionName: "Replace")
+        }
+        XCTAssertTrue(document.page(at: 0) === page, "what is on the page stays")
+        var added = true
+        Fixtures.asOneStep(undoManager) { added = self.addSquare(model, on: page) }
+        XCTAssertFalse(added, "no annotation")
+        var info = model.documentInfo
+        info.title = "Changed"
+        Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
+        XCTAssertNotEqual(model.documentInfo.title, "Changed", "no Document Info")
+        XCTAssertEqual(model.revision, revision)
+    }
+
+    /// A page command runs at once in Organizing, waits for the person's answer in Editing, and
+    /// does nothing in the other modes.
+    func testPageCommandsAskForOrganizingInEditingOnly() throws {
+        for mode in DocumentMode.allCases {
+            let (model, undoManager, document) = model(in: mode)
+            let page = try XCTUnwrap(document.page(at: 0))
+            Fixtures.asOneStep(undoManager) { model.inOrganizing { model.rotateRight(pagesAt: [0]) } }
+            XCTAssertEqual(page.rotation, mode == .organizing ? 90 : 0, mode.rawValue)
+            XCTAssertEqual(model.pageCommandToAskAbout != nil, mode == .editing, mode.rawValue)
+            XCTAssertEqual(model.canChoosePageCommands, mode == .editing || mode == .organizing, mode.rawValue)
+        }
+    }
+
+    /// The tools on the thumbnails that change pages do nothing outside Organizing.
+    func testThumbnailToolsAreRefusedOutsideOrganizing() {
         let document = Fixtures.document(pages: [{ _ in }, { _ in }, { _ in }])
         let (model, undoManager) = Fixtures.model(for: document)
         let pages = (0..<3).map { document.page(at: $0) }
-        for mode in [DocumentMode.viewing, .reviewing] {
+        for mode in [DocumentMode.viewing, .reviewing, .editing] {
             model.choose(mode)
             Fixtures.asOneStep(undoManager) {
                 model.movePages(at: [0, 1], toGap: 3)
@@ -162,11 +219,12 @@ final class DocumentModeTests: XCTestCase {
         XCTAssertFalse(model.isBookmarked(pageAt: 0))
     }
 
-    /// A change made in Editing can still be undone and redone after going back to Viewing.
+    /// Changes made in Organizing and Editing can still be undone and redone after going back to Viewing.
     func testUndoAndRedoWorkInEveryMode() throws {
-        let (model, undoManager, document) = model(in: .editing)
+        let (model, undoManager, document) = model(in: .organizing)
         let page = try XCTUnwrap(document.page(at: 0))
         Fixtures.asOneStep(undoManager) { model.rotateRight(pagesAt: [0]) }
+        model.choose(.editing)
         Fixtures.asOneStep(undoManager) { _ = self.addSquare(model, on: page) }
         model.choose(.viewing)
 
@@ -195,6 +253,7 @@ final class DocumentModeTests: XCTestCase {
         XCTAssertTrue(model.permits(.viewing))
         XCTAssertFalse(model.permits(.reviewing))
         XCTAssertFalse(model.permits(.editing))
+        XCTAssertFalse(model.permits(.organizing))
         model.choose(.editing)
         XCTAssertEqual(model.documentMode, .viewing, "a forbidden mode is not chosen")
 
@@ -210,6 +269,20 @@ final class DocumentModeTests: XCTestCase {
         XCTAssertFalse(commentable.permits(.editing))
         commentable.choose(.reviewing)
         XCTAssertEqual(commentable.documentMode, .reviewing)
+
+        // Page assembly allowed but no other change: Organizing, but not Editing.
+        let assemblyOnly = PDFAccessPermissions.allowsDocumentAssembly.rawValue
+            | PDFAccessPermissions.allowsContentAccessibility.rawValue
+        let assemblyData = Fixtures.document(pages: [{ _ in }]).dataRepresentation(options: [
+            PDFDocumentWriteOption.ownerPasswordOption: "owner",
+            PDFDocumentWriteOption.accessPermissionsOption: assemblyOnly,
+        ])!
+        let assemblable = ViewerModel(document: PDFDocument(data: assemblyData)!)
+        XCTAssertTrue(assemblable.permits(.organizing))
+        XCTAssertFalse(assemblable.permits(.editing))
+        assemblable.choose(.organizing)
+        assemblable.rotateRight(pagesAt: [0])
+        XCTAssertEqual(assemblable.document.page(at: 0)?.rotation, 90)
 
         // The permissions password lifts the restriction.
         XCTAssertTrue(commentable.unlockPermissions(password: "owner"))

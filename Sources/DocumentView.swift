@@ -19,6 +19,8 @@ struct DocumentView: View {
     @State private var sidebarVisibility: NavigationSplitViewVisibility = .all
     /// The sidebar as it was before Focus, which hides it.
     @State private var sidebarVisibilityBeforeFocus: NavigationSplitViewVisibility = .all
+    /// The sidebar as it was before Organizing, which hides it too.
+    @State private var sidebarVisibilityBeforeOrganizing: NavigationSplitViewVisibility = .all
     /// Puts the window into Focus or takes it out (`TabbedWindowController.setFocus`).
     @Environment(\.setsWindowFocus) private var setsWindowFocus
     #else
@@ -30,6 +32,10 @@ struct DocumentView: View {
     @State private var windowWidth: CGFloat = .infinity
     /// Whether the sidebar sheet is up in a narrow window (iPhone).
     @State private var isSidebarPresented = false
+    /// Whether the column was shown before Organizing, which hides it.
+    @State private var wasSidebarColumnShown = true
+    /// The page command to run once the sidebar sheet it was chosen in has gone.
+    @State private var commandAfterSidebar: (@MainActor () -> Void)?
     /// Measured height of the floating bar of page controls and the tool strip above it, which the
     /// pages keep free at their end.
     @State private var touchControlBarHeight: CGFloat = 0
@@ -421,6 +427,10 @@ struct DocumentView: View {
             .onChange(of: undoManager) { _, manager in model.undoManager = manager }
             .onChange(of: fileURL) { _, url in model.fileURL = url }
             .modifier(PageFilePanels(model: model, isOnTop: !isSidebarShownAsSheet))
+            .modifier(OrganizingQuestion(model: model, isOnTop: !isSidebarShownAsSheet) { command in
+                model.choose(.organizing)
+                command()
+            })
             .sheet(item: commentEditorBinding(fromSidebar: false)) { editing in
                 CommentEditor(model: model, annotation: editing.annotation)
                     .holdsInput()
@@ -440,6 +450,17 @@ struct DocumentView: View {
             // window, which the sidebar sheet would cover, so the sheet steps aside.
             .onChange(of: model.isRecognizingText || model.textRecognitionNotice != nil) { _, isShowing in
                 if isShowing { isSidebarPresented = false }
+            }
+            // Organizing shows the thumbnails in the window: the sheet steps aside, and the column
+            // makes room and comes back as it was.
+            .onChange(of: model.showsPageGrid) { _, isShown in
+                if isShown {
+                    isSidebarPresented = false
+                    wasSidebarColumnShown = isSidebarColumnShown
+                    isSidebarColumnShown = false
+                } else {
+                    isSidebarColumnShown = wasSidebarColumnShown
+                }
             }
             // The window widened (iPad multitasking) while the sheet was up: the sidebar moves
             // into its column, so the sheet goes away rather than linger over the split view.
@@ -525,6 +546,18 @@ struct DocumentView: View {
             }
             setsWindowFocus?(isInFocus)
         }
+        .onChange(of: model.showsPageGrid) { _, isShown in
+            // The thumbnails take the sidebar's room, and it comes back as it was. In Focus it is
+            // hidden already, so what comes back after Focus is changed instead.
+            let sidebar = model.isInFocus ? $sidebarVisibilityBeforeFocus : $sidebarVisibility
+            if isShown {
+                sidebarVisibilityBeforeOrganizing = sidebar.wrappedValue
+                sidebar.wrappedValue = .detailOnly
+            } else {
+                sidebar.wrappedValue = sidebarVisibilityBeforeOrganizing
+                model.returnKeysToPages()
+            }
+        }
         #else
         content
             .modifier(FocusExit(model: model))
@@ -564,8 +597,8 @@ struct DocumentView: View {
             } actions: {
                 // The same choices as in the page actions, stacked as buttons.
                 VStack {
-                    Button("Insert Pages…") { model.isChoosingPagesToInsert = true }
-                        .disabled(!model.canEditDocument)
+                    Button("Insert Pages…") { model.inOrganizing { model.isChoosingPagesToInsert = true } }
+                        .disabled(!model.canChoosePageCommands)
                     NewPageButtons(model: model)
                     #if os(iOS)
                     // The bar with Undo and Redo comes with the pages, so once the last page was
@@ -632,7 +665,10 @@ struct DocumentView: View {
         // Across the sidebar column too, as the field is as wide as the window.
         .safeAreaInset(edge: .bottom, spacing: 0) { FindFieldBackdrop(model: model) }
         .modifier(DismissedKeyboardFix(model: model))
-        .sheet(isPresented: $isSidebarPresented) {
+        .sheet(isPresented: $isSidebarPresented, onDismiss: {
+            commandAfterSidebar?()
+            commandAfterSidebar = nil
+        }) {
             NavigationStack {
                 // Choosing a page or bookmark closes the sheet to show it.
                 SidebarView(model: model) { isSidebarPresented = false }
@@ -651,6 +687,11 @@ struct DocumentView: View {
                     }
                     // The same goes for the file panels of the thumbnails' page actions.
                     .modifier(PageFilePanels(model: model, isOnTop: true))
+                    // Changing to Organizing closes the sheet, and a file panel can open only then.
+                    .modifier(OrganizingQuestion(model: model, isOnTop: true) { command in
+                        commandAfterSidebar = command
+                        model.choose(.organizing)
+                    })
             }
             .presentationDetents([.medium, .large])
         }
@@ -660,10 +701,10 @@ struct DocumentView: View {
     /// The page view itself; on iOS it is told the height of the bars over its end.
     private var pages: PDFKitView {
         #if os(iOS)
-        PDFKitView(model: model, touchControlBarHeight: touchControlBarHeight
+        PDFKitView(model: model, isHidden: model.showsPageGrid, touchControlBarHeight: touchControlBarHeight
                    + (showsStatusBar && !model.isInFocus ? statusBarHeight : 0))
         #else
-        PDFKitView(model: model)
+        PDFKitView(model: model, isHidden: model.showsPageGrid)
         #endif
     }
 
@@ -674,10 +715,10 @@ struct DocumentView: View {
     /// The pages with Find and the page controls.
     private var pageView: some View {
         // Focus shows the pages only (Focus.swift).
-        RulerFrame(model: model, isShown: showsRuler && !model.isInFocus) {
+        RulerFrame(model: model, isShown: showsRuler && !model.isInFocus && !model.showsPageGrid) {
             pages
                 // Below the layers of the tools, which take the clicks while one is picked.
-                .overlay { PageBookmarkMarks(model: model) }
+                .overlay { if !model.showsPageGrid { PageBookmarkMarks(model: model) } }
                 .overlay {
                     // Marking Black Out areas takes drags first; otherwise a drawing tool takes
                     // taps and drags, and Select Text leaves them to PDFKit.
@@ -685,6 +726,7 @@ struct DocumentView: View {
                         BlackOutCanvas(model: model)
                     } else {
                         switch model.annotationTool {
+                        case _ where model.showsPageGrid: EmptyView()
                         case .selectText: ArrowGoneToRing(model: model).allowsHitTesting(false)
                         case .selectAnnotation: AnnotationSelectionCanvas(model: model)
                         default: AnnotationCanvas(model: model)
@@ -692,6 +734,11 @@ struct DocumentView: View {
                     }
                 }
                 .ignoresSafeArea(edges: .bottom)
+        }
+        // Organizing shows all pages as thumbnails. The page view stays behind them, hidden, so
+        // that it keeps its place and zoom.
+        .overlay {
+            if model.showsPageGrid { ThumbnailList(model: model, isPageGrid: true) }
         }
         #if os(iOS)
         .searchable(text: $model.findText, isPresented: $model.isFindFieldOpen, prompt: "Find")
@@ -772,7 +819,7 @@ struct DocumentView: View {
                     .disabled(!model.canGoToNextPage)
             }
             FindStatus(model: model, isMatchCountShort: isMatchCountShort)
-            annotateMenu
+            annotateMenu.disabled(model.showsPageGrid)
             if isTypingPageNumber {
                 Button("Go to Page", systemImage: "checkmark") {
                     pageNumberField.jump()
@@ -840,6 +887,7 @@ struct DocumentView: View {
                 Menu("Page Display", systemImage: model.pageLayout.systemImage) {
                     PageDisplayOptions(model: model)
                     Button("Actual Size", systemImage: "1.magnifyingglass") { model.zoomToActualSize() }
+                        .disabled(model.showsPageGrid)
                 }
                 Divider()
             }

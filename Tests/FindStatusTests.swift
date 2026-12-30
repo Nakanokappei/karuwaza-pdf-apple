@@ -87,7 +87,7 @@ final class FindStatusTests: XCTestCase {
         let document = Fixtures.document(pages: ["apple", "apple", "pear", "apple"].map { word in
             { Fixtures.drawText(word, in: $0) }
         })
-        let (model, undoManager) = Fixtures.model(for: document)
+        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
         let view = PDFView(frame: CGRect(x: 0, y: 0, width: 400, height: 500))
         view.document = document
         model.attach(view)
@@ -120,6 +120,7 @@ final class FindStatusTests: XCTestCase {
         expect([pages[3], pages[0], pages[1]], current: 2, "another page moved before it")
         undoManager.undo()
 
+        model.choose(.editing)
         // Swapped for pages with and without the word, as Recognize Text and Black Out do.
         let words = Fixtures.document(pages: [{ Fixtures.drawText("apple", in: $0) }, { Fixtures.drawText("plum", in: $0) }])
         let (withWord, without) = (try XCTUnwrap(words.page(at: 0)), try XCTUnwrap(words.page(at: 1)))
@@ -133,7 +134,7 @@ final class FindStatusTests: XCTestCase {
     /// With every match gone the search says so, and Undo brings the matches back.
     func testNoMatchesLeftAfterAPageEdit() {
         let document = Fixtures.document(pages: [{ Fixtures.drawText("apple", in: $0) }, { Fixtures.drawText("pear", in: $0) }])
-        let (model, undoManager) = Fixtures.model(for: document)
+        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
         model.findText = "apple"
         model.find()
         Fixtures.asOneStep(undoManager) { model.deletePages(at: [0]) }

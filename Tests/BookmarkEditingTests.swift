@@ -150,7 +150,7 @@ final class BookmarkEditingTests: XCTestCase {
 
     func testMarksFollowMovedAndDeletedPages() throws {
         let document = Fixtures.document(pages: [{ _ in }, { _ in }, { _ in }])
-        let (model, undoManager) = Fixtures.model(for: document)
+        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
         Fixtures.asOneStep(undoManager) { model.toggleBookmark(forPageAt: 2) }
         Fixtures.asOneStep(undoManager) { model.movePage(from: 2, to: 0) }
         XCTAssertEqual(bookmarkedPages(in: model), [0])

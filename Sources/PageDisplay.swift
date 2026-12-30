@@ -138,6 +138,12 @@ struct PageDisplayOptions: View {
     @AppStorage(ViewerModel.showsRulerKey) private var showsRuler = false
 
     var body: some View {
+        // The page view is hidden in Organizing.
+        Group { options }.disabled(model.showsPageGrid)
+    }
+
+    @ViewBuilder
+    private var options: some View {
         Picker("Page Layout", selection: $model.pageLayout) {
             ForEach(PageLayout.allCases) { layout in
                 Label(layout.title, systemImage: layout.systemImage).tag(layout)

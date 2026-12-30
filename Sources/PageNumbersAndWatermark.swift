@@ -195,7 +195,7 @@ extension ViewerModel {
         guard canAddPageNumbersAndWatermark else { return }
         // The text goes in by swapping pages, so a document that forbids page changes is turned
         // down before the sheet is filled in, as Black Out is.
-        guard permitsChangingPages() else { return }
+        guard permitsRedrawingPages() else { return }
         pageNumbersAndWatermarkOptions = PageNumbersAndWatermarkOptions(
             pages: selectedPageIndices.isEmpty ? .allPages : .selectedPages)
     }

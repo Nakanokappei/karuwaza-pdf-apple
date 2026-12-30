@@ -1,6 +1,66 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Change and Continue" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り替えて続ける"
+          }
+        }
+      }
+    },
+    "Change to Organizing?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整理モードに切り替えますか？"
+          }
+        }
+      }
+    },
+    "Change what is on the pages, and the document" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページの中身と書類を変更する"
+          }
+        }
+      }
+    },
+    "Insert, move, rotate and delete pages" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページを挿入・移動・回転・削除する"
+          }
+        }
+      }
+    },
+    "Organizing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整理"
+          }
+        }
+      }
+    },
+    "Pages can be inserted, moved, rotated and deleted only in Organizing." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページの挿入・移動・回転・削除ができるのは、整理モードのときだけです。"
+          }
+        }
+      }
+    },
     "There are no other PDFs in this folder." : {
       "localizations" : {
         "ja" : {
@@ -4563,16 +4623,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "注釈を追加・変更する"
-          }
-        }
-      }
-    },
-    "Change pages and the document" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ページと書類を変更する"
           }
         }
       }
