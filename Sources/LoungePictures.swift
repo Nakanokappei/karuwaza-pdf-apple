@@ -174,6 +174,8 @@ struct LoungeFilePicture: View {
             ReadingProgress(fraction: file.readFraction ?? 0, widthPt: size.page.width, spokenPage: file.spokenPage)
                 .opacity(file.readFraction == nil ? 0 : 1)
             Text(verbatim: file.name)
+                // Read out before the marks on the picture above it.
+                .accessibilitySortPriority(1)
                 .font(.caption)
                 .lineLimit(2)
                 .truncationMode(.middle)

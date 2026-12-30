@@ -4,15 +4,18 @@ import SwiftUI
 // in the history.
 
 extension LoungeView {
-    /// The folders in the Lounge now: a few, or all once they are asked for.
+    /// The folders in the Lounge now: a few, or all once they are asked for. The chosen one stays with the few when
+    /// others come before it, or it would close as the last file opened from it is moved elsewhere.
     var listedFolders: [OpenedFolder] {
-        showsAllFolders ? history.folders : Array(history.folders.prefix(fewFoldersCount))
+        let all = history.folders
+        guard !showsAllFolders else { return all }
+        return all.prefix(fewFoldersCount) + all.dropFirst(fewFoldersCount).filter { $0 == chosenFolder }
     }
     /// The pinned folders are always listed.
     private var fewFoldersCount: Int { max(5, history.folders.count(where: history.isPinned)) }
 
-    /// The chosen folder while it is among those listed. One that is not, as its files went missing or
-    /// fewer folders are shown, could not be put away again, so the list of files must be back.
+    /// The chosen folder while it is among those listed. One that is not, as its files went missing,
+    /// could not be put away again, so the list of files must be back.
     var shownFolder: OpenedFolder? { listedFolders.first { $0 == chosenFolder } }
 
     /// The folder whose files are shown: the chosen one, or the one inside it that the person went into.
@@ -52,7 +55,7 @@ extension LoungeView {
                     otherPDFs(in: shown, hasOthers: !files.isEmpty)
                 }
             }
-            if history.folders.count > fewFoldersCount {
+            if showsAllFolders ? history.folders.count > fewFoldersCount : history.folders.count > listedFolders.count {
                 showAllFolders(count: history.folders.count, showsAll: $showsAllFolders)
             }
         }
@@ -63,13 +66,14 @@ extension LoungeView {
         let pinButton = Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin") {
             history.togglePin(folder)
         }
+        let shownWords = isChosen ? Text("Expanded") : Text("Collapsed")
         return row(of: folder, inside: nil) {
             Button { choose(folder) } label: {
                 LoungeFolderLabel(folder: folder, isChosen: isChosen, isPinned: isPinned)
             }
             .buttonStyle(.plain)
-            .accessibilityAddTraits(isChosen ? .isSelected : [])
-            .accessibilityValue(isPinned ? Text("Pinned") : Text(verbatim: ""))
+            // Not as selected, which is said of the files below it while some are being chosen.
+            .accessibilityValue(isPinned ? shownWords + Text(verbatim: ", ") + Text("Pinned") : shownWords)
         }
         .contextMenu {
             pinButton
@@ -545,9 +549,13 @@ private struct LoungeFolderLabel: View {
                 // the name must not take the room it then needs.
                 .frame(minWidth: Self.symbolWidthPt)
                 .fixedSize()
-                .accessibilityHidden(true)
+                // Those of the history are under a heading that says what they are. One inside another is
+                // among files.
+                .accessibilityLabel(Text("Folder"))
+                .accessibilityHidden(!isInside)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: folder.name)
+                    .accessibilitySortPriority(1)
                 #if os(iOS)
                 if !isInside, let place = folderPlaces[folder.path] {
                     Text(verbatim: place)

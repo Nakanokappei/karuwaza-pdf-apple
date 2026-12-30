@@ -73,6 +73,8 @@ private struct LoungeShelf: View {
             FirstPagePicture(file: file, isMissing: false, isOpen: openPaths.contains(file.path))
             if showsPages, let fraction = file.readFraction { ReadingProgress(fraction: fraction) }
             Text(verbatim: file.name)
+                // Read out before the mark on the picture above it.
+                .accessibilitySortPriority(1)
                 .font(.caption)
                 .lineLimit(1)
                 .truncationMode(.middle)

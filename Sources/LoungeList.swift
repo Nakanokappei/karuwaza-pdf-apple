@@ -42,7 +42,7 @@ extension LoungeView {
         VStack(alignment: .leading, spacing: 10) {
             searchFieldInItsFrame
             if isSearching {
-                conditions
+                conditionsAndResult
             } else if showsRecentSearches {
                 recentSearchList
             }
@@ -167,6 +167,8 @@ extension LoungeView {
             Divider()
             #if os(iOS)
             Button("Select Files", systemImage: "checkmark.circle") { withAnimation { isSelecting = true } }
+                // The checkmark in the symbol has it read out as chosen already (seen on iOS 26.2).
+                .accessibilityRemoveTraits(.isSelected)
             #endif
             Toggle("Show Files Not Found", isOn: $showsFilesNotFound)
             Button("Remove Files Not Found from History…", role: .destructive, action: askToRemoveFilesNotFound)

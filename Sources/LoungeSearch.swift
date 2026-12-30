@@ -70,13 +70,40 @@ extension LoungeView {
             #endif
     }
 
+    /// Those listed now: more may come while documents are read, which is told below them.
+    private var foundFileCount: Int { listedFiles.count + listedOtherPDFs.count + filesFoundByText.count }
+
+    /// What a search has come to, which is told anew when any of it changes.
+    private struct SearchResult: Equatable {
+        let words: String
+        let count: Int
+        /// Whether nothing more is going to be found.
+        let isComplete: Bool
+    }
+
+    private var searchResult: SearchResult {
+        SearchResult(words: searchText, count: foundFileCount,
+                     isComplete: !isReadingDocuments && (!searchedWords.areInDocuments || textSearch.foundWords == searchedWords))
+    }
+
+    /// The conditions, and how many files were found read out once the search has come to rest: VoiceOver stays in
+    /// the search field while the list changes below it.
+    var conditionsAndResult: some View {
+        conditions.task(id: searchResult) {
+            // Not over the letters being typed, which VoiceOver reads out as well.
+            guard searchResult.isComplete, (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            let count = foundFileCount
+            AccessibilityNotification.Announcement(count > 0 ? String(localized: "\(count) Files Found") : String(localized: "No Files Found")).post()
+        }
+    }
+
     var hasConditions: Bool { searchedFolder != nil || searchedPeriod != .anyTime }
 
     func clearConditions() { (searchedFolder, searchedPeriod) = (nil, .anyTime) }
 
     /// What narrows a search down, under the search field while there is one. The star's filter is
     /// above the field already.
-    var conditions: some View {
+    private var conditions: some View {
         // Those with something in them, and the one chosen, which has to stay to be put away. One from a
         // recent search may not be in the history any more.
         let found = Set((files(words: searchedWords.all, in: nil) + filesFoundByText(in: nil)).map(\.folder))
@@ -102,8 +129,7 @@ extension LoungeView {
         }
         let clearButton = Button("Clear Conditions", action: clearConditions)
             .buttonStyle(.borderless)
-        // Those listed now: more may come while documents are read, which is told below them.
-        let count = listedFiles.count + listedOtherPDFs.count + filesFoundByText.count
+        let count = foundFileCount
         let countFound = Text("\(count) Files Found")
             .foregroundStyle(.secondary)
             .monospacedDigit()
@@ -506,6 +532,8 @@ private struct LoungeSearchField: View {
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             TextField("Search by Name, Folder, Memo, or Text", text: $text)
+                // In a list the words in the empty field do not name it, and are gone once something is typed.
+                .accessibilityLabel(Text("Find"))
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
                 // Not `onMoveCommand`, which never comes from a text field (seen on macOS 26).

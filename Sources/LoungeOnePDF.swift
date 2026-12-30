@@ -50,11 +50,10 @@ struct LoungeOnePDFSheet: View {
                     ForEach(files) { file in
                         row(of: file)
                             #if os(macOS)
-                            // Also without dragging: for the keyboard and VoiceOver.
-                            .contextMenu {
-                                moveButton("Move Up", file, by: -1)
-                                moveButton("Move Down", file, by: 1)
-                            }
+                            // Also without dragging: for the keyboard and VoiceOver, which says of actions that they
+                            // are there, but not of a menu.
+                            .contextMenu { moveButtons(file) }
+                            .accessibilityActions { moveButtons(file) }
                             #endif
                     }
                     .onMove { files.move(fromOffsets: $0, toOffset: $1) }
@@ -107,6 +106,12 @@ struct LoungeOnePDFSheet: View {
     }
 
     #if os(macOS)
+    @ViewBuilder
+    private func moveButtons(_ file: OpenedFile) -> some View {
+        moveButton("Move Up", file, by: -1)
+        moveButton("Move Down", file, by: 1)
+    }
+
     private func moveButton(_ title: LocalizedStringKey, _ file: OpenedFile, by step: Int) -> some View {
         let index = files.firstIndex { $0.id == file.id } ?? 0
         return Button(title) { files.swapAt(index, index + step) }
