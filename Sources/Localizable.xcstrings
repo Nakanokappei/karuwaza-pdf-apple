@@ -7920,6 +7920,36 @@
           }
         }
       }
+    },
+    "Reading from GitHub" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub から読み込み中"
+          }
+        }
+      }
+    },
+    "Category: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分類: %@"
+          }
+        }
+      }
+    },
+    "Author: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "投稿者: %@"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

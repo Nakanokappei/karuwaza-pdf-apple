@@ -49,12 +49,15 @@ struct GitHubListSheet<Item: Decodable & Sendable, Entry, Sections: View>: View 
                 unavailable(words.none, reason: Text(words.noneReason))
             } else {
                 ProgressView()
+                    .accessibilityLabel("Reading from GitHub")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .task {
             await list.load()
             isLoaded = true
+            // Said aloud, as the reason comes after the sheet has opened, and above an earlier list.
+            if let failure = list.failure { AccessibilityNotification.Announcement(failure.reason).post() }
         }
     }
 

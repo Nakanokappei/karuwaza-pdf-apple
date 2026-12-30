@@ -33,3 +33,21 @@ Raising the version or the build always raises every store's number. The Microso
 1. Change `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml` by the table above.
 2. Run `xcodegen generate`.
 3. Run `VersionNumberTests`, which fails when the two do not match.
+
+## Publishing a release on GitHub
+
+The app's Release Notes sheet shows this repository's releases, so publishing one is how people learn what changed. Everyone can read it at once: check the draft first.
+
+1. Raise the version as above, and push the commit to `main`.
+2. For a Mac app to download, run `scripts/build-mac-for-distribution.sh` and then `scripts/notarize-mac-dmg.sh`.
+3. Make a draft for that commit. The tag is `v` and the version, such as `v1.2.3`: the app takes the version from it, and marks the one in use by it. The app does not show drafts.
+
+   ```sh
+   gh release create v1.2.3 --draft --target "$(git rev-parse HEAD)" --title "Karuwaza PDF 1.2.3" --notes-file notes.md
+   ```
+
+   Add `--prerelease` for versions before 1.0.0, and the disk image at the end of the command if there is one.
+4. Read the draft on GitHub, and publish it there.
+5. Open Release Notes in the app. It asks GitHub at most once an hour, so a list it has just read may still lack the new version.
+
+The notes are in English, and begin with what a person can do now that they could not before. The app shows headings, lists, paragraphs, bold and links. It leaves out pictures and HTML, and shows tables and code as plain paragraphs, so do without them. Links open only web pages and email addresses, and must be complete: a relative one is shown as text.

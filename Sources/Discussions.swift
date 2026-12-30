@@ -121,8 +121,13 @@ private struct DiscussionRow: View {
 
     @ViewBuilder
     private var origin: some View {
-        if let category = discussion.category { Text(verbatim: category.name) }
-        if let author = discussion.author { Text(verbatim: author.login) }
+        // Read aloud after the title, the bare names would not tell what they are.
+        if let category = discussion.category {
+            Text(verbatim: category.name).accessibilityLabel("Category: \(category.name)")
+        }
+        if let author = discussion.author {
+            Text(verbatim: author.login).accessibilityLabel("Author: \(author.login)")
+        }
     }
 
     @ViewBuilder

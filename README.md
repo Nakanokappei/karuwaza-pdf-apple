@@ -52,7 +52,7 @@ This repository is for the Apple platforms. The current version is 0.4.0, still 
 
 ## Internet connection
 
-The app connects to the internet for two things: when you open Release Notes, it reads this repository's releases, and when you open Discussions, the list of its discussions. It reads each from `api.github.com`, at most once an hour, and keeps the answer on the device. It does not connect at launch or in the background. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages open in your browser.
+The app connects to the internet for two things: when you open Release Notes, it reads this repository's releases, and when you open Discussions, the list of its discussions. It reads each from `api.github.com`, at most once an hour, and keeps the answer on the device. It does not connect at launch or in the background. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages, and the discussions themselves, open in your browser.
 
 ## Building
 
