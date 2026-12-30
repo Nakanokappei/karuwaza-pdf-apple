@@ -6,7 +6,7 @@ Karuwaza PDF is built on Apple's PDFKit. PDFKit and Core Graphics parse, draw an
 
 Adobe Acrobat is a reference point for which features a PDF editor should have. This project is not affiliated with or endorsed by Adobe.
 
-This repository is for the Apple platforms. The current version is 0.4.0, still before a first release.
+This repository is for the Apple platforms. The current version is 0.5.0, still before a first release.
 
 ## Features
 
