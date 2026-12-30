@@ -250,6 +250,49 @@ final class WindowTabsTests: XCTestCase {
         XCTAssertNil(window.tabs.selectedTab)
     }
 
+    /// A window closed goes away, with what it showed: nothing in it keeps it alive.
+    func testClosedWindowGoesAway() async throws {
+        weak var controller: TabbedWindowController?
+        weak var window: NSWindow?
+        weak var tab: FileTab?
+        let url = try makeFile("a.pdf")
+        try autoreleasepool {
+            let opened = TabbedWindowController.openNewWindow()
+            let document = try open(url, in: opened)
+            (controller, window, tab) = (opened, opened.window, document.tab)
+            document.close()
+            opened.window?.close()
+        }
+        await waitUntil { controller == nil && window == nil && tab == nil }
+        XCTAssertNil(controller)
+        XCTAssertNil(window)
+        XCTAssertNil(tab)
+    }
+
+    /// So does the window of an old version, once Browse All Versions closes its document.
+    func testClosedWindowOfAnOldVersionGoesAway() async throws {
+        weak var controller: TabbedWindowController?
+        weak var window: NSWindow?
+        weak var tab: FileTab?
+        let url = try makeFile("version.pdf")
+        try autoreleasepool {
+            let version = try OldVersion(contentsOf: url, ofType: "com.adobe.pdf")
+            version.makeWindowControllers()
+            version.showWindows()
+            (controller, window, tab) = (version.tab.windowController, version.tab.windowController?.window, version.tab)
+            version.close()
+        }
+        await waitUntil { controller == nil && window == nil && tab == nil }
+        XCTAssertNil(controller)
+        XCTAssertNil(window)
+        XCTAssertNil(tab)
+    }
+
+    /// Waits for what AppKit and SwiftUI finish in their own time, for five seconds at most.
+    private func waitUntil(_ isDone: () -> Bool) async {
+        for _ in 0..<50 where !isDone() { try? await Task.sleep(for: .milliseconds(100)) }
+    }
+
     /// A document never saved moves with its changes and undo steps, stays open, and leaves the
     /// window it came from with its Lounge.
     func testNewDocumentMovesToAnotherWindow() throws {

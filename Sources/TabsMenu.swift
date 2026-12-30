@@ -10,7 +10,8 @@ import SwiftUI
 /// The button with the three lines, and the list of tabs it opens.
 struct TabsMenuButton: View {
     let tabs: WindowTabs
-    let controller: TabbedWindowController
+    /// Weak, as in `TabBar`.
+    weak var controller: TabbedWindowController?
     @State private var isShown = false
 
     var body: some View {
@@ -28,7 +29,7 @@ struct TabsMenuButton: View {
         .popover(isPresented: $isShown, arrowEdge: .bottom) {
             TabsMenuList(tabs: tabs, roomHeight: roomHeight) { tab in
                 isShown = false
-                controller.select(tab)
+                controller?.select(tab)
             }
         }
     }
@@ -36,7 +37,7 @@ struct TabsMenuButton: View {
     /// How tall the list can be: from under the tab bar to the bottom of the screen, or above the window
     /// if there is more room there, less the popover's arrow and edge.
     private var roomHeight: CGFloat {
-        guard let window = controller.window, let screen = window.screen?.visibleFrame else { return 400 }
+        guard let window = controller?.window, let screen = window.screen?.visibleFrame else { return 400 }
         let below = window.frame.maxY - tabs.barHeight - screen.minY, above = screen.maxY - window.frame.maxY
         return max(below, above) - 30
     }

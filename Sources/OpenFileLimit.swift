@@ -3,9 +3,9 @@ import AppKit
 
 /// How many files can be open at once in all windows together, a new document counting as one.
 ///
-/// The number is the one people report for Adobe Acrobat; Adobe publishes none. With this many tabs in
-/// one window the Show Tabs menu of the tab bar still lists them all on a 2560 × 1440 screen without
-/// scrolling.
+/// The number is Adobe Acrobat's, found by trying: of 60 files opened together, Acrobat 26 on the Mac
+/// opened 50 and told once that it could open no more. With this many tabs in one window the Show Tabs
+/// menu of the tab bar still lists them all on a 2560 × 1440 screen without scrolling.
 @MainActor
 enum OpenFileLimit {
     static let maximum = 50

@@ -159,6 +159,9 @@ class TabbedDocument: NSDocument {
     override func close() {
         if !isInViewingMode { tab.windowController?.remove(tab) }
         super.close()
+        // The view holds its tab. `remove` lets go of it too, but not for an old version, whose window
+        // shows it until it has closed.
+        tab.view = nil
         OpenFileLimit.closed(self)
         securityScopedURL?.stopAccessingSecurityScopedResource()
         securityScopedURL = nil

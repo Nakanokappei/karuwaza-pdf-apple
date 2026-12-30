@@ -18,7 +18,8 @@ import SwiftUI
 /// the Lounge's tab and + have their room set aside first, so they are never pushed out of the window.
 struct TabBar: View {
     let tabs: WindowTabs
-    let controller: TabbedWindowController
+    /// Weak, as the window holds this view: held back by it, a window stayed in memory after closing.
+    weak var controller: TabbedWindowController?
     @Environment(\.colorScheme) private var colorScheme
     private let dragging = TabDragging.shared
 
@@ -40,8 +41,8 @@ struct TabBar: View {
                     ForEach(tabs.fileTabs[layout.shown]) { tab in
                         FileTabView(tab: tab, isSelected: tabs.selectedTab === tab,
                                     width: layout.tabWidth,
-                                    select: { controller.select(tab) },
-                                    close: { controller.close(tab) })
+                                    select: { controller?.select(tab) },
+                                    close: { controller?.close(tab) })
                             // The tab being dragged stays in its place, faint, until it is dropped.
                             .opacity(dragging.draggedTab === tab ? 0.4 : 1)
                     }
@@ -50,7 +51,7 @@ struct TabBar: View {
                             .frame(width: Self.tabsMenuWidth, height: tabs.barHeight)
                     }
                     LoungeTabView(isSelected: tabs.selectedTab == nil, width: Self.loungeTabWidth) {
-                        controller.select(nil)
+                        controller?.select(nil)
                     }
                     newTabButton
                 }
@@ -136,7 +137,7 @@ struct TabBar: View {
     /// +: the Open panel. The files chosen become new tabs of this window, left of the Lounge's tab.
     private var newTabButton: some View {
         Button {
-            controller.openInNewTab()
+            controller?.openInNewTab()
         } label: {
             Image(systemName: "plus")
                 .font(.system(size: 12, weight: .medium))
