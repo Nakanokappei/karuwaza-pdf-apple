@@ -6,7 +6,7 @@ Karuwaza PDF is built on Apple's PDFKit. PDFKit and Core Graphics parse, draw an
 
 Adobe Acrobat is a reference point for which features a PDF editor should have. This project is not affiliated with or endorsed by Adobe.
 
-This repository is for the Apple platforms. The current version is 0.3.0, still before a first release.
+This repository is for the Apple platforms. The current version is 0.4.0, still before a first release.
 
 ## Features
 
@@ -66,6 +66,8 @@ open build/dd/Build/Products/Debug/KaruwazaPDF.app
 For the iOS Simulator, use `-destination 'generic/platform=iOS Simulator'`. To run on a device, choose your own team and bundle identifier.
 
 The macOS build is signed to run locally. The Shortcuts app runs the actions only from a build signed with a Team ID.
+
+For a Mac app that other people can download, `scripts/build-mac-for-distribution.sh` makes a Release build signed with the "Developer ID Application" certificate in your keychain, and checks the signature. It does not notarize the app.
 
 ## Tests
 
