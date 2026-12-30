@@ -251,8 +251,8 @@ final class WindowTabs {
 /// not close it.
 @MainActor
 final class TabbedWindowController: NSWindowController, NSWindowDelegate {
-    /// The size a new window opens at.
-    static let defaultWindowSize = CGSize(width: 900, height: 450)
+    /// The size a new window opens at: a golden rectangle lying on its side (900 ÷ 1.618 ≈ 556).
+    static let defaultWindowSize = CGSize(width: 900, height: 556)
     /// The open windows; AppKit does not keep a window controller alive.
     static var openControllers: [TabbedWindowController] {
         get { OpenDocuments.shared.windowControllers }

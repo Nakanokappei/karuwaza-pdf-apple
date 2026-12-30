@@ -21,7 +21,11 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nakanokappei.KaruwazaPDF
-        PRODUCT_NAME: KaruwazaPDF
+        # The name people see: in the menu bar, the Dock and the Finder (Karuwaza PDF.app). The module and
+        # the executable keep the name without a space, which Swift needs and commands are easier with.
+        PRODUCT_NAME: Karuwaza PDF
+        PRODUCT_MODULE_NAME: KaruwazaPDF
+        EXECUTABLE_NAME: KaruwazaPDF
         INFOPLIST_KEY_CFBundleDisplayName: Karuwaza PDF
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
@@ -72,7 +76,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.nakanokappei.KaruwazaPDFTests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGN_IDENTITY[sdk=macosx*]: "-"
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/KaruwazaPDF.app/Contents/MacOS/KaruwazaPDF"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Karuwaza PDF.app/Contents/MacOS/KaruwazaPDF"
         BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   KaruwazaPDF:

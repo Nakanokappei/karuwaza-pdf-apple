@@ -15,7 +15,7 @@ set -euo pipefail
 cd "${0:A:h}/.."
 output="${1:-build/distribution}"
 profile="${2:-karuwaza-notary}"
-signed_app="$output/KaruwazaPDF.xcarchive/Products/Applications/KaruwazaPDF.app"
+signed_app="$output/KaruwazaPDF.xcarchive/Products/Applications/Karuwaza PDF.app"
 [[ -d "$signed_app" ]] || { print -u2 "Run scripts/build-mac-for-distribution.sh first."; exit 1 }
 
 # Work on a copy, on the startup disk: on some external disks macOS keeps extra "._" files, which
@@ -23,7 +23,7 @@ signed_app="$output/KaruwazaPDF.xcarchive/Products/Applications/KaruwazaPDF.app"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 contents="$work/contents"
-app="$contents/KaruwazaPDF.app"
+app="$contents/Karuwaza PDF.app"
 mkdir "$contents"
 ditto "$signed_app" "$app"
 

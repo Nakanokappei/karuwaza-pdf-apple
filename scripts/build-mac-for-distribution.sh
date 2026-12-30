@@ -45,7 +45,7 @@ xcodebuild -quiet -project KaruwazaPDF.xcodeproj -scheme KaruwazaPDF -configurat
   OTHER_CODE_SIGN_FLAGS=--timestamp archive
 
 # Check what notarization asks for, so that a mistake shows here and not after the upload.
-app="$archive/Products/Applications/KaruwazaPDF.app"
+app="$archive/Products/Applications/Karuwaza PDF.app"
 codesign --verify --deep --strict "$app"
 signature=$(codesign -dvv "$app" 2>&1)
 entitlements=$(codesign -d --entitlements - --xml "$app" 2>/dev/null)

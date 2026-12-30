@@ -62,7 +62,7 @@ You need Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). `KaruwazaP
 ```sh
 xcodegen generate
 xcodebuild -project KaruwazaPDF.xcodeproj -scheme KaruwazaPDF -destination 'platform=macOS' -derivedDataPath build/dd build
-open build/dd/Build/Products/Debug/KaruwazaPDF.app
+open "build/dd/Build/Products/Debug/Karuwaza PDF.app"
 ```
 
 For the iOS Simulator, use `-destination 'generic/platform=iOS Simulator'`. To run on a device, choose your own team and bundle identifier.

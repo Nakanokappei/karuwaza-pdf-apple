@@ -928,6 +928,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
+				EXECUTABLE_NAME = KaruwazaPDF;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Karuwaza PDF";
@@ -942,7 +943,8 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nakanokappei.KaruwazaPDF;
-				PRODUCT_NAME = KaruwazaPDF;
+				PRODUCT_MODULE_NAME = KaruwazaPDF;
+				PRODUCT_NAME = "Karuwaza PDF";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
@@ -962,6 +964,7 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "-";
 				CODE_SIGN_STYLE = Automatic;
 				"ENABLE_HARDENED_RUNTIME[sdk=macosx*]" = YES;
+				EXECUTABLE_NAME = KaruwazaPDF;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "Karuwaza PDF";
@@ -976,7 +979,8 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.nakanokappei.KaruwazaPDF;
-				PRODUCT_NAME = KaruwazaPDF;
+				PRODUCT_MODULE_NAME = KaruwazaPDF;
+				PRODUCT_NAME = "Karuwaza PDF";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
@@ -1005,7 +1009,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				TARGETED_DEVICE_FAMILY = "";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KaruwazaPDF.app/Contents/MacOS/KaruwazaPDF";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Karuwaza PDF.app/Contents/MacOS/KaruwazaPDF";
 			};
 			name = Debug;
 		};
@@ -1152,7 +1156,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				TARGETED_DEVICE_FAMILY = "";
-				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/KaruwazaPDF.app/Contents/MacOS/KaruwazaPDF";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Karuwaza PDF.app/Contents/MacOS/KaruwazaPDF";
 			};
 			name = Release;
 		};
