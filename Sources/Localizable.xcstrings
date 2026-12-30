@@ -2207,6 +2207,46 @@
         }
       }
     },
+    "GitHub answered with an error (%@)." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub がエラーを返しました（%@）。"
+          }
+        }
+      }
+    },
+    "GitHub could not be reached." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub に接続できませんでした。"
+          }
+        }
+      }
+    },
+    "GitHub has been asked too often from this network. Open this again after %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このネットワークから GitHub への問い合わせが多すぎます。%@ 以降にもう一度開いてください。"
+          }
+        }
+      }
+    },
+    "GitHub has been asked too often from this network. Open this again later." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このネットワークから GitHub への問い合わせが多すぎます。しばらくしてからもう一度開いてください。"
+          }
+        }
+      }
+    },
     "Go" : {
       "localizations" : {
         "ja" : {
@@ -2254,6 +2294,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ハイライト"
+          }
+        }
+      }
+    },
+    "In Use" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中"
           }
         }
       }
@@ -2658,12 +2708,32 @@
         }
       }
     },
+    "No Release Notes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新履歴なし"
+          }
+        }
+      }
+    },
     "No text was found on the pages without text." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字のないページから文字が見つかりませんでした。"
+          }
+        }
+      }
+    },
+    "No version has been published on GitHub yet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub で公開されたバージョンはまだありません。"
           }
         }
       }
@@ -2704,6 +2774,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開く"
+          }
+        }
+      }
+    },
+    "Open on GitHub" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub で開く"
           }
         }
       }
@@ -3126,6 +3206,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "やり直す"
+          }
+        }
+      }
+    },
+    "Release Notes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新履歴"
+          }
+        }
+      }
+    },
+    "Release Notes Not Available" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新履歴を表示できません"
           }
         }
       }
@@ -3554,6 +3654,16 @@
         }
       }
     },
+    "The answer from GitHub could not be read." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub からの応答を読み取れませんでした。"
+          }
+        }
+      }
+    },
     "The file was changed elsewhere" : {
       "localizations" : {
         "ja" : {
@@ -3781,6 +3891,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "次のページには文字がないため書き出していません: %@。「文字を認識」で読み取ってから、もう一度書き出せます。"
+          }
+        }
+      }
+    },
+    "This device is not connected to the internet." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この端末はインターネットに接続されていません。"
           }
         }
       }
@@ -7679,6 +7799,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定…"
+          }
+        }
+      }
+    },
+    "These release notes were read on %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この更新履歴は %@ に読み込んだものです。"
           }
         }
       }

@@ -3,7 +3,8 @@ import PDFKit
 /// Which links in a PDF the app follows: those inside the document, and those to a web page or
 /// an email address. Anything else a link can ask for (opening a file or an app, connecting to
 /// a file server, another PDF, a script) is refused, because a PDF comes from anybody and such a
-/// link reaches outside the app on one click.
+/// link reaches outside the app on one click. Links in text from GitHub (MarkdownText.swift) keep
+/// to the same kinds of address.
 ///
 /// PDFKit reads a link's action into a class, and that class decides here, not the action's name
 /// in the file: a Launch action arrives as a web-address action whose `type` is "Launch", and
@@ -20,6 +21,11 @@ enum LinkPolicy {
     /// The kinds of address a link may open outside the app: web pages and email.
     static let openedSchemes: Set<String> = ["http", "https", "mailto"]
 
+    /// Whether an address is of a kind that may be opened outside the app.
+    static func opens(_ url: URL) -> Bool {
+        url.scheme.map { openedSchemes.contains($0.lowercased()) } ?? false
+    }
+
     /// Decides whether a link's action may be carried out.
     static func decision(for action: PDFAction) -> Decision {
         switch action {
@@ -32,8 +38,7 @@ enum LinkPolicy {
         case let link as PDFActionURL:
             // Only a web or email address is opened; file:, smb:, javascript: and the schemes
             // other apps register are not.
-            guard let url = link.url, let scheme = url.scheme?.lowercased(),
-                  openedSchemes.contains(scheme) else {
+            guard let url = link.url, opens(url) else {
                 let address = link.url?.absoluteString ?? ""
                 return .refuse(reason: String(localized: "This link was not opened: it leads to “\(address)”. Karuwaza PDF opens only web pages and email addresses from a PDF."))
             }

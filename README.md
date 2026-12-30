@@ -17,6 +17,7 @@ This repository is for the Apple platforms. The current version is 0.3.0, still 
 - Thumbnails, bookmarks and a list of comments in the sidebar
 - Tabs on the Mac: several PDFs in one window, dragged between windows, and back after Quit
 - The Lounge: the documents opened before, with stars, pins, notes, folders, an activity history, and search by name or by the text inside. This record stays on the device
+- Release Notes, opened from the Lounge: what changed in each version, read from this repository's releases
 
 **Editing pages**
 
@@ -48,6 +49,10 @@ This repository is for the Apple platforms. The current version is 0.3.0, still 
 - Existing text in a PDF cannot be edited. JavaScript in PDFs, XFA forms and PDF/A are not supported.
 - Links open only places in the document, web pages and email addresses.
 
+## Internet connection
+
+The app connects to the internet for one thing: when you open Release Notes, it reads this repository's releases from `api.github.com`, at most once an hour, and keeps the answer on the device. It does not connect at launch or in the background. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages open in your browser.
+
 ## Building
 
 You need Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). `KaruwazaPDF.xcodeproj` is generated from `project.yml`.
@@ -77,6 +82,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `KaruwazaPDFApp`, `PDFFileDocument`, `ViewerModel`, `DocumentView`, `PDFKitView` | The app, reading and saving, and the window of a document |
 | `TabbedWindow`, `TabBar`, `TabDragging`, `TabbedWindowRestoration` | Windows and tabs on the Mac |
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
+| `ReleaseNotes`, `GitHubList`, `MarkdownText` | Release Notes, and reading and keeping lists from GitHub |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
