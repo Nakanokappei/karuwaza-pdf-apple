@@ -83,7 +83,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | Files in `Sources/` | What they hold |
 |---|---|
 | `KaruwazaPDFApp`, `PDFFileDocument`, `ViewerModel`, `DocumentView`, `PDFKitView` | The app, reading and saving, and the window of a document |
-| `TabbedWindow`, `TabBar`, `TabDragging`, `TabbedWindowRestoration` | Windows and tabs on the Mac |
+| `TabbedWindow`, `TabBar`, `TabsMenu`, `TabDragging`, `TabbedWindowRestoration`, `OpenFileLimit` | Windows and tabs on the Mac |
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
 | `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
