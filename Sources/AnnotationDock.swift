@@ -55,8 +55,8 @@ struct AnnotationDockBeside: ViewModifier {
         HStack(spacing: 0) {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // Focus shows the pages only (Focus.swift), and Organizing has nothing to annotate.
-            if isOpen, !model.isInFocus, !model.showsPageGrid, let sharedWidth {
+            // Focus shows the pages only (Focus.swift).
+            if isOpen, !model.isInFocus, let sharedWidth {
                 Divider()
                 AnnotationDock(model: model, isIconColumn: AnnotationDock.isIconColumn(inWidth: sharedWidth), panels: panels)
             }

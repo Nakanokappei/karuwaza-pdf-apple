@@ -14,6 +14,9 @@ struct PageCommands: Commands {
                 Button("Rotate Left") {}.disabled(true)
                 Button("Rotate Right") {}.disabled(true)
             }
+            Divider()
+            // On the Mac it also takes files, with no document open.
+            OrganizePagesButton(model: model)
         }
     }
 }
@@ -29,32 +32,31 @@ struct PageActions: View {
     var body: some View {
         let hasPages = !pageIndices.isEmpty && pageIndices.allSatisfy { $0 < model.pageCount }
         let isOnePage = pageIndices.count == 1
-        // Changing pages is Organizing's (`inOrganizing` asks for it in Editing); extracting and
-        // exporting copies are not changes.
-        let canChange = model.canChoosePageCommands
-        Button("Rotate Left", systemImage: "rotate.left") { model.inOrganizing { model.rotateLeft(pagesAt: pageIndices) } }
+        // Changing pages and bookmarks is Editing's; extracting and exporting copies are not changes.
+        let canEdit = model.canEditDocument
+        Button("Rotate Left", systemImage: "rotate.left") { model.rotateLeft(pagesAt: pageIndices) }
             .keyboardShortcut("l", modifiers: .command)
-            .disabled(!hasPages || !canChange)
-        Button("Rotate Right", systemImage: "rotate.right") { model.inOrganizing { model.rotateRight(pagesAt: pageIndices) } }
+            .disabled(!hasPages || !canEdit)
+        Button("Rotate Right", systemImage: "rotate.right") { model.rotateRight(pagesAt: pageIndices) }
             .keyboardShortcut("r", modifiers: .command)
-            .disabled(!hasPages || !canChange)
+            .disabled(!hasPages || !canEdit)
         MacOnlyDivider()
         // Moving one step at a time makes sense for one page only; several are dragged instead.
         if isOnePage, let pageIndex = pageIndices.first {
             Button("Move Page Up", systemImage: "arrow.up") {
-                model.inOrganizing { model.movePage(from: pageIndex, to: pageIndex - 1) }
+                model.movePage(from: pageIndex, to: pageIndex - 1)
             }
-            .disabled(pageIndex == 0 || !hasPages || !canChange)
+            .disabled(pageIndex == 0 || !hasPages || !canEdit)
             Button("Move Page Down", systemImage: "arrow.down") {
-                model.inOrganizing { model.movePage(from: pageIndex, to: pageIndex + 1) }
+                model.movePage(from: pageIndex, to: pageIndex + 1)
             }
-            .disabled(pageIndex >= model.pageCount - 1 || !canChange)
+            .disabled(pageIndex >= model.pageCount - 1 || !canEdit)
             MacOnlyDivider()
         }
         TouchSubmenu("Insert", systemImage: "doc.badge.plus") {
-            Button("Insert Pages…", systemImage: "doc.badge.plus") { model.inOrganizing { model.isChoosingPagesToInsert = true } }
+            Button("Insert Pages…", systemImage: "doc.badge.plus") { model.isChoosingPagesToInsert = true }
                 .keyboardShortcut("i", modifiers: [.command, .option])
-                .disabled(!canChange)
+                .disabled(!canEdit)
             NewPageButtons(model: model)
         }
         // The same as a click on the page's top right corner, for the keyboard and for several
@@ -85,9 +87,9 @@ struct PageActions: View {
         .disabled(!hasPages || model.isLocked)
         Divider()
         Button(isOnePage ? LocalizedStringKey("Delete Page") : LocalizedStringKey("Delete Pages"), systemImage: "trash", role: .destructive) {
-            model.inOrganizing { model.deletePages(at: pageIndices) }
+            model.deletePages(at: pageIndices)
         }
-        .disabled(!model.canDeletePages(at: pageIndices) || !canChange)
+        .disabled(!model.canDeletePages(at: pageIndices) || !canEdit)
     }
 }
 
@@ -131,14 +133,14 @@ struct NewPageButtons: View {
 
     var body: some View {
         Group {
-            Button("Insert Pages from Images…", systemImage: "photo.badge.plus") { model.inOrganizing { model.isChoosingImagesToInsert = true } }
+            Button("Insert Pages from Images…", systemImage: "photo.badge.plus") { model.isChoosingImagesToInsert = true }
             #if os(iOS)
             // The photo library is where an iPhone keeps photos and camera scans.
-            Button("Insert Pages from Photos…", systemImage: "photo.on.rectangle") { model.inOrganizing { model.isChoosingPhotosToInsert = true } }
+            Button("Insert Pages from Photos…", systemImage: "photo.on.rectangle") { model.isChoosingPhotosToInsert = true }
             #endif
-            Button("Insert Blank Page", systemImage: "doc") { model.inOrganizing { model.insertBlankPage() } }
+            Button("Insert Blank Page", systemImage: "doc") { model.insertBlankPage() }
         }
-        // New pages are Organizing's.
-        .disabled(!model.canChoosePageCommands)
+        // New pages are Editing's.
+        .disabled(!model.canEditDocument)
     }
 }

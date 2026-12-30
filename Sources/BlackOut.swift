@@ -59,7 +59,7 @@ extension ViewerModel {
     /// is refused now, with the reason, rather than after the areas have been marked.
     func startBlackOut() {
         guard canBlackOut else { return }
-        guard permitsRedrawingPages() else { return }
+        guard permitsChangingPages() else { return }
         // The drawing tools would take the same drags.
         annotationTool = .selectText
         blackOutAreas = []
@@ -94,7 +94,7 @@ extension ViewerModel {
         isConfirmingBlackOut = false
         guard let areas = blackOutAreas, !areas.isEmpty else { return }
         blackOutAreas = nil
-        guard permitsRedrawingPages() else { return }
+        guard permitsChangingPages() else { return }
         // Pages in document order, each with all of its areas.
         let pages = areas.map(\.page).reduce(into: [PDFPage]()) { pages, page in
             if !pages.contains(where: { $0 === page }) { pages.append(page) }

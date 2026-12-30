@@ -22,6 +22,10 @@ struct OCRSource {
         self.isStillOpen = isStillOpen
     }
 
+    init(_ open: OpenDocument) {
+        self.init(open: open.model, name: open.name, isStillOpen: open.isStillOpen)
+    }
+
     /// Why files cannot be read.
     enum Failure: LocalizedError {
         case unreadable(fileNames: [String])

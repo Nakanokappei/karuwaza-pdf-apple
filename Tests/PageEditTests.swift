@@ -16,7 +16,7 @@ final class PageEditTests: XCTestCase {
     /// Rotate, move and delete each come back exactly with Undo.
     func testPageEditsUndo() {
         let document = threePages()
-        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let original = (0..<3).map { document.page(at: $0)! }
 
         Fixtures.asOneStep(undoManager) { model.rotateRight(pagesAt: [1]) }
@@ -41,7 +41,7 @@ final class PageEditTests: XCTestCase {
         let document = Fixtures.document(pages: ["a", "b", "c", "d", "e"].map { text in
             { Fixtures.drawText(text, in: $0) }
         })
-        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let original = (0..<5).map { document.page(at: $0)! }
         let remaining = { (0..<document.pageCount).map { document.page(at: $0)! } }
 
@@ -62,7 +62,7 @@ final class PageEditTests: XCTestCase {
     /// Rotating several pages turns only those pages, and one Undo turns them all back.
     func testRotatingSeveralPagesIsOneStep() {
         let document = threePages()
-        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document)
 
         Fixtures.asOneStep(undoManager) { model.rotateLeft(pagesAt: [0, 2]) }
         XCTAssertNotEqual(document.page(at: 0)?.rotation, 0)
@@ -270,7 +270,7 @@ final class PageEditTests: XCTestCase {
             PasswordSettings(permissionsPassword: permissionsPassword, allowsEditing: false))
         let restricted = try XCTUnwrap(PDFDocument(data: try XCTUnwrap(protected.savedData(of: threePages()))))
         XCTAssertFalse(restricted.allowsDocumentAssembly)
-        let (model, undoManager) = Fixtures.model(for: restricted, mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: restricted)
         let original = (0..<3).map { restricted.page(at: $0)! }
         let revision = model.revision
 
@@ -299,7 +299,7 @@ final class PageEditTests: XCTestCase {
     func testRotateRightOnTheTaxFormIsRefusedAndExplained() throws {
         let copy = try copyOfAssetsFile("fixtures/nta_fuyou_2024.pdf")
         let document = try XCTUnwrap(PDFDocument(url: copy))
-        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document)
         XCTAssertFalse(document.allowsDocumentAssembly)
 
         Fixtures.asOneStep(undoManager) { model.rotateRight(pagesAt: [0, 1]) }

@@ -11,13 +11,22 @@ extension LoungeView {
         var commands = LoungeFileCommands(
             preview: preview, showInfo: { fileToTellOf = $0 }, share: share, remove: remove, stopKeeping: stopKeeping,
             takeOffContinueReading: takeOffContinueReading, chooseAgain: chooseAgain, rename: startRenaming, move: move,
-            duplicate: duplicate, combine: { filesToCombine = FilesToCombine(files: $0) }, putInTrash: putInTrash,
+            duplicate: duplicate, combine: combine, putInTrash: putInTrash,
             writeMemo: startWritingMemo, removeMemo: removeMemo)
         #if os(macOS)
         commands.openAll = openAll
         commands.openAllInNewWindow = openAllInNewWindow
         #endif
         return commands
+    }
+
+    /// Combines files into one PDF in Organize & Combine Pages, in the order they have in the Lounge.
+    private func combine(_ files: [OpenedFile]) {
+        #if os(macOS)
+        OrganizePagesWindow.show(for: files)
+        #else
+        filesToCombine = FilesToCombine(files: files)
+        #endif
     }
 
     /// Where the files are now. When none is there, the person is told so.
