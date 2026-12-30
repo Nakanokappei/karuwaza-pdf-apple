@@ -77,12 +77,16 @@ final class GitHubList<Item: Decodable & Sendable> {
 
     /// - Parameters:
     ///   - name: the list's name in GitHub's API, such as "releases".
+    ///   - itemsPerPage: how many to ask for at once, 100 at most; without it GitHub gives 30. The app
+    ///     reads the first page only.
     ///   - folder: where the answer is kept.
     init(_ name: String,
+         itemsPerPage: Int? = nil,
          folder: URL = .cachesDirectory.appending(path: "GitHub", directoryHint: .isDirectory),
          transport: @escaping Transport = GitHubConnection.send,
          now: @escaping () -> Date = { .now }) {
-        url = GitHubRepository.apiURL.appending(path: name)
+        let url = GitHubRepository.apiURL.appending(path: name)
+        self.url = itemsPerPage.map { url.appending(queryItems: [URLQueryItem(name: "per_page", value: String($0))]) } ?? url
         savedAnswerURL = folder.appending(path: "\(name).plist")
         self.transport = transport
         self.now = now

@@ -6,29 +6,6 @@ import XCTest
 @MainActor
 final class ReleaseNotesTests: XCTestCase {
 
-    /// Stands in for GitHub: gives the answer it is set to and notes what it was asked.
-    private actor FakeGitHub {
-        enum Answer {
-            case response(status: Int, body: String, headers: [String: String] = [:])
-            case failure(URLError.Code)
-        }
-        private(set) var requests: [URLRequest] = []
-        private var answer: Answer
-
-        init(_ answer: Answer) { self.answer = answer }
-
-        func set(_ answer: Answer) { self.answer = answer }
-
-        func send(_ request: URLRequest) throws -> (Data, URLResponse) {
-            requests.append(request)
-            switch answer {
-            case .failure(let code): throw URLError(code)
-            case .response(let status, let body, let headers):
-                return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!)
-            }
-        }
-    }
-
     /// Two versions and a draft, with only some of the fields GitHub sends.
     private static let releases = """
         [{"id": 3, "tag_name": "v9.0.0", "name": null, "draft": true, "prerelease": false, "published_at": null, "body": null},
@@ -240,11 +217,6 @@ final class ReleaseNotesTests: XCTestCase {
         await list.load()
         await assertRequestCount(gitHub, 1)
         XCTAssertEqual(list.releases?.count, 2)
-    }
-
-    private func assertRequestCount(_ gitHub: FakeGitHub, _ expected: Int, line: UInt = #line) async {
-        let count = await gitHub.requests.count
-        XCTAssertEqual(count, expected, line: line)
     }
 
     // MARK: Markdown

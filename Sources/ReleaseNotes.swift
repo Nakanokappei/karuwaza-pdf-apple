@@ -36,55 +36,17 @@ extension GitHubList where Item == Release {
 }
 
 /// Release Notes: the versions of the app with their dates and changes, and a mark on the one in use.
-/// Opening it is what reads them from GitHub.
 struct ReleaseNotesSheet: View {
     var list = GitHubList.releaseNotes
-    /// Whether the list has been looked for since the sheet opened.
-    @State private var isLoaded = false
-    @Environment(\.dismiss) private var dismiss
 
-    private static let webURL = GitHubRepository.webURL.appending(path: "releases")
+    private static let words = GitHubListWords(
+        title: "Release Notes", symbol: "newspaper",
+        notAvailable: "Release Notes Not Available",
+        none: "No Release Notes", noneReason: "No version has been published on GitHub yet.",
+        readTime: { "These release notes were read on \($0.formatted(date: .abbreviated, time: .shortened))." })
 
     var body: some View {
-        SheetFrame("Release Notes", confirm: "Done", minimumSize: CGSize(width: 480, height: 480), hasCancel: false) {
-            dismiss()
-        } content: {
-            if let releases = list.releases, !releases.isEmpty {
-                notes(of: releases)
-            } else if let failure = list.failure, isLoaded {
-                unavailable("Release Notes Not Available", reason: Text(verbatim: failure.reason))
-            } else if isLoaded {
-                unavailable("No Release Notes", reason: Text("No version has been published on GitHub yet."))
-            } else {
-                ProgressView()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
-        .task {
-            await list.load()
-            isLoaded = true
-        }
-    }
-
-    private func notes(of releases: [Release]) -> some View {
-        Form {
-            // Above the versions: they may be older than what is published by now.
-            if let failure = list.failure, isLoaded {
-                Section {
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: failure.reason)
-                            if let time = list.readTime {
-                                Text("These release notes were read on \(time.formatted(date: .abbreviated, time: .shortened)).")
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle")
-                    }
-                    .accessibilityElement(children: .combine)
-                }
-            }
+        GitHubListSheet(words: Self.words, list: list, entries: list.releases, webURL: GitHubRepository.webURL.appending(path: "releases")) { releases in
             ForEach(releases) { release in
                 Section {
                     VStack(alignment: .leading, spacing: 12) {
@@ -94,9 +56,7 @@ struct ReleaseNotesSheet: View {
                     .padding(.vertical, 4)
                 }
             }
-            Section { linkToGitHub }
         }
-        .formStyle(.grouped)
     }
 
     private func heading(of release: Release) -> some View {
@@ -120,21 +80,5 @@ struct ReleaseNotesSheet: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-    }
-
-    private func unavailable(_ title: LocalizedStringKey, reason: Text) -> some View {
-        ContentUnavailableView {
-            Label(title, systemImage: "newspaper")
-        } description: {
-            reason
-        } actions: {
-            linkToGitHub
-        }
-        // Or the Mac's sheet, taller than this, would have its title in the middle.
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var linkToGitHub: some View {
-        Link("Open on GitHub", destination: Self.webURL)
     }
 }
