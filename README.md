@@ -68,7 +68,7 @@ For the iOS Simulator, use `-destination 'generic/platform=iOS Simulator'`. To r
 
 The macOS build is signed to run locally. The Shortcuts app runs the actions only from a build signed with a Team ID.
 
-For a Mac app that other people can download, `scripts/build-mac-for-distribution.sh` makes a Release build signed with the "Developer ID Application" certificate in your keychain, and checks the signature. It does not notarize the app.
+For a Mac app that other people can download, `scripts/build-mac-for-distribution.sh` makes a Release build signed with the "Developer ID Application" certificate in your keychain, and checks the signature. `scripts/notarize-mac-dmg.sh` then has Apple notarize the app and makes the disk image to download.
 
 ## Tests
 
