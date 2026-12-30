@@ -1,9 +1,10 @@
 import Foundation
 
 // What the app reads from its public repository on GitHub, without signing in. This is the only
-// place where the app itself connects to the internet, and it does so only when a sheet that shows
-// such a list opens: never at launch, and never in the background. The request says nothing about
-// the person or their documents; GitHub sees what any connection shows, such as the IP address.
+// place where the app itself connects to the internet, and it does so only while the Lounge, which
+// shows these lists, is before the person: never behind a document, and never in the background. The
+// request says nothing about the person or their documents; GitHub sees what any connection shows,
+// such as the IP address.
 
 /// The app's repository on GitHub.
 enum GitHubRepository {
@@ -67,12 +68,14 @@ final class GitHubList<Item: Decodable & Sendable> {
     private(set) var readTime: Date?
     /// Why the last try failed; nil after one that did not.
     private(set) var failure: GitHubFailure?
+    /// When it did.
+    @ObservationIgnored private var failureTime: Date?
 
     @ObservationIgnored private let url: URL
     @ObservationIgnored private let savedAnswerURL: URL
     @ObservationIgnored private let transport: Transport
     @ObservationIgnored private let now: () -> Date
-    /// The request on its way. It goes on when the sheet closes, so that its answer is not wasted.
+    /// The request on its way. It goes on when the Lounge closes, so that its answer is not wasted.
     @ObservationIgnored private var request: Task<Void, Never>?
 
     /// - Parameters:
@@ -92,8 +95,8 @@ final class GitHubList<Item: Decodable & Sendable> {
         self.now = now
     }
 
-    /// Has the list ready for a sheet that opens: what is kept on the device at once, and what GitHub
-    /// has now if an hour has gone by since.
+    /// Has the list ready for the Lounge: what is kept on the device at once, and what GitHub has now if
+    /// an hour has gone by since. Called each time the Lounge is shown, which can be many times a minute.
     func load() async {
         if let request { return await request.value }
         if items == nil { readSavedAnswer() }
@@ -105,11 +108,16 @@ final class GitHubList<Item: Decodable & Sendable> {
     }
 
     /// Not within an hour of the last answer, nor before the time GitHub gave when its limit was
-    /// reached. A time in the future comes from a clock that was set back, and does not count.
+    /// reached, nor for some minutes after another failure, but at once when the device was offline: then
+    /// GitHub was not asked. A time in the future comes from a clock that was set back, and does not count.
     private var shouldAskGitHub: Bool {
         if case .limitReached(until: let time?) = failure, now() < time { return false }
-        guard let readTime else { return true }
-        return !(0..<GitHubConnection.hourSeconds).contains(now().timeIntervalSince(readTime))
+        if failure != nil, failure != .offline, isWithin(GitHubConnection.failureWaitSeconds, of: failureTime) { return false }
+        return !isWithin(GitHubConnection.hourSeconds, of: readTime)
+    }
+
+    private func isWithin(_ seconds: TimeInterval, of time: Date?) -> Bool {
+        time.map { (0..<seconds).contains(now().timeIntervalSince($0)) } ?? false
     }
 
     /// Asks GitHub and keeps its answer. After a failure the items there were stay.
@@ -128,6 +136,7 @@ final class GitHubList<Item: Decodable & Sendable> {
         } catch {
             failure = .unreachable
         }
+        failureTime = failure == nil ? nil : now()
     }
 
     /// The body of GitHub's answer, if that is a list and not an error.
@@ -191,6 +200,8 @@ final class GitHubList<Item: Decodable & Sendable> {
 enum GitHubConnection {
     /// How long an answer is good for, and how long GitHub's limit lasts.
     static let hourSeconds: TimeInterval = 60 * 60
+    /// How long to leave GitHub alone after a failure.
+    static let failureWaitSeconds: TimeInterval = 5 * 60
 
     /// Keeps no cookies and no copies of its own.
     private static let session: URLSession = {
@@ -202,6 +213,8 @@ enum GitHubConnection {
     }()
 
     @Sendable static func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        try await session.data(for: request)
+        // The app that the tests run in shows a Lounge too. Tests connect to nothing.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil { throw URLError(.notConnectedToInternet) }
+        return try await session.data(for: request)
     }
 }

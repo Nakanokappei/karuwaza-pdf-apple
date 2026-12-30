@@ -93,7 +93,7 @@ final class DiscussionsTests: XCTestCase {
     }
 
     /// GitHub does not describe this list among its REST API, so it may stop. Then the earlier list stays, or
-    /// there is only the reason, beside which the sheet has the link to GitHub.
+    /// there is only the reason, beside which the Lounge has the link to GitHub.
     func testListThatGitHubNoLongerGives() async {
         let gitHub = FakeGitHub(.response(status: 404, body: #"{"message": "Not Found"}"#))
         let list = makeList(gitHub)
@@ -102,6 +102,7 @@ final class DiscussionsTests: XCTestCase {
         XCTAssertEqual(list.failure, .errorStatus(404))
 
         await gitHub.set(.response(status: 200, body: Self.discussions))
+        time += GitHubConnection.failureWaitSeconds
         await list.load()
         let readTime = time
         time += 2 * 3600

@@ -35,50 +35,64 @@ extension GitHubList where Item == Release {
     var releases: [Release]? { items?.filter { !$0.isDraft } }
 }
 
-/// Release Notes: the versions of the app with their dates and changes, and a mark on the one in use.
-struct ReleaseNotesSheet: View {
+/// Release Notes in the Lounge: the versions of the app with their dates, and a mark on the one in use.
+/// Choosing a version shows what changed in it below it, and choosing it again puts that away.
+struct ReleaseNotesSection: View {
     var list = GitHubList.releaseNotes
+    /// The versions whose changes are shown.
+    @State private var openReleases: Set<Release.ID> = []
 
     private static let words = GitHubListWords(
-        title: "Release Notes", symbol: "newspaper",
-        notAvailable: "Release Notes Not Available",
-        none: "No Release Notes", noneReason: "No version has been published on GitHub yet.",
-        readTime: { "These release notes were read on \($0.formatted(date: .abbreviated, time: .shortened))." })
+        title: "Release Notes", none: "No version has been published on GitHub yet.",
+        readTime: { "These release notes were read on \($0.formatted(date: .abbreviated, time: .shortened))." },
+        showAll: { "Show All \($0) Versions" }, showFewer: "Show Fewer Versions")
 
     var body: some View {
-        GitHubListSheet(words: Self.words, list: list, entries: list.releases, webURL: GitHubRepository.webURL.appending(path: "releases")) { releases in
-            ForEach(releases) { release in
-                Section {
-                    VStack(alignment: .leading, spacing: 12) {
-                        heading(of: release)
-                        MarkdownText(release.notes ?? "")
-                    }
-                    .padding(.vertical, 4)
-                }
-            }
+        GitHubListSection(words: Self.words, list: list, entries: list.releases, fewCount: 3,
+                          webURL: GitHubRepository.webURL.appending(path: "releases")) {} row: { release in
+            let isOpen = openReleases.contains(release.id)
+            Button { openReleases.formSymmetricDifference([release.id]) } label: { heading(of: release, isOpen: isOpen) }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+            if isOpen { MarkdownText(release.notes ?? "").padding(.vertical, 4) }
         }
     }
 
-    private func heading(of release: Release) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Text(verbatim: release.version)
-                    .font(.title2.bold())
-                if release.isInUse() {
-                    Text("In Use")
-                        .font(.caption.bold())
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .foregroundStyle(Color.accentColor)
-                        .background(Color.accentColor.opacity(0.15), in: Capsule())
-                }
+    private func heading(of release: Release, isOpen: Bool) -> some View {
+        HStack(spacing: 8) {
+            // Side by side where they fit, and one below the other with larger text.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { nameAndDate(of: release) }
+                VStack(alignment: .leading, spacing: 4) { nameAndDate(of: release) }
             }
-            if let time = release.publishedTime {
-                Text(time, format: .dateTime.year().month().day())
-                    .foregroundStyle(.secondary)
-            }
+            Spacer(minLength: 0)
+            Image(systemName: isOpen ? "chevron.down" : "chevron.forward")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(minWidth: 14)
+                .accessibilityHidden(true)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        .padding(.vertical, 4)
+        // The empty space belongs to the button as well.
+        .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private func nameAndDate(of release: Release) -> some View {
+        Text(verbatim: release.version)
+            .font(.headline)
+        if release.isInUse() {
+            Text("In Use")
+                .font(.caption.bold())
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .foregroundStyle(Color.accentColor)
+                .background(Color.accentColor.opacity(0.15), in: Capsule())
+        }
+        if let time = release.publishedTime {
+            Text(time, format: .dateTime.year().month().day())
+                .foregroundStyle(.secondary)
+        }
     }
 }

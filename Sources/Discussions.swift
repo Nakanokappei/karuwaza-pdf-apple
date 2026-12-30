@@ -54,29 +54,23 @@ extension GitHubList where Item == Discussion {
     }
 }
 
-/// Discussions: what people write about the app on GitHub, as a list. Reading one and writing a new one
-/// happen in the browser.
-struct DiscussionsSheet: View {
+/// Discussions in the Lounge: what people write about the app on GitHub, as a list. Reading one and writing
+/// a new one happen in the browser.
+struct DiscussionsSection: View {
     var list = GitHubList.discussions
 
     private static let words = GitHubListWords(
-        title: "Discussions", symbol: "bubble.left.and.bubble.right",
-        notAvailable: "Discussions Not Available",
-        none: "No Discussions", noneReason: "Nobody has started a discussion on GitHub yet.",
-        readTime: { "This list was read on \($0.formatted(date: .abbreviated, time: .shortened))." })
+        title: "Discussions", none: "Nobody has started a discussion on GitHub yet.",
+        readTime: { "This list was read on \($0.formatted(date: .abbreviated, time: .shortened))." },
+        showAll: { "Show All \($0) Discussions" }, showFewer: "Show Fewer Discussions")
 
     var body: some View {
-        GitHubListSheet(words: Self.words, list: list, entries: list.discussions, webURL: GitHubRepository.discussionsURL) { discussions in
-            // Above the list, which can be long.
-            Section {
-                Link(destination: GitHubRepository.newDiscussionURL) {
-                    Label("New Discussion", systemImage: "square.and.pencil")
-                }
+        GitHubListSection(words: Self.words, list: list, entries: list.discussions, fewCount: 5,
+                          webURL: GitHubRepository.discussionsURL) {
+            Link(destination: GitHubRepository.newDiscussionURL) {
+                Label("New Discussion", systemImage: "square.and.pencil")
             }
-            Section {
-                ForEach(discussions) { DiscussionRow(discussion: $0) }
-            }
-        }
+        } row: { DiscussionRow(discussion: $0) }
     }
 }
 

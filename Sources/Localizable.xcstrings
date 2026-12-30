@@ -2708,16 +2708,6 @@
         }
       }
     },
-    "No Release Notes" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新履歴なし"
-          }
-        }
-      }
-    },
     "No text was found on the pages without text." : {
       "localizations" : {
         "ja" : {
@@ -3216,16 +3206,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新履歴"
-          }
-        }
-      }
-    },
-    "Release Notes Not Available" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新履歴を表示できません"
           }
         }
       }
@@ -7833,26 +7813,6 @@
         }
       }
     },
-    "Discussions Not Available" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスカッションを表示できません"
-          }
-        }
-      }
-    },
-    "No Discussions" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ディスカッションなし"
-          }
-        }
-      }
-    },
     "Nobody has started a discussion on GitHub yet." : {
       "localizations" : {
         "ja" : {
@@ -7947,6 +7907,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投稿者: %@"
+          }
+        }
+      }
+    },
+    "Show All %lld Versions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個のバージョンをすべて表示"
+          }
+        }
+      }
+    },
+    "Show Fewer Versions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示するバージョンを減らす"
+          }
+        }
+      }
+    },
+    "Show All %lld Discussions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件のディスカッションをすべて表示"
+          }
+        }
+      }
+    },
+    "Show Fewer Discussions" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示するディスカッションを減らす"
           }
         }
       }

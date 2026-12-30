@@ -163,6 +163,9 @@ extension LoungeView {
                 Toggle("Continue Reading", isOn: $showsContinueReading)
                 Toggle("Often Opened at This Time", isOn: $showsOftenOpenedAtThisTime)
                 Toggle("Often Opened Lately", isOn: $showsOftenOpenedLately)
+                Divider()
+                Toggle("Release Notes", isOn: $showsReleaseNotes)
+                Toggle("Discussions", isOn: $showsDiscussions)
             }
             Divider()
             #if os(iOS)

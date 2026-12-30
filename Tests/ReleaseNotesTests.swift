@@ -64,7 +64,7 @@ final class ReleaseNotesTests: XCTestCase {
         XCTAssertEqual(list.releases, [])
     }
 
-    /// Nothing is asked before a sheet calls for the list.
+    /// Nothing is asked before the Lounge calls for the list.
     func testMakingTheListAsksNothing() async {
         let gitHub = FakeGitHub(.response(status: 200, body: Self.releases))
         let list = makeList(gitHub)
@@ -105,7 +105,7 @@ final class ReleaseNotesTests: XCTestCase {
         await assertRequestCount(gitHub, 2)
     }
 
-    /// Two sheets that open at the same moment, in two windows, share one request.
+    /// Two windows that show the Lounge at the same moment share one request.
     func testListsOpenedTogetherShareOneRequest() async {
         let gitHub = FakeGitHub(.response(status: 200, body: Self.releases))
         let list = makeList(gitHub)
@@ -117,6 +117,22 @@ final class ReleaseNotesTests: XCTestCase {
     }
 
     // MARK: Failures
+
+    /// The Lounge is shown many times a minute, and GitHub must not be asked each time.
+    func testAfterAFailureGitHubIsLeftAloneForSomeMinutes() async {
+        for answer in [FakeGitHub.Answer.response(status: 500, body: "{}"), .response(status: 403, body: "{}"), .failure(.timedOut)] {
+            let gitHub = FakeGitHub(answer)
+            let list = makeList(gitHub)
+            await list.load()
+            time += 299
+            await list.load()
+            await assertRequestCount(gitHub, 1)
+            XCTAssertNotNil(list.failure)
+            time += 1
+            await list.load()
+            await assertRequestCount(gitHub, 2)
+        }
+    }
 
     func testOfflineWithNothingKeptTellsWhy() async {
         let gitHub = FakeGitHub(.failure(.notConnectedToInternet))

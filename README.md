@@ -17,8 +17,8 @@ This repository is for the Apple platforms. The current version is 0.4.0, still 
 - Thumbnails, bookmarks and a list of comments in the sidebar
 - Tabs on the Mac: several PDFs in one window, dragged between windows, and back after Quit
 - The Lounge: the documents opened before, with stars, pins, notes, folders, an activity history, and search by name or by the text inside. This record stays on the device
-- Release Notes, opened from the Lounge: what changed in each version, read from this repository's releases
-- Discussions, opened from the Lounge: the list of this repository's discussions. Reading one and writing a new one happen in your browser
+- Release Notes, below the documents in the Lounge: what changed in each version, read from this repository's releases
+- Discussions, below them: the list of this repository's discussions. Reading one and writing a new one happen in your browser
 
 **Editing pages**
 
@@ -52,7 +52,7 @@ This repository is for the Apple platforms. The current version is 0.4.0, still 
 
 ## Internet connection
 
-The app connects to the internet for two things: when you open Release Notes, it reads this repository's releases, and when you open Discussions, the list of its discussions. It reads each from `api.github.com`, at most once an hour, and keeps the answer on the device. It does not connect at launch or in the background. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages, and the discussions themselves, open in your browser.
+The app connects to the internet for two things, both shown in the Lounge: this repository's releases, for Release Notes, and the list of its discussions. It reads each from `api.github.com` while the Lounge is on screen, at most once an hour, and keeps the answer on the device; if that fails, it may try again sooner. On the Mac the Lounge can be the first thing you see, and then the app connects at launch. It does not connect in the background. To stop it, turn off Release Notes and Discussions under List Options › Show in Lounge, which is there once you have opened a document. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages, and the discussions themselves, open in your browser.
 
 ## Building
 
@@ -85,7 +85,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `KaruwazaPDFApp`, `PDFFileDocument`, `ViewerModel`, `DocumentView`, `PDFKitView` | The app, reading and saving, and the window of a document |
 | `TabbedWindow`, `TabBar`, `TabDragging`, `TabbedWindowRestoration` | Windows and tabs on the Mac |
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
-| `ReleaseNotes`, `Discussions`, `GitHubListSheet`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
+| `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |

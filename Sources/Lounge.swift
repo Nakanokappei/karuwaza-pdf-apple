@@ -75,8 +75,6 @@ struct LoungeView: View {
     @State var movingFailure: FileMovingFailure?
     /// The file whose information is shown.
     @State var fileToTellOf: OpenedFile?
-    @State private var showsReleaseNotes = false
-    @State private var showsDiscussions = false
     /// The file whose memo is being written, and what is typed so far.
     @State var fileToWriteMemoOf: OpenedFile?
     @State var newMemo = ""
@@ -136,6 +134,9 @@ struct LoungeView: View {
     @AppStorage("showsContinueReading") var showsContinueReading = true
     @AppStorage("showsOftenOpenedAtThisTime") var showsOftenOpenedAtThisTime = true
     @AppStorage("showsOftenOpenedLately") var showsOftenOpenedLately = true
+    /// Whether what comes from GitHub is shown below the documents. What is not shown is not read either.
+    @AppStorage("showsReleaseNotes") var showsReleaseNotes = true
+    @AppStorage("showsDiscussions") var showsDiscussions = true
     #if os(iOS)
     /// What was just done to files, while the way to take it back is on screen.
     @State var lastChange: LoungeChange?
@@ -185,8 +186,6 @@ struct LoungeView: View {
             .task(id: foldersToRead) { await readOtherPDFs() }
             .task(id: otherPDFsToFind) { await findOtherPDFs() }
             .sheet(item: $fileToTellOf) { LoungeFileInfo(file: $0) }
-            .sheet(isPresented: $showsReleaseNotes) { ReleaseNotesSheet() }
-            .sheet(isPresented: $showsDiscussions) { DiscussionsSheet() }
             .sheet(item: $filesToCombine, onDismiss: openOnePDF) { LoungeOnePDFSheet(files: $0.files) { savedOnePDF = $0 } }
             .quickLookPreview($previewedURL, in: previewedURLs)
             .onChange(of: previewedURL) { _, url in
@@ -240,6 +239,8 @@ struct LoungeView: View {
                 LoungeFilePicture.columnCount(fitting: $0.size.width, pictureWidthPt: pictureWidthPt)
             } action: { pictureColumnCount = $0 }
             .modifier(LoungeUpkeep(notFoundFile: $notFoundFile, chooseAgain: chooseAgain))
+            .modifier(ShownAction(action: readNews))
+            .onChange(of: [showsReleaseNotes, showsDiscussions]) { readNews() }
     }
 
     @ViewBuilder
@@ -297,19 +298,7 @@ struct LoungeView: View {
             .toolbarRole(.navigationStack)
             .toolbar {
                 // In the place of the title, which has no room for a picture.
-                ToolbarItem(placement: .principal) {
-                    // At the largest text sizes a narrow bar has room for the word only.
-                    ViewThatFits(in: .horizontal) {
-                        name
-                        Text("Lounge").accessibilityAddTraits(.isHeader)
-                    }
-                    .font(.headline)
-                }
-                // In the bar and not in the heading, which goes while there is a search and can scroll away.
-                ToolbarItemGroup(placement: .topBarLeading) {
-                    releaseNotesButton
-                    discussionsButton
-                }
+                ToolbarItem(placement: .principal) { name.font(.headline) }
                 ToolbarItem(placement: .confirmationAction) {
                     // Ends the selecting first, as in the Files app.
                     Button("Done") { if isSelecting { endSelecting() } else { dismiss() } }
@@ -345,29 +334,14 @@ struct LoungeView: View {
         }
     }
 
-    /// Opens the sheet with what changed in each version of the app. iOS shows only its symbol, in the bar.
-    private var releaseNotesButton: some View {
-        Button("Release Notes", systemImage: "newspaper") { showsReleaseNotes = true }
-    }
-
-    /// Opens the sheet with what people write about the app on GitHub; the same on iOS.
-    private var discussionsButton: some View {
-        Button("Discussions", systemImage: "bubble.left.and.bubble.right") { showsDiscussions = true }
-    }
-
     /// The Lounge's name and what it is for. The tab on macOS and the button on iOS that lead here
     /// show only a symbol, so a person who comes for the first time has no other place to learn it.
     private var heading: some View {
         VStack(alignment: .leading, spacing: 4) {
             #if os(macOS)
             // On iOS the sheet's bar has the name, as its title.
-            HStack {
-                name
-                    .font(.title.bold())
-                Spacer()
-                releaseNotesButton
-                discussionsButton
-            }
+            name
+                .font(.title.bold())
             #endif
             if !isSearching {
                 Text(showsActivityHistory
@@ -386,9 +360,14 @@ struct LoungeView: View {
     @ViewBuilder
     private var listAndActivityHistory: some View {
         if history.files.isEmpty {
-            ContentUnavailableView("No Recent Documents", systemImage: "clock",
-                                   description: Text("Documents you open are listed here."))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            List {
+                ContentUnavailableView("No Recent Documents", systemImage: "clock",
+                                       description: Text("Documents you open are listed here."))
+                    .frame(maxWidth: .infinity)
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                newsSections
+            }
         } else {
             // Worked out again every few minutes, as the time of day moves on while the Lounge is
             // open, and the day with it. Around the whole list, since a section inside it would no
@@ -507,6 +486,7 @@ struct LoungeView: View {
             listOfFiles(now: now)
             #endif
             sectionsUnderList(now: now)
+            newsSections
         }
         // Worked out once for all the rows.
         .environment(\.folderPlaces, folderPlaces)
