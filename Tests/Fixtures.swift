@@ -124,9 +124,8 @@ enum Fixtures {
     }
 
     /// A model with an undo manager that records each change as its own step, as a window's does.
-    /// It is in Editing, where annotations and the document may be changed, unless another mode is
-    /// asked for: forms and signatures are Viewing's, and inserting, moving, rotating and deleting
-    /// pages Organizing's (DocumentMode.swift). The mode is set
+    /// It is in Editing, where pages, annotations and the document may be changed, unless another
+    /// mode is asked for: forms and signatures are Viewing's (DocumentMode.swift). The mode is set
     /// as it is, whatever the permissions, so that tests of a restricted file still reach the
     /// permission's own refusal.
     @MainActor

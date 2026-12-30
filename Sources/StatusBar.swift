@@ -40,8 +40,7 @@ struct StatusBar<PageNumber: View>: View {
                 PageDisplayMenu(model: model)
                 ZoomControls(model: model)
             }
-            // They are for the page view, which Organizing hides.
-            .disabled(!hasPages || model.showsPageGrid)
+            .disabled(!hasPages)
         }
         #if os(macOS)
         .labelStyle(.iconOnly)
@@ -61,7 +60,7 @@ struct StatusBar<PageNumber: View>: View {
     }
 }
 
-/// The mode (Viewing, Reviewing, Editing, Organizing) as a menu showing the mode's icon and name, as Word's.
+/// The mode (Viewing, Reviewing, Editing) as a menu showing the mode's icon and name, as Word's.
 private struct DocumentModeMenu: View {
     let model: ViewerModel
 

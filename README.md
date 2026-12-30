@@ -20,14 +20,11 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Release Notes, under Developer Community, below the documents in the Lounge: what changed in each version, read from this repository's releases
 - Discussions, below them: the list of this repository's discussions. Reading one and writing a new one happen in your browser
 
-**Organizing pages**
+**Editing pages**
 
-- Organizing, a mode that shows all pages as thumbnails to insert, move, rotate and delete them, all with Undo
-- Extract Pages, in every mode
-- Pages from images, photos and other PDFs; Split File; several PDFs into one
-
-**Editing**
-
+- Rotate, delete, reorder, insert and extract pages, all with Undo
+- Organize & Combine Pages: the pages of an open document, other PDFs and images side by side, to put in order and save as a new PDF or apply to the document. On the Mac it is a window of its own
+- Pages from images, photos and other PDFs; Split File
 - Page numbers, headers, footers and watermarks
 - Black Out, which turns the marked pages into images so that the text under the black areas is not left on the page
 
@@ -95,6 +92,8 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
 | `PageRedraw`, `BlackOut`, `PageNumbersAndWatermark`, `TextRecognition` | Changes that become part of the page |
 | `OCR*`, `PageStraightening` | OCR |
+| `OrganizePages*`, `PageArrangement` | Organize & Combine Pages |
+| `OpenDocumentChoice` | Choosing an open document, and dropping files, in OCR and Organize & Combine Pages |
 | `ShortcutsActions` | Shortcuts actions |
 | `Localizable.xcstrings` | Interface text in English and Japanese |
 

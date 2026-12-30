@@ -138,7 +138,7 @@ final class AnnotationPanels {
     /// Opens, closes and fills the windows of the floating panels for the document in front.
     func updateWindows() {
         var model = keyDocument.model
-        if let shown = model, shown.isInFocus || shown.isLocked || shown.pageCount == 0 || shown.showsPageGrid { model = nil }
+        if let shown = model, shown.isInFocus || shown.isLocked || shown.pageCount == 0 { model = nil }
         guard let model else {
             if draggedPanel != nil { endDragging() }
             // Closed, not hidden: a window kept would keep the model of a closed document.

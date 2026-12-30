@@ -80,9 +80,11 @@ struct LoungeView: View {
     /// The file whose memo is being written, and what is typed so far.
     @State var fileToWriteMemoOf: OpenedFile?
     @State var newMemo = ""
+    #if os(iOS)
     /// The files about to be combined into one PDF, and where that was saved, until it opens.
     @State var filesToCombine: FilesToCombine?
     @State var savedOnePDF: URL?
+    #endif
     @State var showsStarredOnly = false
     /// What is typed in the list's search field.
     @State var searchField = ""
@@ -188,7 +190,9 @@ struct LoungeView: View {
             .task(id: foldersToRead) { await readOtherPDFs() }
             .task(id: otherPDFsToFind) { await findOtherPDFs() }
             .sheet(item: $fileToTellOf) { LoungeFileInfo(file: $0) }
-            .sheet(item: $filesToCombine, onDismiss: openOnePDF) { LoungeOnePDFSheet(files: $0.files) { savedOnePDF = $0 } }
+            #if os(iOS)
+            .sheet(item: $filesToCombine, onDismiss: openOnePDF) { OrganizePagesSheet(files: $0.files) { savedOnePDF = $0 } }
+            #endif
             .quickLookPreview($previewedURL, in: previewedURLs)
             .onChange(of: previewedURL) { _, url in
                 if url == nil { endPreview() }

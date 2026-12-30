@@ -1,66 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Change and Continue" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切り替えて続ける"
-          }
-        }
-      }
-    },
-    "Change to Organizing?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整理モードに切り替えますか？"
-          }
-        }
-      }
-    },
-    "Change what is on the pages, and the document" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ページの中身と書類を変更する"
-          }
-        }
-      }
-    },
-    "Insert, move, rotate and delete pages" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ページを挿入・移動・回転・削除する"
-          }
-        }
-      }
-    },
-    "Organizing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整理"
-          }
-        }
-      }
-    },
-    "Pages can be inserted, moved, rotated and deleted only in Organizing." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ページの挿入・移動・回転・削除ができるのは、整理モードのときだけです。"
-          }
-        }
-      }
-    },
     "There are no other PDFs in this folder." : {
       "localizations" : {
         "ja" : {
@@ -2648,42 +2588,12 @@
         }
       }
     },
-    "Combine" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まとめる"
-          }
-        }
-      }
-    },
-    "Combine into One PDF" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 つの PDF にまとめる"
-          }
-        }
-      }
-    },
     "Combine into One PDF…" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 つの PDF にまとめる…"
-          }
-        }
-      }
-    },
-    "The Files Could Not Be Combined" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ファイルをまとめられませんでした"
+            "value" : "1 つの PDF に結合…"
           }
         }
       }
@@ -2704,16 +2614,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下へ移動"
-          }
-        }
-      }
-    },
-    "Drag the files into the order their pages should have. The files themselves stay as they are." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドラッグして、ページを並べたい順にしてください。元のファイルは変わりません。"
           }
         }
       }
@@ -4623,6 +4523,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "注釈を追加・変更する"
+          }
+        }
+      }
+    },
+    "Change pages and the document" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページと書類を変更する"
           }
         }
       }
@@ -8127,6 +8037,206 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下へスクロール"
+          }
+        }
+      }
+    },
+    "Organize & Combine Pages" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページの整理と結合"
+          }
+        }
+      }
+    },
+    "Organize & Combine Pages…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページの整理と結合…"
+          }
+        }
+      }
+    },
+    "Files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイル"
+          }
+        }
+      }
+    },
+    "Open Documents" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開いている書類"
+          }
+        }
+      }
+    },
+    "Open Document, %lld Pages" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開いている書類・%lld ページ"
+          }
+        }
+      }
+    },
+    "Add Files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルを追加"
+          }
+        }
+      }
+    },
+    "Remove from List" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リストから取り除く"
+          }
+        }
+      }
+    },
+    "Inserted Pages" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挿入したページ"
+          }
+        }
+      }
+    },
+    "Save as New PDF…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい PDF として保存…"
+          }
+        }
+      }
+    },
+    "Apply to Document" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書類に反映"
+          }
+        }
+      }
+    },
+    "Organize Pages" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページの整理"
+          }
+        }
+      }
+    },
+    "Gives “%@” these pages. Undo in its window takes it back." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」のページをこのとおりにします。書類のウインドウの「取り消す」で戻せます。"
+          }
+        }
+      }
+    },
+    "Change and Apply" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切り替えて反映"
+          }
+        }
+      }
+    },
+    "Pages can be applied to the document only in Editing." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書類に反映できるのは、編集モードのときだけです。"
+          }
+        }
+      }
+    },
+    "Close Without Saving the Pages?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存せずに閉じますか？"
+          }
+        }
+      }
+    },
+    "Close Without Saving" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存せずに閉じる"
+          }
+        }
+      }
+    },
+    "What was done here is lost. The files and the document stay as they are." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここで行った整理は失われます。元のファイルと書類は変わりません。"
+          }
+        }
+      }
+    },
+    "Add the PDFs and images whose pages you want to put in order, or drop them here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整理・結合する PDF や画像を追加するか、ここにドロップしてください。"
+          }
+        }
+      }
+    },
+    "%@ Organized" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 整理済み"
+          }
+        }
+      }
+    },
+    "The document was closed, or its pages were changed in its window. Save these pages as a new PDF instead." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書類が閉じられたか、書類のウインドウでページが変更されました。新しい PDF として保存してください。"
           }
         }
       }

@@ -192,7 +192,7 @@ extension ViewerModel {
     /// Whether the pages' own bookmarks can be added, renamed, moved and deleted: in every mode,
     /// as a reader marks the pages while reading, unless
     /// the file's permissions forbid changing the document.
-    var canChangePageBookmarks: Bool { permits(.editing) }
+    var canChangePageBookmarks: Bool { hasPageBookmarks && permits(.editing) }
 
     /// Whether the bookmark at this path can be changed now: any bookmark in Editing, and in the
     /// other modes those under the Bookmarks heading and the heading itself, but not the table

@@ -83,11 +83,9 @@ final class ViewerModel {
     /// The comment open in the comment editor, or nil when it is closed.
     var editingComment: CommentEditing?
 
-    /// Viewing, Reviewing, Editing or Organizing: what may be done to the document; see DocumentMode.swift.
+    /// Viewing, Reviewing or Editing: what may be done to the document; see DocumentMode.swift.
     /// A document opens in Viewing.
     var documentMode: DocumentMode = .viewing { didSet { leaveWhatModeDisallows() } }
-    /// The page command chosen in Editing, while the person is asked to change to Organizing for it.
-    var pageCommandToAskAbout: (@MainActor () -> Void)?
     /// True in Focus: only the pages are shown; see Focus.swift.
     var isInFocus = false
     /// One page per row or two side by side; see PageDisplay.swift.
@@ -128,8 +126,8 @@ final class ViewerModel {
         passwordProtectionSetting = passwordProtection
         isLocked = document.isLocked
         wasOpenedWithPassword = document.isLocked
-        // A new document has no pages to read yet: it starts in Organizing, to put pages in.
-        if !document.isLocked && document.pageCount == 0 { documentMode = .organizing }
+        // A new document has no pages to read yet: it starts in Editing, to put pages in.
+        if !document.isLocked && document.pageCount == 0 { documentMode = .editing }
         // An encrypted outline cannot be read until the password is given.
         if !isLocked {
             loadBookmarks()
@@ -189,8 +187,7 @@ final class ViewerModel {
     /// software keyboard comes up.
     func returnKeysToPages() {
         DispatchQueue.main.async { [weak self] in
-            // In Organizing the page view is hidden, and the thumbnails have the keys.
-            guard let self, !showsPageGrid, let pdfView else { return }
+            guard let pdfView = self?.pdfView else { return }
             #if os(macOS)
             guard let window = pdfView.window else { return }
             // From a floating annotation panel reached with the keyboard.
@@ -550,6 +547,8 @@ final class ViewerModel {
     /// Jumps to a zero-based page index, as chosen in the thumbnails.
     func goToPage(index: Int) {
         guard let page = document.page(at: index) else { return }
+        // Organize & Combine Pages has thumbnails only, where the page gone to is just marked.
+        guard pdfView != nil else { return currentPageIndex = index }
         turnPage(to: page) { $0.go(to: page) }
     }
 
@@ -654,6 +653,7 @@ final class ViewerModel {
         let changedIndices: [Int] = switch edit {
         case let .rotate(indices, _): indices
         case let .move(sources, _): sources
+        case .arrange: Array(0..<document.pageCount)
         case .remove, .insert, .replace: []
         }
         for index in changedIndices { document.page(at: index).map { kept[$0] = nil } }
@@ -908,6 +908,8 @@ final class ViewerModel {
     #if os(iOS)
     /// True while the sheet of the OCR dialog is open; on the Mac it is a window (OCRDialog.swift).
     var isShowingOCR = false
+    /// The same for Organize & Combine Pages (OrganizePagesDialog.swift).
+    var isOrganizingPages = false
     #endif
     /// How far Recognize Text has got, while it runs.
     var textRecognitionProgress: PageProgress?
@@ -933,6 +935,9 @@ final class ViewerModel {
     /// The pages picked in the thumbnails (zero-based), by their circles, Command- or
     /// Shift-clicks, or Select on iOS. None means the current page.
     var selectedPageIndices: Set<Int> = []
+    /// False for the pages laid out in Organize & Combine Pages: the PDF made of them gets its
+    /// bookmarks from the files they came from.
+    @ObservationIgnored var hasPageBookmarks = true
 
     /// The pages the page actions apply to, in page order: the picked pages, or the current page
     /// when none is picked.
@@ -1054,18 +1059,13 @@ final class ViewerModel {
         return copy.dataRepresentation()
     }
 
-    /// Whether what is on the pages can be changed by drawing them again; when the document's
-    /// permissions forbid it, the reason is shown. Recognize Text, Page Numbers & Watermark and
-    /// Black Out ask here before they start.
-    func permitsRedrawingPages() -> Bool {
-        // The menus are off outside Editing; what comes another way is refused without a word.
-        modePermitsEditingDocument() && documentPermitsChangingPages()
-    }
-
-    /// Whether the document's permissions let its pages be rotated, inserted, removed, moved or
-    /// replaced; when they do not, the reason is shown. Every page edit asks here, so all refuse
-    /// with the same words.
-    private func documentPermitsChangingPages() -> Bool {
+    /// Whether the document's permissions let its pages be rotated, inserted, removed or moved;
+    /// when they do not, the reason is shown. Page edits and Recognize Text (before it starts
+    /// reading) ask here, so the two refuse with the same words.
+    func permitsChangingPages() -> Bool {
+        // Only Editing changes pages; the menus are off in the other modes, and this refuses
+        // what comes another way (a key, a drag), without a word.
+        guard modePermitsEditingDocument() else { return false }
         // The permissions password, entered in Password Protection, lifts the restriction.
         // The check and its words are shared with the Shortcuts actions (PageEdit.checkAllowed).
         do {
@@ -1097,14 +1097,12 @@ final class ViewerModel {
     /// without telling the caller, so the edit would otherwise become an undo step that did
     /// nothing and mark the document as changed.
     func apply(_ edit: PageEdit, actionName: String) {
-        // The menus are off in the other modes, and this refuses what comes another way (a key,
-        // a drag), without a word.
-        guard modePermits(edit), documentPermitsChangingPages() else { return }
+        guard permitsChangingPages() else { return }
         applyPermitted(edit, actionName: actionName)
     }
 
     /// Puts a page with a mark, text or signature drawn in where its original is. The only change to a
-    /// page that Viewing makes: every other one is Editing's or Organizing's and comes through `apply`. Its undo
+    /// page that Viewing makes: every other one is Editing's and comes through `apply`. Its undo
     /// does too, as Undo and Redo work in every mode.
     func replaceFilledInPage(_ filledIn: PageRedraw.Result, for original: PDFPage, actionName: String) {
         guard fillInPlacement == .page, let page = filledIn.pages.first else { return }
@@ -1125,7 +1123,7 @@ final class ViewerModel {
         // Picked pages stay picked under their new numbers; those removed are no longer picked.
         switch edit {
         case .rotate, .replace: break
-        case .remove, .insert, .move:
+        case .remove, .insert, .move, .arrange:
             selectedPageIndices = Set(pickedPages.map { document.index(for: $0) }.filter { (0..<pageCount).contains($0) })
         }
         // Neither the highlights nor the selection may point at a page that is gone while PDFKit
@@ -1136,8 +1134,12 @@ final class ViewerModel {
         hideMarginsOfChangedPages()
         pdfView?.layoutDocumentView()
         if let findBefore { bringFindUpToDate(from: findBefore) }
-        // Swapped pages take the bookmarks along, so the list is read again.
-        if case .replace = edit { loadBookmarks() }
+        // Swapped pages take the bookmarks along, and arranged ones are given theirs again, so the
+        // list is read again.
+        switch edit {
+        case .replace, .arrange: loadBookmarks()
+        case .rotate, .remove, .insert, .move: break
+        }
         // Swapping pages in place keeps the view exactly where it was. Going to the shown page
         // instead moved it: on an iPhone PDFKit may call the next page shown while a short page
         // above it fills most of the screen, and going there scrolled that page away.
@@ -1187,12 +1189,15 @@ enum PageEdit {
     case move(from: [Int], to: [Int])
     /// Puts each new page where its old page is, as Recognize Text does.
     case replace([PageReplacement])
+    /// Gives all pages another order and rotation at once, as Organize & Combine Pages does.
+    case arrange(PageArrangement)
 
     /// The page to show after the edit: where it rotated, removed, inserted or moved to.
-    /// Swapping pages in place moves nothing, so the view stays where it was scrolled to (nil).
+    /// Swapping pages in place moves nothing, so the view stays where it was scrolled to (nil), and
+    /// another arrangement of them all has no one place.
     var affectedPageIndex: Int? {
         switch self {
-        case .replace: nil
+        case .replace, .arrange: nil
         case let .rotate(indices, _): indices.first
         case let .remove(indices): indices.first
         case let .insert(_, indices): indices.first
@@ -1203,7 +1208,7 @@ enum PageEdit {
     /// Applies the edit when the document's permissions allow assembly (rotating, inserting,
     /// removing or moving pages) and returns its inverse; otherwise changes nothing and throws.
     /// Used by the Shortcuts actions; the window asks checkAllowed(in:) through
-    /// ViewerModel.documentPermitsChangingPages(), so both refuse alike: PDFKit refuses such changes
+    /// ViewerModel.permitsChangingPages(), so both refuse alike: PDFKit refuses such changes
     /// without telling the caller.
     @MainActor
     func applyIfAllowed(to document: PDFDocument) throws(PageEditError) -> PageEdit {
@@ -1255,16 +1260,13 @@ enum PageEdit {
             // Bookmarks and links move first: removing a page clears every destination that led to it.
             retargetDestinations(in: document, replacing: applied)
             for replacement in applied {
-                // PDFKit takes the names off the form fields of a page as it is put in, and saves
-                // them renamed ("text3"), so whoever reads the form would not know them. The name is also how
-                // a field gets what was typed in the page swapped out, when a swap is undone.
-                let fields = replacement.new.annotations.filter { $0.type == "Widget" }.map { ($0, $0.fieldName) }
                 let index = document.index(for: replacement.old)
                 document.removePage(at: index)
-                document.insert(replacement.new, at: index)
-                for (field, name) in fields where field.fieldName != name { field.fieldName = name }
+                document.insertKeepingFieldNames(replacement.new, at: index)
             }
             return .replace(applied.map { PageReplacement(old: $0.new, new: $0.old) })
+        case let .arrange(arrangement):
+            return .arrange(arrangement.apply(to: document))
         }
     }
 

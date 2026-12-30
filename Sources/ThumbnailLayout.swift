@@ -7,12 +7,12 @@ struct ThumbnailLayout: Equatable {
     /// The page widths the slider goes through, in points, and the one it starts at.
     nonisolated static let widthRange: ClosedRange<Double> = 60...300
     nonisolated static let defaultWidth = 120.0
-    /// The one it starts at in Organizing. On an iPhone two columns must fit.
+    /// The width Organize & Combine Pages starts at.
     nonisolated static let defaultPageGridWidth: Double = {
         #if os(iOS)
         120
         #else
-        160
+        140
         #endif
     }()
     /// The room left and right of a single column.
@@ -31,8 +31,8 @@ struct ThumbnailLayout: Equatable {
         hasSeveralColumns ? 0 : max(0, (columnWidth - PageCircle.width - pageWidth) / 2)
     }
 
-    /// - Parameter keepsPagesApart: whether a document of one page still gets two columns where they
-    ///   fit, for a place much wider than a page, which a single column would take all of.
+    /// With `keepsPagesApart` a single page has room for a second one beside it, instead of a
+    /// column as wide as the window.
     init(chosenWidth: CGFloat, availableWidth: CGFloat, pageCount: Int, keepsPagesApart: Bool = false) {
         let gap = InsertionGap.thickness
         let column = gap + PageCircle.width + chosenWidth
@@ -50,14 +50,15 @@ struct ThumbnailLayout: Equatable {
         }
     }
 
-    /// The gap nearest to a place in the pages laid out `height` tall, where dragged pages would
-    /// land: the index of the page after it.
-    func gap(at place: CGPoint, height: CGFloat, pageCount: Int) -> Int {
+    /// The gap nearest to a place in the grid of that size, where dragged pages would land: the
+    /// index of the page after it. The columns stand in the middle of the grid's width.
+    func gap(at place: CGPoint, in size: CGSize, pageCount: Int) -> Int {
         let rowCount = (pageCount + columnCount - 1) / columnCount
-        guard rowCount > 0, height > 0 else { return 0 }
-        let row = place.y / (height / CGFloat(rowCount))
+        guard rowCount > 0, size.height > 0 else { return 0 }
+        let row = place.y / (size.height / CGFloat(rowCount))
         guard hasSeveralColumns else { return min(max(Int(row.rounded()), 0), pageCount) }
-        let column = min(max(Int((place.x / columnWidth).rounded()), 0), columnCount)
+        let leading = max(0, (size.width - columnWidth * CGFloat(columnCount)) / 2)
+        let column = min(max(Int(((place.x - leading) / columnWidth).rounded()), 0), columnCount)
         return min(min(max(Int(row), 0), rowCount - 1) * columnCount + column, pageCount)
     }
 }

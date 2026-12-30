@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 struct OCRDialog: View {
     @Bindable var session: OCRSession
     /// The open documents offered as what to read.
-    let openDocuments: () -> [OCRDocumentChoice]
+    let openDocuments: () -> [OpenDocumentChoice]
 
     private enum Part: String, CaseIterable, Identifiable {
         case settings = "Settings"
@@ -39,14 +39,11 @@ struct OCRDialog: View {
     var body: some View {
         frame
             .overlay {
-                if isDropTarget {
-                    Rectangle().strokeBorder(Color.accentColor, lineWidth: 3).allowsHitTesting(false)
-                }
                 if let progress = session.progress {
                     PageProgressView(title: "Reading Text", progress: progress, cancel: session.cancelReading)
                 }
             }
-            .onDrop(of: [.fileURL, .pdf, .image], isTargeted: $isDropTarget, perform: take)
+            .takesDroppedFiles(isTargeted: $isDropTarget, isEnabled: session.reading == nil) { session.use(files: $0) }
             .task(id: session.previewKey) { await session.updatePreview() }
             // What was read is shown as soon as it is there.
             .onChange(of: session.readPages.map(\.id)) { _, pages in part = pages.isEmpty ? (isWide ? .page : .settings) : .text }
@@ -160,7 +157,7 @@ struct OCRDialog: View {
                 LabeledContent("Read From") {
                     Menu(session.source?.name ?? String(localized: "Choose…")) {
                         ForEach(openDocuments()) { choice in
-                            Button(choice.name) { choice.choose { session.use($0) } }
+                            Button(choice.name) { choice.choose { session.use(OCRSource($0)) } }
                         }
                         Divider()
                         Button("Choose File…") { isChoosingFile = true }
@@ -317,42 +314,6 @@ struct OCRDialog: View {
         UIPasteboard.general.string = text
         #endif
     }
-
-    // MARK: Drop
-
-    private func take(_ providers: [NSItemProvider]) -> Bool {
-        guard session.reading == nil else { return false }
-        #if os(macOS)
-        // From the pasteboard itself, which gives files with the access to them the sandbox needs.
-        let dropped = ClipboardPages(pasteboard: NSPasteboard(name: .drag)).contents()
-        guard !dropped.isEmpty else { return false }
-        session.use(files: dropped)
-        #else
-        // Asked for now, as the items are gone once this returns; the order is kept.
-        let loading = providers.enumerated().compactMap { index, provider -> Task<(name: String, data: Data), Never>? in
-            guard let type = provider.registeredContentTypes.first(where: { $0.conforms(to: .pdf) || $0.conforms(to: .image) })
-            else { return nil }
-            let name = provider.suggestedName ?? String(localized: "Photo \(index + 1)")
-            let (stream, continuation) = AsyncStream.makeStream(of: Data.self)
-            _ = provider.loadDataRepresentation(for: type) { data, _ in
-                continuation.yield(data ?? Data())
-                continuation.finish()
-            }
-            return Task {
-                // One piece of data comes, or an empty one that is told of as unreadable.
-                for await data in stream { return (name, data) }
-                return (name, Data())
-            }
-        }
-        guard !loading.isEmpty else { return false }
-        Task {
-            var files: [(name: String, data: Data)] = []
-            for file in loading { files.append(await file.value) }
-            session.use(files: files)
-        }
-        #endif
-        return true
-    }
 }
 
 extension OCRAreaKind {
@@ -365,15 +326,6 @@ extension OCRAreaKind {
         case .table: .orange
         }
     }
-}
-
-/// An open document that can be chosen in the OCR dialog.
-@MainActor
-struct OCRDocumentChoice: Identifiable {
-    let id: ObjectIdentifier
-    let name: String
-    /// Hands over the document, which may first have to be shown in its window.
-    let choose: (@escaping (OCRSource) -> Void) -> Void
 }
 
 /// The straightened page with the areas marked on it, numbered in the order they are read. A drag
@@ -493,12 +445,12 @@ enum OCRWindow {
         let isOpen = window?.isVisible == true
         if !isOpen { session = OCRSession() }
         if !isOpen || session.source == nil, let model,
-           let choice = choices().first(where: { $0.id == ObjectIdentifier(model.document) }) {
-            choice.choose { session.use($0) }
+           let choice = OpenDocumentChoice.of(model) {
+            choice.choose { session.use(OCRSource($0)) }
         }
         if !isOpen {
             let window = window ?? makeWindow()
-            window.contentViewController = NSHostingController(rootView: OCRDialog(session: session, openDocuments: choices))
+            window.contentViewController = NSHostingController(rootView: OCRDialog(session: session, openDocuments: OpenDocumentChoice.all))
             window.setContentSize(CGSize(width: 1000, height: 680))
             window.center()
             self.window = window
@@ -515,26 +467,6 @@ enum OCRWindow {
         window.isRestorable = false
         return window
     }
-
-    /// The documents in the tabs of all windows, apart from those waiting for their password.
-    private static func choices() -> [OCRDocumentChoice] {
-        TabbedWindowController.openControllers.flatMap(\.tabs.fileTabs).filter { !$0.file.pdf.isLocked }.map { tab in
-            OCRDocumentChoice(id: ObjectIdentifier(tab.model?.document ?? tab.file.pdf), name: tab.title) { use in
-                @MainActor func hand(_ model: ViewerModel) {
-                    use(OCRSource(open: model, name: (tab.title as NSString).deletingPathExtension) {
-                        tab.document != nil && tab.model === model
-                    })
-                }
-                if let model = tab.model { return hand(model) }
-                // A tab brought back at launch has no model until it is chosen for the first time.
-                tab.windowController?.select(tab)
-                Task {
-                    for _ in 0..<20 where tab.model == nil { try? await Task.sleep(for: .milliseconds(100)) }
-                    if let model = tab.model { hand(model) }
-                }
-            }
-        }
-    }
 }
 #else
 /// The OCR dialog as a sheet of the document screen. Keeps the session for as long as it is up.
@@ -548,11 +480,7 @@ struct OCRSheet: View {
     }
 
     var body: some View {
-        OCRDialog(session: session) {
-            [OCRDocumentChoice(id: ObjectIdentifier(model.document), name: model.documentName) { use in
-                use(OCRSource(open: model))
-            }]
-        }
+        OCRDialog(session: session) { [OpenDocumentChoice.of(model)] }
     }
 }
 #endif

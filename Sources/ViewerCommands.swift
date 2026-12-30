@@ -4,9 +4,6 @@ import SwiftUI
 struct ViewerCommands: Commands {
     @MenuViewerModel private var model
 
-    /// The zoom is the page view's, which Organizing hides.
-    private var canZoom: Bool { model.map { !$0.showsPageGrid } ?? false }
-
     var body: some Commands {
         CommandGroup(replacing: .printItem) {
             Button("Print…") { model?.printDocument() }
@@ -43,16 +40,16 @@ struct ViewerCommands: Commands {
         CommandGroup(after: .toolbar) {
             Button("Zoom In") { model?.zoomIn() }
                 .keyboardShortcut("+", modifiers: .command)
-                .disabled(!canZoom)
+                .disabled(model == nil)
             Button("Zoom Out") { model?.zoomOut() }
                 .keyboardShortcut("-", modifiers: .command)
-                .disabled(!canZoom)
+                .disabled(model == nil)
             Button("Actual Size") { model?.zoomToActualSize() }
                 .keyboardShortcut("0", modifiers: .command)
-                .disabled(!canZoom)
+                .disabled(model == nil)
             Button("Zoom to Fit") { model?.zoomToFit() }
                 .keyboardShortcut("9", modifiers: .command)
-                .disabled(!canZoom)
+                .disabled(model == nil)
             Divider()
             // The layout options act on the focused window; with none there is nothing to show.
             if let model {

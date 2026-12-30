@@ -2,7 +2,7 @@ import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The thumbnails of the sidebar, and in Organizing those of all pages in place of the page view, in as many columns as its width has room for, as large as the slider
+/// The thumbnails of the sidebar and of Organize & Combine Pages, in as many columns as its width has room for, as large as the slider
 /// above them says. The current page is highlighted (Mac) and kept in view. Pages are picked with
 /// the circle to the left of each (also by Command- and Shift-click on the Mac, and Select on
 /// iOS) for the page actions to act on together; while any is picked, a toolbar for them shows.
@@ -15,10 +15,13 @@ struct ThumbnailList: View {
     let model: ViewerModel
     let isColumnShown: Bool
     let onChoose: () -> Void
-    /// Whether these are the thumbnails of Organizing, which have the window to themselves.
+    /// Whether these are the pages of Organize & Combine Pages, which have more room than a sidebar.
     let isPageGrid: Bool
+    /// Takes files dropped among the pages into the gap they were dropped at. Without it only pages
+    /// are taken. A drop target around the thumbnails would not do: it would take the pages' own drops.
+    let dropFiles: (([(name: String, data: Data)], Int) -> Void)?
     /// The page width chosen with the slider, the same in every window and kept for the next time;
-    /// the sidebar and Organizing each have their own.
+    /// the sidebar and Organize & Combine Pages each have their own.
     @AppStorage private var thumbnailWidth: Double
     /// The page under the pointer, whose own tools are shown.
     @State private var hoveredPageIndex: Int?
@@ -26,8 +29,8 @@ struct ThumbnailList: View {
     @State private var isToolbarHovered = false
     /// The gap the pages being dragged would land in.
     @State private var dropGap: Int?
-    /// The height of all pages laid out, by which the gap under a drag is found.
-    @State private var gridHeight: CGFloat = 0
+    /// The size of all pages laid out, by which the gap under a drag is found.
+    @State private var gridSize = CGSize.zero
     #if os(iOS)
     /// Whether Select is on, so a tap anywhere on a thumbnail picks the page.
     @State private var isSelecting = false
@@ -39,10 +42,12 @@ struct ThumbnailList: View {
     @State private var settlingSince: Date?
     #endif
 
-    init(model: ViewerModel, isColumnShown: Bool = true, isPageGrid: Bool = false, onChoose: @escaping () -> Void = {}) {
+    init(model: ViewerModel, isColumnShown: Bool = true, isPageGrid: Bool = false,
+         dropFiles: (([(name: String, data: Data)], Int) -> Void)? = nil, onChoose: @escaping () -> Void = {}) {
         self.model = model
         self.isColumnShown = isColumnShown
         self.isPageGrid = isPageGrid
+        self.dropFiles = dropFiles
         self.onChoose = onChoose
         _thumbnailWidth = isPageGrid
             ? AppStorage(wrappedValue: ThumbnailLayout.defaultPageGridWidth, "pageGridThumbnailWidth")
@@ -54,7 +59,7 @@ struct ThumbnailList: View {
             sizeSlider
                 // Across a whole window the slider would be far longer than it is useful.
                 .frame(maxWidth: isPageGrid ? 260 : nil)
-                .padding(.top, isPageGrid ? 8 : 0)
+                .padding(.top, isPageGrid ? 10 : 0)
             #if os(iOS)
             selectionBar
             #endif
@@ -62,15 +67,16 @@ struct ThumbnailList: View {
                 pageGrid(ThumbnailLayout(chosenWidth: thumbnailWidth,
                                          availableWidth: geometry.size.width - Self.scrollBarWidth,
                                          pageCount: model.pageCount,
-                                         keepsPagesApart: isPageGrid))
+                                         keepsPagesApart: isPageGrid),
+                         // The free room below the pages takes drops too, after the last one.
+                         minimumHeight: isPageGrid ? geometry.size.height - Self.topMargin : 0)
             }
             #if os(iOS)
             .background(Color(.systemGroupedBackground))
             #endif
         }
         // Picked pages that can no longer be seen would make the page actions act on a surprise.
-        // Those picked in the sidebar are seen again in Organizing.
-        .onDisappear { if isPageGrid || !model.showsPageGrid { model.selectedPageIndices = [] } }
+        .onDisappear { model.selectedPageIndices = [] }
         #if os(macOS)
         // The arrow keys and Delete act on the pages at once, without a click first.
         .task { if isPageGrid { hasKeys = true } }
@@ -106,7 +112,16 @@ struct ThumbnailList: View {
         #endif
     }
 
-    private func pageGrid(_ layout: ThumbnailLayout) -> some View {
+    /// The room kept above the first page.
+    private static var topMargin: CGFloat {
+        #if os(macOS)
+        14
+        #else
+        0
+        #endif
+    }
+
+    private func pageGrid(_ layout: ThumbnailLayout, minimumHeight: CGFloat) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(layout.columnWidth), spacing: 0), count: layout.columnCount),
@@ -115,10 +130,13 @@ struct ThumbnailList: View {
                         cell(index, layout)
                     }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { gridHeight = $0 }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { gridSize = $0 }
                 // Room for the gap after the last page, which stands outside its column.
                 .padding(.trailing, layout.hasSeveralColumns ? InsertionGap.thickness : 0)
-                .onDrop(of: [.draggedPages], delegate: PageDrop(model: model, layout: layout, gridHeight: gridHeight, gap: $dropGap))
+                .frame(minHeight: minimumHeight, alignment: .top)
+                .contentShape(.rect)
+                .onDrop(of: [.draggedPages] + (dropFiles == nil ? [] : DroppedFiles.types),
+                        delegate: PageDrop(model: model, layout: layout, gridSize: gridSize, dropFiles: dropFiles, gap: $dropGap))
                 .frame(maxWidth: .infinity)
                 #if os(macOS)
                 // The keyboard: arrow keys move the page shown, and Delete deletes the picked
@@ -127,9 +145,7 @@ struct ThumbnailList: View {
                     ThumbnailKeys(hasKeys: $hasKeys) { direction, isShifted in
                         movePageShown(direction, picking: isShifted, columnCount: layout.columnCount)
                     } delete: {
-                        let pageIndices = model.pageIndicesForActions
-                        guard model.canDeletePages(at: pageIndices) else { return }
-                        model.inOrganizing { model.deletePages(at: pageIndices) }
+                        model.deletePages(at: model.pageIndicesForActions)
                     }
                 }
                 #endif
@@ -138,7 +154,7 @@ struct ThumbnailList: View {
             // The toolbar for the picked pages lies over the list, so ticking a circle does not
             // push the pages away from under the pointer. The room kept here, with the gap before
             // the first page, lets that page be scrolled clear of it.
-            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 14) }
+            .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: Self.topMargin) }
             .overlay(alignment: .top) {
                 if !model.selectedPageIndices.isEmpty {
                     PickedPagesToolbar(model: model)
@@ -432,8 +448,8 @@ private struct Thumbnail: View {
                 picture
                     .frame(width: layout.pageWidth, height: layout.pageHeight)
                     .overlay(alignment: .trailing) {
-                        // Its tools all change the page, which is Organizing's.
-                        if hoveredPageIndex == pageIndex && !isPicking && model.canOrganizePages {
+                        // Its tools all change the page, which is Editing's.
+                        if hoveredPageIndex == pageIndex && !isPicking && model.canEditDocument {
                             PageHoverToolbar(model: model, pageIndex: pageIndex,
                                              roomBeside: layout.roomBesidePage, pageHeight: layout.pageHeight)
                         }
@@ -535,14 +551,14 @@ private struct PageDrag {
     static var current: PageDrag?
 }
 
-/// Lets a page be dragged, in Organizing only. Dragging one of the picked pages takes all of them
+/// Lets a page be dragged, in Editing only. Dragging one of the picked pages takes all of them
 /// along, as in the Finder.
 private struct PageDragSource: ViewModifier {
     let model: ViewerModel
     let pageIndex: Int
 
     func body(content: Content) -> some View {
-        if model.canOrganizePages {
+        if model.canEditDocument {
             content.onDrag {
                 let picked = model.selectedPageIndices
                 PageDrag.current = PageDrag(model: model, pageIndices: picked.contains(pageIndex) ? picked.sorted() : [pageIndex])
@@ -554,28 +570,40 @@ private struct PageDragSource: ViewModifier {
     }
 }
 
-/// Moves the dragged pages to the gap they are dropped nearest to.
+/// Moves the dragged pages to the gap they are dropped nearest to, and has files put in there.
 private struct PageDrop: DropDelegate {
     let model: ViewerModel
     let layout: ThumbnailLayout
-    let gridHeight: CGFloat
+    let gridSize: CGSize
+    let dropFiles: (([(name: String, data: Data)], Int) -> Void)?
     @Binding var gap: Int?
 
     func validateDrop(info: DropInfo) -> Bool {
-        model.canOrganizePages && PageDrag.current?.model === model
+        guard model.canEditDocument else { return false }
+        return hasPages(info) ? PageDrag.current?.model === model : takesFiles(info)
+    }
+
+    private func hasPages(_ info: DropInfo) -> Bool { info.hasItemsConforming(to: [.draggedPages]) }
+
+    private func takesFiles(_ info: DropInfo) -> Bool {
+        dropFiles != nil && info.hasItemsConforming(to: DroppedFiles.types)
     }
 
     func dropEntered(info: DropInfo) { showGap(under: info) }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
         showGap(under: info)
-        return DropProposal(operation: .move)
+        return DropProposal(operation: hasPages(info) ? .move : .copy)
     }
 
     func dropExited(info: DropInfo) { gap = nil }
 
     func performDrop(info: DropInfo) -> Bool {
         gap = nil
+        if !hasPages(info), let dropFiles {
+            let gap = gap(under: info)
+            return DroppedFiles.take(info.itemProviders(for: DroppedFiles.types)) { dropFiles($0, gap) }
+        }
         guard let drag = PageDrag.current, drag.model === model else { return false }
         PageDrag.current = nil
         model.movePages(at: drag.pageIndices, toGap: gap(under: info))
@@ -584,10 +612,10 @@ private struct PageDrop: DropDelegate {
 
     /// The Mac tells of the drag once more after the drop, when no line must come back.
     private func showGap(under info: DropInfo) {
-        gap = PageDrag.current == nil ? nil : gap(under: info)
+        gap = PageDrag.current != nil || !hasPages(info) ? gap(under: info) : nil
     }
 
     private func gap(under info: DropInfo) -> Int {
-        layout.gap(at: info.location, height: gridHeight, pageCount: model.pageCount)
+        layout.gap(at: info.location, in: gridSize, pageCount: model.pageCount)
     }
 }

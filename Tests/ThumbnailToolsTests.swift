@@ -36,7 +36,7 @@ final class ThumbnailToolsTests: XCTestCase {
     func testMovingSeveralPages() {
         for (gap, expected) in [(0, "bdace"), (2, "abdce"), (3, "acbde"), (5, "acebd")] {
             let document = document(["a", "b", "c", "d", "e"])
-            let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
+            let (model, undoManager) = Fixtures.model(for: document)
             Fixtures.asOneStep(undoManager) { model.movePages(at: [3, 1], toGap: gap) }
             XCTAssertEqual(names(in: document).joined(), expected, "dropped at \(gap)")
             undoManager.undo()
@@ -69,32 +69,33 @@ final class ThumbnailToolsTests: XCTestCase {
         XCTAssertEqual(layout(120, in: forTwo).columnCount, 2)
         XCTAssertEqual(layout(60, in: forTwo).columnCount, 3)
         XCTAssertEqual(layout(120, in: forTwo, pages: 1).columnCount, 1, "no empty columns")
-        let grid = ThumbnailLayout(chosenWidth: 120, availableWidth: forTwo, pageCount: 1, keepsPagesApart: true)
-        XCTAssertEqual(grid.columnCount, 2, "one page does not take all of Organizing's width")
-        XCTAssertEqual(grid.gap(at: CGPoint(x: forTwo, y: 10), height: 200, pageCount: 1), 1)
         XCTAssertLessThan(layout(300, in: 200).pageWidth, 200, "a page is never wider than the sidebar")
     }
 
     func testTheGapUnderADrag() {
         let one = ThumbnailLayout(chosenWidth: 120, availableWidth: 200, pageCount: 3)
-        XCTAssertEqual([0, 40, 60, 160, 299].map { one.gap(at: CGPoint(x: 90, y: $0), height: 300, pageCount: 3) }, [0, 0, 1, 2, 3])
+        XCTAssertEqual([0, 40, 60, 160, 299].map { one.gap(at: CGPoint(x: 90, y: $0), in: CGSize(width: 200, height: 300), pageCount: 3) }, [0, 0, 1, 2, 3])
         // Five pages in two columns and three rows.
         let two = ThumbnailLayout(chosenWidth: 120, availableWidth: 400, pageCount: 5)
         XCTAssertEqual(two.columnCount, 2)
         let right = two.columnWidth * 2
         XCTAssertEqual([(0, 10), (two.columnWidth, 10), (right, 10), (0, 110), (right, 290)].map {
-            two.gap(at: CGPoint(x: $0.0, y: $0.1), height: 300, pageCount: 5)
+            two.gap(at: CGPoint(x: $0.0, y: $0.1), in: CGSize(width: right, height: 300), pageCount: 5)
         }, [0, 1, 2, 2, 5])
+        // In a wider grid the columns stand in the middle.
+        XCTAssertEqual([40, two.columnWidth + 40, right + 40].map {
+            two.gap(at: CGPoint(x: $0, y: 10), in: CGSize(width: right + 80, height: 300), pageCount: 5)
+        }, [0, 1, 2])
     }
 
     func testDroppingPagesWhereTheyAreIsNoEdit() {
-        let (model, undoManager) = Fixtures.model(for: document(["a", "b", "c"]), mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document(["a", "b", "c"]))
         for gap in [1, 2, 3] { model.movePages(at: [1, 2], toGap: gap) }
         XCTAssertFalse(undoManager.canUndo)
     }
 
     func testPickedPagesStayPickedUnderTheirNewNumbers() {
-        let (model, undoManager) = Fixtures.model(for: document(["a", "b", "c", "d"]), mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document(["a", "b", "c", "d"]))
         model.selectedPageIndices = [1, 3]
         Fixtures.asOneStep(undoManager) { model.deletePages(at: [0]) }
         XCTAssertEqual(model.selectedPageIndices, [0, 2])
@@ -109,7 +110,7 @@ final class ThumbnailToolsTests: XCTestCase {
     /// PDFs and images chosen together go into the gap in order, as one step; the rest is named.
     func testInsertingFilesIntoAGap() throws {
         let document = document(["a", "b"])
-        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let pdf = try XCTUnwrap(self.document(["x", "y"]).dataRepresentation())
         let image = try png(width: 200, height: 100)
         Fixtures.asOneStep(undoManager) {
@@ -125,7 +126,7 @@ final class ThumbnailToolsTests: XCTestCase {
 
     func testBlankPageGoesBeforeTheFirstPage() {
         let document = document(["a", "b"])
-        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document)
         Fixtures.asOneStep(undoManager) { model.insertBlankPage(inGap: 0) }
         XCTAssertEqual(names(in: document), ["", "a", "b"])
         XCTAssertEqual(document.page(at: 0)?.bounds(for: .mediaBox), Fixtures.pageBox)
@@ -137,7 +138,7 @@ final class ThumbnailToolsTests: XCTestCase {
         defer { pasteboard.releaseGlobally() }
         let clipboard = ClipboardPages(pasteboard: pasteboard)
         let document = document(["a", "b"])
-        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
+        let (model, undoManager) = Fixtures.model(for: document)
 
         // Text makes no page: the menu item is off, and nothing happens but a notice.
         pasteboard.clearContents()

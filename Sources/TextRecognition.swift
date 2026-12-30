@@ -259,7 +259,7 @@ extension ViewerModel {
         guard !isLocked, textRecognitionTask == nil else { return }
         // The read pages are swapped in as a page edit, so a document that forbids page changes
         // is turned down before any page is read rather than after all of them.
-        guard permitsRedrawingPages() else { return }
+        guard permitsChangingPages() else { return }
         let pages = pagesToRecognize(in: range)
         // Pages that already have text are not read again, so there may be nothing to do.
         guard !pages.isEmpty else {

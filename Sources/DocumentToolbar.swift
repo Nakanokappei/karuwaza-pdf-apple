@@ -3,7 +3,8 @@ import AppKit
 import SwiftUI
 
 /// The toolbar of a file tab, the row under the tab bar (as in a browser): the sidebar, the find
-/// results, the tools that select, the button of the annotation panels and the Find field. Page navigation, Page Display and zoom are in the status
+/// results, the tools that select, the button of the annotation panels, the buttons that open OCR and
+/// Organize & Combine Pages, and the Find field. Page navigation, Page Display and zoom are in the status
 /// bar along the bottom (`StatusBar`), as in Word.
 ///
 /// The window has no `NSToolbar`: one window holds several documents, and a toolbar that SwiftUI
@@ -19,39 +20,44 @@ struct DocumentToolbar: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Button("Sidebar", systemImage: "sidebar.left") {
-                withAnimation { sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly }
+            Group {
+                Button("Sidebar", systemImage: "sidebar.left") {
+                    withAnimation { sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly }
+                }
+                .help(Text("Sidebar"))
+                Spacer(minLength: 8)
+                FindStatus(model: model)
+                // Needed for whatever is being done, so they are always here rather than in a panel.
+                ForEach(AnnotationTool.selecting) { tool in
+                    AnnotationToolToggle(model: model, tool: tool, afterPress: model.returnKeysToPages)
+                        .help(Text(tool.title))
+                }
+                Toggle(isOn: Binding(get: { isDockOpen }, set: { isOpen in
+                    isDockOpen = isOpen
+                    model.returnKeysToPages()
+                })) {
+                    ToolbarMenuLabel(title: "Annotation Panels", systemImage: toolPicked?.systemImage
+                                     ?? "pencil.tip.crop.circle")
+                }
+                .help(Text("Annotation Panels"))
+                // The icon's own name ("Markup", "Draw") would replace the button's name for VoiceOver.
+                .accessibilityLabel(Text("Annotation Panels"))
             }
-            .help(Text("Sidebar"))
-            Spacer(minLength: 8)
-            FindStatus(model: model)
-            // Needed for whatever is being done, so they are always here rather than in a panel.
-            // All these are for the page view, which Organizing hides.
-            ForEach(AnnotationTool.selecting) { tool in
-                AnnotationToolToggle(model: model, tool: tool, afterPress: model.returnKeysToPages)
-                    .help(Text(tool.title))
-            }
-            .disabled(model.showsPageGrid)
-            Toggle(isOn: Binding(get: { isDockOpen }, set: { isOpen in
-                isDockOpen = isOpen
-                model.returnKeysToPages()
-            })) {
-                ToolbarMenuLabel(title: "Annotation Panels", systemImage: toolPicked?.systemImage
-                                 ?? "pencil.tip.crop.circle")
-            }
-            .help(Text("Annotation Panels"))
-            // The icon's own name ("Markup", "Draw") would replace the button's name for VoiceOver.
-            .accessibilityLabel(Text("Annotation Panels"))
-            .disabled(model.showsPageGrid)
+            .disabled(!hasPages)
+            // Each opens a window of its own, which also takes files: there without pages as well.
+            Divider().frame(height: 18)
+            OCRButton(model: model).help(Text("OCR"))
+            OrganizePagesButton(model: model).help(Text("Organize & Combine Pages"))
+            Divider().frame(height: 18)
             FindField(model: model, text: model.findText, isOpen: model.isFindFieldOpen,
                       focusRequests: model.findFieldFocusRequests)
                 .frame(minWidth: 120, idealWidth: 200, maxWidth: 220)
+                .disabled(!hasPages)
         }
         .labelStyle(.iconOnly)
         .buttonStyle(.borderless)
         .toggleStyle(ToolbarToggleStyle())
         .controlSize(.regular)
-        .disabled(!hasPages)
         .padding(.horizontal, 10)
         .frame(height: 38)
         .background(Color(nsColor: .windowBackgroundColor))

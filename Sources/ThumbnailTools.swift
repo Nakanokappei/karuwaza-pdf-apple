@@ -1,6 +1,6 @@
 import SwiftUI
 
-// The tools on the thumbnails: the circle that picks a page, the toolbar for the
+// The tools on the thumbnails of the sidebar: the circle that picks a page, the toolbar for the
 // picked pages, the tools of the page under the pointer, and the button that inserts pages
 // between two pages.
 
@@ -80,18 +80,18 @@ private struct RotateAndDeleteButtons: View {
 
     var body: some View {
         Group {
-            Button("Rotate Left", systemImage: "rotate.left") { model.inOrganizing { model.rotateLeft(pagesAt: pageIndices) } }
+            Button("Rotate Left", systemImage: "rotate.left") { model.rotateLeft(pagesAt: pageIndices) }
                 .help("Rotate Left")
-            Button("Rotate Right", systemImage: "rotate.right") { model.inOrganizing { model.rotateRight(pagesAt: pageIndices) } }
+            Button("Rotate Right", systemImage: "rotate.right") { model.rotateRight(pagesAt: pageIndices) }
                 .help("Rotate Right")
             let deleteTitle: LocalizedStringKey = pageIndices.count == 1 ? "Delete Page" : "Delete Pages"
-            Button(deleteTitle, systemImage: "trash", role: .destructive) { model.inOrganizing { model.deletePages(at: pageIndices) } }
+            Button(deleteTitle, systemImage: "trash", role: .destructive) { model.deletePages(at: pageIndices) }
                 .help(deleteTitle)
                 .disabled(!model.canDeletePages(at: pageIndices))
         }
         .buttonStyle(ThumbnailToolButtonStyle())
-        // Changing pages is Organizing's.
-        .disabled(!model.canChoosePageCommands)
+        // Changing pages is Editing's.
+        .disabled(!model.canEditDocument)
     }
 }
 
@@ -200,8 +200,8 @@ struct InsertionGap: View {
         .accessibilityHidden(true)
     }
 
-    /// Pages are inserted in Organizing only; the gap keeps its size in the other modes.
-    private var isShowingMenu: Bool { Self.isPointerExpected && isHovering && model.canOrganizePages }
+    /// Pages are inserted in Editing only; the gap keeps its size in the other modes.
+    private var isShowingMenu: Bool { Self.isPointerExpected && isHovering && model.canEditDocument }
 
     private var menu: some View {
         Menu {
