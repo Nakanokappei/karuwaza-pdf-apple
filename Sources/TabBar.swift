@@ -3,7 +3,8 @@ import AppKit
 import SwiftUI
 
 // The tab bar, drawn in the window's title bar row: the file tabs, the Lounge's tab at their right
-// end (as a browser's Home tab), and +. The window's title bar is transparent and its content reaches up under it
+// end (as a browser's Home tab), and +. When the file tabs do not all fit, a menu left of the
+// Lounge's tab lists every one of them. The window's title bar is transparent and its content reaches up under it
 // (`TabbedWindowController`), so the row starts right of the window buttons, and its empty parts
 // act as the title bar. File tabs are dragged in TabDragging.swift.
 
@@ -11,31 +12,42 @@ import SwiftUI
 /// narrower as there are more. The Lounge's tab is not one of them: it is drawn on its own right
 /// after the last of them, where nothing can move it and no file tab comes to its right, like a
 /// browser's Home tab. + comes after it, and the rest of the row is the title bar.
+///
+/// When there are more file tabs than fit at their least width, as many as fit are shown, the chosen
+/// one always among them, and the Show Tabs menu comes between them and the Lounge's tab. The menu,
+/// the Lounge's tab and + have their room set aside first, so they are never pushed out of the window.
 struct TabBar: View {
     let tabs: WindowTabs
     let controller: TabbedWindowController
     @Environment(\.colorScheme) private var colorScheme
     private let dragging = TabDragging.shared
 
-    /// How wide a file tab may be. At the least, its name is cut short but the tab can still be chosen.
+    /// How wide a file tab may be. At the least, enough of its name is left to tell it by; when the
+    /// tabs would be narrower, some give way to the Show Tabs menu instead.
     private static let fileTabMaxWidth: CGFloat = 220
-    private static let fileTabMinWidth: CGFloat = 44
+    private static let fileTabMinWidth: CGFloat = 120
     private static let newTabButtonWidth: CGFloat = 30
     private static let loungeTabWidth: CGFloat = 44
+    private static let tabsMenuWidth: CGFloat = 30
 
     var body: some View {
         GeometryReader { geometry in
+            let layout = Self.layout(of: tabs, in: geometry.size.width)
             HStack(spacing: 0) {
                 if tabs.isBrowsingVersions {
                     versionTitle
                 } else {
-                    ForEach(tabs.fileTabs) { tab in
+                    ForEach(tabs.fileTabs[layout.shown]) { tab in
                         FileTabView(tab: tab, isSelected: tabs.selectedTab === tab,
-                                    width: fileTabWidth(in: geometry.size.width),
+                                    width: layout.tabWidth,
                                     select: { controller.select(tab) },
                                     close: { controller.close(tab) })
                             // The tab being dragged stays in its place, faint, until it is dropped.
                             .opacity(dragging.draggedTab === tab ? 0.4 : 1)
+                    }
+                    if layout.hidesTabs {
+                        TabsMenuButton(tabs: tabs, controller: controller)
+                            .frame(width: Self.tabsMenuWidth, height: tabs.barHeight)
                     }
                     LoungeTabView(isSelected: tabs.selectedTab == nil, width: Self.loungeTabWidth) {
                         controller.select(nil)
@@ -47,7 +59,9 @@ struct TabBar: View {
             .padding(.leading, tabs.leadingInset)
             .padding(.trailing, 6)
             .frame(height: geometry.size.height, alignment: .bottom)
-            .overlay(alignment: .leading) { dropMarker(in: geometry.size.width) }
+            .overlay(alignment: .leading) { dropMarker(in: layout) }
+            // The tabs shown stay the same until one that is not among them is chosen.
+            .onChange(of: layout.shown.lowerBound, initial: true) { _, first in tabs.firstShownIndex = first }
         }
         // Hidden in Focus (Focus.swift): the row takes no height.
         .frame(height: tabs.isInFocus ? 0 : tabs.barHeight)
@@ -69,25 +83,47 @@ struct TabBar: View {
             .frame(height: tabs.barHeight)
     }
 
-    private func fileTabWidth(in totalWidth: CGFloat) -> CGFloat {
-        Self.fileTabWidth(count: tabs.fileTabs.count, in: totalWidth, leadingInset: tabs.leadingInset)
+    /// Which file tabs the row shows, and how wide each is.
+    struct FileTabLayout: Equatable {
+        let tabWidth: CGFloat
+        /// The file tabs shown, by their index among all of the window's.
+        let shown: Range<Int>
+        /// Whether some are not shown, and are reached from the Show Tabs menu.
+        let hidesTabs: Bool
     }
 
-    /// The width of each file tab: as many as there are fit in the row, within the least and most.
-    /// Also where a dragged tab would be dropped is worked out from it (`TabBarHostingView`).
-    static func fileTabWidth(count: Int, in totalWidth: CGFloat, leadingInset: CGFloat) -> CGFloat {
-        guard count > 0 else { return fileTabMaxWidth }
+    /// The layout of a window's tabs as they are now. Also where a dragged tab would be dropped is
+    /// worked out from it (`TabBarHostingView`).
+    static func layout(of tabs: WindowTabs, in totalWidth: CGFloat) -> FileTabLayout {
+        layout(count: tabs.fileTabs.count, selected: tabs.fileTabs.firstIndex { $0 === tabs.selectedTab },
+               firstShown: tabs.firstShownIndex, in: totalWidth, leadingInset: tabs.leadingInset)
+    }
+
+    /// All the file tabs, within the least and most width, if they fit; else as many as fit beside
+    /// the menu. Those begin at `firstShown`, the first one shown until now, moved only as far as it
+    /// takes to have the selected one among them and no room left empty.
+    static func layout(count: Int, selected: Int?, firstShown: Int, in totalWidth: CGFloat,
+                       leadingInset: CGFloat) -> FileTabLayout {
+        guard count > 0 else { return FileTabLayout(tabWidth: fileTabMaxWidth, shown: 0..<0, hidesTabs: false) }
         let available = totalWidth - leadingInset - 6 - newTabButtonWidth - loungeTabWidth - 8
         let width = (available / CGFloat(count)).rounded(.down)
-        return min(fileTabMaxWidth, max(fileTabMinWidth, width))
+        if width >= fileTabMinWidth {
+            return FileTabLayout(tabWidth: min(fileTabMaxWidth, width), shown: 0..<count, hidesTabs: false)
+        }
+        let availableBesideMenu = max(fileTabMinWidth, available - tabsMenuWidth)
+        let shownCount = min(count, Int(availableBesideMenu / fileTabMinWidth))
+        var first = min(max(firstShown, 0), count - shownCount)
+        if let selected { first = min(max(first, selected - shownCount + 1), selected) }
+        return FileTabLayout(tabWidth: (availableBesideMenu / CGFloat(shownCount)).rounded(.down),
+                             shown: first..<(first + shownCount), hidesTabs: shownCount < count)
     }
 
     /// Where a dragged file tab would go, while one is over this tab bar: a bar between two tabs,
     /// at most at the Lounge's left.
     @ViewBuilder
-    private func dropMarker(in totalWidth: CGFloat) -> some View {
+    private func dropMarker(in layout: FileTabLayout) -> some View {
         if let target = dragging.dropTarget, target.controller === controller {
-            let x = tabs.leadingInset + CGFloat(target.index) * fileTabWidth(in: totalWidth)
+            let x = tabs.leadingInset + CGFloat(target.index - layout.shown.lowerBound) * layout.tabWidth
             Capsule()
                 .fill(Color.accentColor)
                 .frame(width: 3, height: tabs.barHeight - 12)
@@ -228,7 +264,7 @@ private struct LoungeTabView: View {
 }
 
 /// The small icon buttons of the tab bar (+, close): shaded only under the pointer and when pressed.
-private struct TabBarIconButtonStyle: ButtonStyle {
+struct TabBarIconButtonStyle: ButtonStyle {
     var cornerRadius: CGFloat = 6
 
     func makeBody(configuration: Configuration) -> some View {

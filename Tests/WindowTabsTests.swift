@@ -80,6 +80,103 @@ final class WindowTabsTests: XCTestCase {
         XCTAssertTrue(window.tabs.selectedTab === c)
     }
 
+    /// The tab bar shows all file tabs while they fit, and else as many as leave room for the menu, the
+    /// Lounge's tab and +, the chosen one among them.
+    func testTabBarShowsTheTabsThatFit() {
+        func layout(_ count: Int, selected: Int?, firstShown: Int = 0) -> TabBar.FileTabLayout {
+            TabBar.layout(count: count, selected: selected, firstShown: firstShown, in: 900, leadingInset: 78)
+        }
+        // 734 points for the tabs: 6 of the least width.
+        XCTAssertEqual(layout(6, selected: 0).shown, 0..<6)
+        XCTAssertFalse(layout(6, selected: 0).hidesTabs)
+        let many = layout(40, selected: 0)
+        XCTAssertEqual(many.shown, 0..<5)
+        XCTAssertTrue(many.hidesTabs)
+        XCTAssertLessThanOrEqual(many.tabWidth * CGFloat(many.shown.count), 734 - 30)
+        // Moved only as far as the chosen tab needs, and not at all for one shown already.
+        XCTAssertEqual(layout(40, selected: 39).shown, 35..<40)
+        XCTAssertEqual(layout(40, selected: 37, firstShown: 35).shown, 35..<40)
+        XCTAssertEqual(layout(40, selected: 20, firstShown: 35).shown, 20..<25)
+        // The Lounge chosen: they stay as they were. Tabs closed: no room is left empty.
+        XCTAssertEqual(layout(40, selected: nil, firstShown: 10).shown, 10..<15)
+        XCTAssertEqual(layout(20, selected: nil, firstShown: 35).shown, 15..<20)
+    }
+
+    /// The Show Tabs menu scrolls only when the screen has no room for all tabs, a page for a click on a
+    /// chevron and as little as needed for the arrow keys.
+    func testTabsMenuScrollsWhenTooTall() {
+        // Under the tab bar of a window at the top of a 2560 × 1440 screen with the Dock: all 50.
+        XCTAssertFalse(TabsMenuRows(count: OpenFileLimit.maximum, roomHeight: 1254).scrolls)
+        // 10 rows, with the chevrons and the room around them.
+        let rows = TabsMenuRows(count: 50, roomHeight: 290)
+        XCTAssertTrue(rows.scrolls)
+        XCTAssertEqual(rows.shownCount, 10)
+        XCTAssertEqual(rows.first(afterPage: 1, from: 0), 9)
+        XCTAssertEqual(rows.first(afterPage: 1, from: 36), 40)
+        XCTAssertEqual(rows.first(afterPage: -1, from: 4), 0)
+        XCTAssertEqual(rows.first(showing: 10, from: 0), 1)
+        XCTAssertEqual(rows.first(showing: 5, from: 0), 0)
+        XCTAssertEqual(rows.first(showing: 3, from: 9), 3)
+    }
+
+    /// No file is opened past the limit, and the person is told once, however many there were. The
+    /// windows of before Quit come back whole.
+    func testNoMoreFilesAreOpenedThanTheLimit() async throws {
+        var timesTold = 0
+        let tell = OpenFileLimit.tell
+        OpenFileLimit.tell = { timesTold += 1 }
+        defer { OpenFileLimit.tell = tell }
+        let window = makeWindow()
+        let first = try open(makeFile("first.pdf"), in: window)
+        // The others need no tab to count, and are quicker without.
+        let others = (NSDocumentController.shared.documents.count..<OpenFileLimit.maximum).map { _ in TabbedDocument() }
+        others.forEach(NSDocumentController.shared.addDocument)
+        defer { others.forEach { $0.close() } }
+        let extra = try makeFile("extra.pdf"), another = try makeFile("another.pdf")
+        for url in [extra, another] {
+            XCTAssertThrowsError(try NSDocumentController.shared.makeDocument(withContentsOf: url, ofType: "com.adobe.pdf")) {
+                XCTAssertEqual(($0 as? CocoaError)?.code, .userCancelled)
+            }
+        }
+        XCTAssertEqual(NSDocumentController.shared.documents.count, OpenFileLimit.maximum)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(timesTold, 1)
+        // One open already is read again, and one more can be opened once another is closed.
+        try first.revert(toContentsOf: XCTUnwrap(first.fileURL), ofType: "com.adobe.pdf")
+        first.close()
+        _ = try open(extra, in: window)
+        XCTAssertEqual(timesTold, 1)
+        XCTAssertNoThrow(try OpenFileLimit.withoutLimit { Result { try open(another, in: window) } }.get())
+    }
+
+    /// Files opened together, as from the Finder, stop at the limit too: AppKit reads several before it
+    /// lists the first among its documents.
+    func testFilesOpenedTogetherStopAtTheLimit() async throws {
+        var timesTold = 0
+        let tell = OpenFileLimit.tell
+        OpenFileLimit.tell = { timesTold += 1 }
+        defer { OpenFileLimit.tell = tell }
+        let controller = NSDocumentController.shared
+        let others = (controller.documents.count..<(OpenFileLimit.maximum - 2)).map { _ in TabbedDocument() }
+        others.forEach(controller.addDocument)
+        let answered = expectation(description: "each file opened or refused")
+        answered.expectedFulfillmentCount = 5
+        var opened: [NSDocument] = []
+        for number in 1...5 {
+            controller.openDocument(withContentsOf: try makeFile("\(number).pdf"), display: false) { document, _, _ in
+                if let document { opened.append(document) }
+                answered.fulfill()
+            }
+        }
+        await fulfillment(of: [answered], timeout: 20)
+        try await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(opened.count, 2)
+        XCTAssertEqual(controller.documents.count, OpenFileLimit.maximum)
+        // Once while an alert stays up; this stand-in is gone at once, and the files come in their own time.
+        XCTAssertGreaterThanOrEqual(timesTold, 1)
+        (others + opened).forEach { $0.close() }
+    }
+
     /// The Lounge marks the files that a tab of any window has.
     func testOpenDocumentsAreThoseOfAllTabs() throws {
         let one = makeWindow(), other = makeWindow()

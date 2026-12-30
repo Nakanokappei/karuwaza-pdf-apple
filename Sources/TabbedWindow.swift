@@ -46,6 +46,12 @@ class TabbedDocument: NSDocument {
     // (`canAsynchronouslyWrite`). The PDF is touched only there.
 
     override func read(from url: URL, ofType typeName: String) throws {
+        // Every way of opening a file comes through here: the Open panel, the Finder, the Lounge,
+        // Open Recent, Duplicate.
+        let document = UncheckedDocument(document: self)
+        guard MainActor.assumeIsolated({ OpenFileLimit.allowsReading(document.document) }) else {
+            throw CocoaError(.userCancelled)
+        }
         let contents = try Data(contentsOf: url)
         let file = try PDFFileDocument(contents: contents, filename: url.lastPathComponent)
         MainActor.assumeIsolated {
@@ -153,6 +159,7 @@ class TabbedDocument: NSDocument {
     override func close() {
         if !isInViewingMode { tab.windowController?.remove(tab) }
         super.close()
+        OpenFileLimit.closed(self)
         securityScopedURL?.stopAccessingSecurityScopedResource()
         securityScopedURL = nil
     }
@@ -211,6 +218,9 @@ final class WindowTabs {
     var fileTabs: [FileTab] = []
     /// The file tab chosen; nil while the Lounge's tab is.
     var selectedTab: FileTab?
+    /// The first file tab the tab bar shows, by its index, while not all of them fit
+    /// (`TabBar.layout`).
+    var firstShownIndex = 0
     /// The room at the left of the tab bar for the window buttons; little in full screen, which has
     /// none there.
     var leadingInset: CGFloat = 78
@@ -914,11 +924,19 @@ final class RecentDocuments {
     static let shared = RecentDocuments()
     private(set) var urls = NSDocumentController.shared.recentDocumentURLs
 
-    /// Reads the list again, now and once more on the next turn: AppKit notes a document it opens
-    /// only after making its window.
+    /// Whether the list is about to be read again.
+    @ObservationIgnored private var isAboutToUpdate = false
+
+    /// Reads the list again on the next turn: AppKit notes a document it opens only after making its
+    /// window. Once for all that asked until then, as each reading waits for the system: with many
+    /// files opened together, one for each of them kept the app from answering.
     func update() {
-        urls = NSDocumentController.shared.recentDocumentURLs
-        DispatchQueue.main.async { self.urls = NSDocumentController.shared.recentDocumentURLs }
+        guard !isAboutToUpdate else { return }
+        isAboutToUpdate = true
+        DispatchQueue.main.async {
+            self.isAboutToUpdate = false
+            self.urls = NSDocumentController.shared.recentDocumentURLs
+        }
     }
 }
 
@@ -936,7 +954,9 @@ struct TabbedWindowCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             // A new empty document, as a tab of the window in front.
-            Button("New") { NSDocumentController.shared.newDocument(nil) }
+            Button("New") {
+                if OpenFileLimit.allowsOneMore() { NSDocumentController.shared.newDocument(nil) }
+            }
                 .keyboardShortcut("n")
             // A window of its own with a Lounge in it, as a browser's New Window.
             Button("New Window") { TabbedWindowController.openNewWindow() }

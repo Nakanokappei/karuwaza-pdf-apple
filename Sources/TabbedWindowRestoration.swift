@@ -67,7 +67,9 @@ extension TabbedWindowController: NSWindowRestoration {
     func window(_ window: NSWindow, didDecodeRestorableState state: NSCoder) {
         guard let data = state.decodeObject(of: NSData.self, forKey: Self.savedTabsKey) as Data?,
               let saved = try? PropertyListDecoder().decode(SavedTabs.self, from: data) else { return }
-        let opened = saved.tabs.map(reopen)
+        // All of them, even past the limit when the Finder opened a file first: a tab left out would
+        // be lost, and with it a new document never saved.
+        let opened = OpenFileLimit.withoutLimit { saved.tabs.map(reopen) }
         // The tab chosen, or the Lounge's if its file could not be opened again.
         select(saved.chosen.flatMap { opened.indices.contains($0) ? opened[$0] : nil })
     }
