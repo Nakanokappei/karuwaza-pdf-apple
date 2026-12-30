@@ -206,14 +206,14 @@ final class TabBarHostingView: NSHostingView<TabBar> {
     }
 
     /// Where among the file tabs a tab dropped here would go: before the tab whose middle is right
-    /// of the pointer. Over the Lounge's tab, +, or the empty part, it is after the last file tab,
-    /// still left of the Lounge's.
+    /// of the pointer. Over the Lounge's tab, +, or the empty part, it is after the last file tab
+    /// shown, still left of the Lounge's.
     private func insertionIndex(of sender: NSDraggingInfo) -> Int {
         let tabs = rootView.tabs
         let x = convert(sender.draggingLocation, from: nil).x
-        let width = TabBar.fileTabWidth(count: tabs.fileTabs.count, in: bounds.width, leadingInset: tabs.leadingInset)
-        let index = ((x - tabs.leadingInset) / width + 0.5).rounded(.down)
-        return Int(min(max(index, 0), CGFloat(tabs.fileTabs.count)))
+        let layout = TabBar.layout(of: tabs, in: bounds.width)
+        let place = ((x - tabs.leadingInset) / layout.tabWidth + 0.5).rounded(.down)
+        return layout.shown.lowerBound + Int(min(max(place, 0), CGFloat(layout.shown.count)))
     }
 }
 

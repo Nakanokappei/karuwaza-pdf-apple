@@ -8030,6 +8030,56 @@
           }
         }
       }
+    },
+    "Show Tabs" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タブを一覧表示"
+          }
+        }
+      }
+    },
+    "No more than %lld files can be open at once" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時に開けるファイルは %lld 件までです"
+          }
+        }
+      }
+    },
+    "Close some of the open files, then open the others." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開いているファイルをいくつか閉じてから、残りを開いてください。"
+          }
+        }
+      }
+    },
+    "Scroll Up" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上へスクロール"
+          }
+        }
+      }
+    },
+    "Scroll Down" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下へスクロール"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

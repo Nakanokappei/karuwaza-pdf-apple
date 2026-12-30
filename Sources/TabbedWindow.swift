@@ -17,8 +17,11 @@ import SwiftUI
 ///
 /// Named for Objective-C as well: `CFBundleDocumentTypes` names it (`NSDocumentClass`), which is
 /// how `NSDocumentController` knows what to make for a PDF.
+///
+/// Browse All Versions makes one more of these for each old version it shows, in viewing mode
+/// (`isInViewingMode`). Not final, so that the tests can stand in for such a version.
 @objc(TabbedDocument)
-final class TabbedDocument: NSDocument {
+class TabbedDocument: NSDocument {
     /// The tab that shows this document, with what its view reads.
     let tab = FileTab()
     /// Set while the file is read again because it changed elsewhere, rather than for Revert.
@@ -43,6 +46,12 @@ final class TabbedDocument: NSDocument {
     // (`canAsynchronouslyWrite`). The PDF is touched only there.
 
     override func read(from url: URL, ofType typeName: String) throws {
+        // Every way of opening a file comes through here: the Open panel, the Finder, the Lounge,
+        // Open Recent, Duplicate.
+        let document = UncheckedDocument(document: self)
+        guard MainActor.assumeIsolated({ OpenFileLimit.allowsReading(document.document) }) else {
+            throw CocoaError(.userCancelled)
+        }
         let contents = try Data(contentsOf: url)
         let file = try PDFFileDocument(contents: contents, filename: url.lastPathComponent)
         MainActor.assumeIsolated {
@@ -131,7 +140,10 @@ final class TabbedDocument: NSDocument {
     // MARK: Windows
 
     /// A new document goes into the window in front as a new tab, the way a browser opens one.
+    /// An old version gets a window of its own: the version browser shows that window beside the
+    /// document's, and as a tab there it took the document's window away from the left side.
     override func makeWindowControllers() {
+        guard !isInViewingMode else { return TabbedWindowController.forOldVersion().add(tab) }
         TabbedWindowController.forNewTab().add(tab)
         RecentDocuments.shared.update()
     }
@@ -142,10 +154,12 @@ final class TabbedDocument: NSDocument {
     }
 
     /// Takes the tab out of its window first, so that closing the document leaves the window and
-    /// its other tabs open; by itself `NSDocument` closes the windows of its window controllers.
+    /// its other tabs open; by itself `NSDocument` closes the windows of its window controllers,
+    /// which is right for the window of an old version.
     override func close() {
-        tab.windowController?.remove(tab)
+        if !isInViewingMode { tab.windowController?.remove(tab) }
         super.close()
+        OpenFileLimit.closed(self)
         securityScopedURL?.stopAccessingSecurityScopedResource()
         securityScopedURL = nil
     }
@@ -176,7 +190,8 @@ final class FileTab: Identifiable {
     @ObservationIgnored var isReopenedAfterQuit = false
     /// What Save writes; another one when the file was read again.
     var file = PDFFileDocument()
-    /// Where the file is; nil until a new document is first saved.
+    /// Where the file is; nil until a new document is first saved. Also nil for an old version, which
+    /// macOS keeps in a place of its own: the Lounge's history must not list it.
     private(set) var fileURL: URL?
     /// The name in the tab.
     private(set) var title = ""
@@ -189,7 +204,7 @@ final class FileTab: Identifiable {
 
     /// The document was saved under another name or in another place, or got its first name.
     func documentNameChanged() {
-        fileURL = document?.fileURL
+        fileURL = document?.isInViewingMode == true ? nil : document?.fileURL
         title = document?.displayName ?? ""
         RecentDocuments.shared.update()
     }
@@ -203,6 +218,9 @@ final class WindowTabs {
     var fileTabs: [FileTab] = []
     /// The file tab chosen; nil while the Lounge's tab is.
     var selectedTab: FileTab?
+    /// The first file tab the tab bar shows, by its index, while not all of them fit
+    /// (`TabBar.layout`).
+    var firstShownIndex = 0
     /// The room at the left of the tab bar for the window buttons; little in full screen, which has
     /// none there.
     var leadingInset: CGFloat = 78
@@ -213,6 +231,9 @@ final class WindowTabs {
     /// True while the chosen document is in Focus: the window is in full screen and the tab bar
     /// is hidden (Focus.swift).
     var isInFocus = false
+    /// True while Browse All Versions shows the window, on either side: the tab bar then has only
+    /// the document's name, as choosing another tab would take the window from the document browsed.
+    var isBrowsingVersions = false
 
     /// The tabs in the order ⌃Tab steps through them: the file tabs, then the Lounge's (nil).
     var order: [FileTab?] { fileTabs.map { $0 } + [nil] }
@@ -273,14 +294,16 @@ final class TabbedWindowController: NSWindowController, NSWindowDelegate {
     ///
     /// A window with a sheet up is passed over: the sheet asks about the document of the tab
     /// chosen (keep a new document? save?), and a new tab would be chosen in its place under the
-    /// sheet, taking the window from the document the sheet is about. So is a window just closed,
-    /// which AppKit can still list.
+    /// sheet, taking the window from the document the sheet is about. So is a window whose document's
+    /// versions are browsed, for the same reason, and one just closed, which AppKit can still list.
     static func forNewTab() -> TabbedWindowController {
         let windows = [NSApp.mainWindow].compactMap { $0 } + NSApp.orderedWindows
         let front = windows.lazy
             .filter { $0.attachedSheet == nil }
             .compactMap { $0.windowController as? TabbedWindowController }
-            .first { controller in openControllers.contains { $0 === controller } }
+            .first { controller in
+                !controller.tabs.isBrowsingVersions && openControllers.contains { $0 === controller }
+            }
         return front ?? openNewWindow()
     }
 
@@ -290,6 +313,16 @@ final class TabbedWindowController: NSWindowController, NSWindowDelegate {
         let controller = TabbedWindowController()
         openControllers.append(controller)
         controller.showWindow(nil)
+        return controller
+    }
+
+    /// The window of an old version in the version browser, for its document only. It is not among
+    /// the open windows, so it takes no new tabs and its file is not marked as open in the Lounge,
+    /// and it does not come back after Quit. Its document keeps it alive.
+    static func forOldVersion() -> TabbedWindowController {
+        let controller = TabbedWindowController()
+        controller.tabs.isBrowsingVersions = true
+        controller.window?.isRestorable = false
         return controller
     }
 
@@ -471,6 +504,7 @@ final class TabbedWindowController: NSWindowController, NSWindowDelegate {
     /// Chooses the tab after the chosen one (⌃Tab), or before it (⌃⇧Tab), going round past the
     /// Lounge's tab after the file tabs.
     func selectTab(byStepping step: Int) {
+        guard !tabs.isBrowsingVersions else { return }
         let order = tabs.order
         let index = order.firstIndex { $0 === tabs.selectedTab } ?? order.count - 1
         select(order[(index + step + order.count) % order.count])
@@ -633,6 +667,16 @@ final class TabbedWindowController: NSWindowController, NSWindowDelegate {
             wasFullScreenBeforeFocus = true
             tabs.selectedTab?.model?.exitFocus()
         }
+    }
+
+    // MARK: Browse All Versions
+
+    func windowWillEnterVersionBrowser(_ notification: Notification) {
+        tabs.isBrowsingVersions = true
+    }
+
+    func windowDidExitVersionBrowser(_ notification: Notification) {
+        tabs.isBrowsingVersions = false
     }
 
     // MARK: Focus
@@ -881,11 +925,19 @@ final class RecentDocuments {
     static let shared = RecentDocuments()
     private(set) var urls = kept(NSDocumentController.shared.recentDocumentURLs)
 
-    /// Reads the list again, now and once more on the next turn: AppKit notes a document it opens
-    /// only after making its window.
+    /// Whether the list is about to be read again.
+    @ObservationIgnored private var isAboutToUpdate = false
+
+    /// Reads the list again on the next turn: AppKit notes a document it opens only after making its
+    /// window. Once for all that asked until then, as each reading waits for the system: with many
+    /// files opened together, one for each of them kept the app from answering.
     func update() {
-        urls = Self.kept(NSDocumentController.shared.recentDocumentURLs)
-        DispatchQueue.main.async { self.urls = Self.kept(NSDocumentController.shared.recentDocumentURLs) }
+        guard !isAboutToUpdate else { return }
+        isAboutToUpdate = true
+        DispatchQueue.main.async {
+            self.isAboutToUpdate = false
+            self.urls = Self.kept(NSDocumentController.shared.recentDocumentURLs)
+        }
     }
 
     /// Has the system's list, which the Dock shows too, take no document in a folder that is not kept in the
@@ -936,7 +988,9 @@ struct TabbedWindowCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             // A new empty document, as a tab of the window in front.
-            Button("New") { NSDocumentController.shared.newDocument(nil) }
+            Button("New") {
+                if OpenFileLimit.allowsOneMore() { NSDocumentController.shared.newDocument(nil) }
+            }
                 .keyboardShortcut("n")
             // A window of its own with a Lounge in it, as a browser's New Window.
             Button("New Window") { TabbedWindowController.openNewWindow() }
