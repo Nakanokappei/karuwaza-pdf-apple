@@ -26,18 +26,22 @@ struct TabBar: View {
     var body: some View {
         GeometryReader { geometry in
             HStack(spacing: 0) {
-                ForEach(tabs.fileTabs) { tab in
-                    FileTabView(tab: tab, isSelected: tabs.selectedTab === tab,
-                                width: fileTabWidth(in: geometry.size.width),
-                                select: { controller.select(tab) },
-                                close: { controller.close(tab) })
-                        // The tab being dragged stays in its place, faint, until it is dropped.
-                        .opacity(dragging.draggedTab === tab ? 0.4 : 1)
+                if tabs.isBrowsingVersions {
+                    versionTitle
+                } else {
+                    ForEach(tabs.fileTabs) { tab in
+                        FileTabView(tab: tab, isSelected: tabs.selectedTab === tab,
+                                    width: fileTabWidth(in: geometry.size.width),
+                                    select: { controller.select(tab) },
+                                    close: { controller.close(tab) })
+                            // The tab being dragged stays in its place, faint, until it is dropped.
+                            .opacity(dragging.draggedTab === tab ? 0.4 : 1)
+                    }
+                    LoungeTabView(isSelected: tabs.selectedTab == nil, width: Self.loungeTabWidth) {
+                        controller.select(nil)
+                    }
+                    newTabButton
                 }
-                LoungeTabView(isSelected: tabs.selectedTab == nil, width: Self.loungeTabWidth) {
-                    controller.select(nil)
-                }
-                newTabButton
                 Spacer(minLength: 0)
             }
             .padding(.leading, tabs.leadingInset)
@@ -53,6 +57,16 @@ struct TabBar: View {
         .background { TitleBarArea() }
         .background(stripColor)
         .ignoresSafeArea()
+    }
+
+    /// The document's name in place of the tabs, while its versions are browsed.
+    private var versionTitle: some View {
+        Text(tabs.selectedTab?.title ?? "")
+            .font(.system(size: 12))
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .padding(.leading, 10)
+            .frame(height: tabs.barHeight)
     }
 
     private func fileTabWidth(in totalWidth: CGFloat) -> CGFloat {

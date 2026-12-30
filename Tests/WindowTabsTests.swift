@@ -96,6 +96,63 @@ final class WindowTabsTests: XCTestCase {
         XCTAssertTrue(OpenDocuments.shared.paths.contains(b.path))
     }
 
+    /// Browse All Versions makes a document in viewing mode for each old version. It gets a window
+    /// of its own instead of a tab in the document's window, and leaves no trace in the Lounge or
+    /// in what comes back after Quit.
+    func testOldVersionGetsAWindowOfItsOwn() throws {
+        let window = TabbedWindowController.openNewWindow()
+        controllers.append(window)
+        let current = try open(makeFile("a.pdf"), in: window)
+        let versionURL = try makeFile("version.pdf")
+        let version = try OldVersion(contentsOf: versionURL, ofType: "com.adobe.pdf")
+
+        version.makeWindowControllers()
+
+        XCTAssertTrue(window.tabs.fileTabs.elementsEqual([current.tab], by: ===))
+        XCTAssertTrue(window.tabs.selectedTab === current.tab)
+        XCTAssertTrue(current.windowControllers.elementsEqual([window], by: ===))
+        let own = try XCTUnwrap(version.tab.windowController)
+        XCTAssertFalse(own === window)
+        XCTAssertTrue(version.windowControllers.elementsEqual([own], by: ===))
+        XCTAssertTrue(own.tabs.fileTabs.elementsEqual([version.tab], by: ===))
+        XCTAssertTrue(own.tabs.isBrowsingVersions)
+        XCTAssertEqual(own.window?.isRestorable, false)
+        XCTAssertFalse(TabbedWindowController.openControllers.contains { $0 === own })
+        XCTAssertFalse(OpenDocuments.shared.paths.contains(versionURL.path))
+        // What the history is kept by (`OpenHistoryRecorder`).
+        XCTAssertNil(version.tab.fileURL)
+
+        // Closing the version closes its window, and only that one.
+        expectation(forNotification: NSWindow.willCloseNotification, object: own.window)
+        let windowStays = expectation(forNotification: NSWindow.willCloseNotification, object: window.window)
+        windowStays.isInverted = true
+        version.close()
+        waitForExpectations(timeout: 0.5)
+        XCTAssertTrue(window.tabs.selectedTab === current.tab)
+    }
+
+    /// While its versions are browsed, the window stays with the document: no other tab is chosen
+    /// and no new one comes in.
+    func testWindowKeepsItsTabWhileVersionsAreBrowsed() throws {
+        let window = TabbedWindowController.openNewWindow()
+        controllers.append(window)
+        _ = try open(makeFile("a.pdf"), in: window)
+        let browsed = try open(makeFile("b.pdf"), in: window)
+        let note = Notification(name: NSWindow.willEnterVersionBrowserNotification, object: window.window)
+
+        window.windowWillEnterVersionBrowser(note)
+        window.selectTab(byStepping: 1)
+        XCTAssertTrue(window.tabs.selectedTab === browsed.tab)
+        let other = TabbedWindowController.forNewTab()
+        XCTAssertFalse(other === window)
+        controllers.append(other)
+
+        window.windowDidExitVersionBrowser(note)
+        XCTAssertEqual(window.tabs.fileTabs.count, 2)
+        window.selectTab(byStepping: 1)
+        XCTAssertNil(window.tabs.selectedTab)
+    }
+
     /// A document never saved moves with its changes and undo steps, stays open, and leaves the
     /// window it came from with its Lounge.
     func testNewDocumentMovesToAnotherWindow() throws {
@@ -453,5 +510,10 @@ private final class FullScreenStandIn: NSWindow {
 
     /// Not kept within the screen of the Mac the test runs on.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+}
+
+/// Stands in for the document AppKit makes for an old version in the version browser.
+private final class OldVersion: TabbedDocument {
+    override var isInViewingMode: Bool { true }
 }
 #endif
