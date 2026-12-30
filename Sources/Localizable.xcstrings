@@ -7813,6 +7813,16 @@
         }
       }
     },
+    "Developer Community" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開発コミュニティ"
+          }
+        }
+      }
+    },
     "Nobody has started a discussion on GitHub yet." : {
       "localizations" : {
         "ja" : {

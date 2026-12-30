@@ -366,7 +366,7 @@ struct LoungeView: View {
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
-                newsSections
+                communitySections
             }
         } else {
             // Worked out again every few minutes, as the time of day moves on while the Lounge is
@@ -486,7 +486,7 @@ struct LoungeView: View {
             listOfFiles(now: now)
             #endif
             sectionsUnderList(now: now)
-            newsSections
+            communitySections
         }
         // Worked out once for all the rows.
         .environment(\.folderPlaces, folderPlaces)

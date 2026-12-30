@@ -17,7 +17,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Thumbnails, bookmarks and a list of comments in the sidebar
 - Tabs on the Mac: several PDFs in one window, dragged between windows, and back after Quit
 - The Lounge: the documents opened before, with stars, pins, notes, folders, an activity history, and search by name or by the text inside. This record stays on the device
-- Release Notes, below the documents in the Lounge: what changed in each version, read from this repository's releases
+- Release Notes, under Developer Community, below the documents in the Lounge: what changed in each version, read from this repository's releases
 - Discussions, below them: the list of this repository's discussions. Reading one and writing a new one happen in your browser
 
 **Editing pages**
