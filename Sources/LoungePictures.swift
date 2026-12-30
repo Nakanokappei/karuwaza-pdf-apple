@@ -52,7 +52,7 @@ extension LoungeView {
         return LoungeFilePicture(file: file, isMissing: isMissing, namesFolder: namesFolder, size: pictureSize, widthPt: pictureWidthPt,
                                  isSelected: selectedRows.contains(row), open: { open(file) },
                                  files: { selectedRows.contains(row) ? selectedFiles : [file] }, commands: commands,
-                                 select: { selectPicture(file, extending: $0) })
+                                 select: { selectPicture(file, $0) })
         #else
         let isChosen = chosenFileIDs.contains(file.id)
         return LoungeFilePicture(file: file, isMissing: isMissing, namesFolder: namesFolder, size: pictureSize, widthPt: pictureWidthPt,
@@ -69,8 +69,8 @@ extension LoungeView {
     }
 }
 
-/// A document shown by its picture, several of them to a row of the list: choosing it opens it, and it
-/// has the menu and the drag of a file's row.
+/// A document shown by its picture, several of them to a row of the list. It has the clicks, the menu and the
+/// drag of a file's row.
 ///
 /// A list takes a context menu found anywhere in a row for the whole row, and only the first one: the
 /// menu of every document in the row would act on the first document. So each has a menu that the list
@@ -84,8 +84,9 @@ struct LoungePictureButton<Picture: View>: View {
     let files: () -> [OpenedFile]
     let commands: LoungeFileCommands
     #if os(macOS)
-    /// Selects the document for a click with ⌘ held, or with ⇧ (true). Without it such a click is the list's.
-    var select: ((Bool) -> Void)?
+    /// Whether the document is selected, and what a click does to select it.
+    let isSelected: Bool
+    let select: (LoungeClick) -> Void
     #endif
     @ViewBuilder let picture: Picture
 
@@ -93,9 +94,10 @@ struct LoungePictureButton<Picture: View>: View {
         #if os(macOS)
         SeparateFromList {
             picture
-                .modifier(LoungeFileMouse(open: open, files: files, select: select))
+                .modifier(LoungeFileMouse(open: open, files: files, isSelected: isSelected, select: select))
                 .help(file.path)
                 .contextMenu { LoungeFileMenu(files: files, commands: commands) }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
         #else
         HeldForMenuOrDrag(menu: { LoungeFileActions(files: files(), commands: commands).menu },
@@ -123,7 +125,7 @@ struct LoungeFilePicture: View {
     let files: () -> [OpenedFile]
     let commands: LoungeFileCommands
     #if os(macOS)
-    let select: (Bool) -> Void
+    let select: (LoungeClick) -> Void
     #else
     /// While files are being chosen, a tap chooses the file and does not open it.
     let isSelecting: Bool
@@ -146,8 +148,7 @@ struct LoungeFilePicture: View {
 
     var body: some View {
         #if os(macOS)
-        LoungePictureButton(file: file, open: open, files: files, commands: commands, select: select) { picture }
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
+        LoungePictureButton(file: file, open: open, files: files, commands: commands, isSelected: isSelected, select: select) { picture }
         #else
         LoungePictureButton(file: file, open: open, files: files, commands: commands) {
             picture.accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -211,8 +212,17 @@ struct LoungeFilePicture: View {
         .opacity(isMissing ? 0.5 : 1)
         .padding(.vertical, 5)
         .frame(width: widthPt)
-        .background(isSelected ? Color.accentColor.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 8))
+        .background(PictureSelectionMark(isShown: isSelected))
         .contentShape(Rectangle())
+    }
+}
+
+/// Behind a picture that is selected.
+struct PictureSelectionMark: View {
+    let isShown: Bool
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8).fill(isShown ? Color.accentColor.opacity(0.25) : .clear)
     }
 }
 

@@ -388,9 +388,13 @@ final class OpenHistory {
     /// Where the folders are that are listed above the others. Kept beside the files and not in them:
     /// a folder is only made from its files, and those come and go.
     private var pinnedFolderPaths: Set<String> = []
+    /// The folders whose files leave no trace here, nor do those in the folders inside them, by their paths. A path
+    /// in the app's own folder begins with "~": on iOS that folder is another one after each update.
+    private var pathsOfFoldersNotKept: Set<String> = []
     /// Where the history is written. A binary property list, since bookmarks are raw data.
     @ObservationIgnored private let fileURL: URL
     private var pinnedFoldersURL: URL { fileURL.deletingLastPathComponent().appending(path: "PinnedFolders.plist") }
+    private var foldersNotKeptURL: URL { fileURL.deletingLastPathComponent().appending(path: "FoldersNotKept.plist") }
 
     /// The texts of the files, for the search in them.
     @ObservationIgnored let textStore: DocumentTextStore
@@ -401,6 +405,9 @@ final class OpenHistory {
         // Nothing there yet, or not readable: no folder is pinned, which is quickly done again.
         if let written = try? Data(contentsOf: pinnedFoldersURL) {
             pinnedFolderPaths = (try? PropertyListDecoder().decode(Set<String>.self, from: written)) ?? []
+        }
+        if let written = try? Data(contentsOf: foldersNotKeptURL) {
+            pathsOfFoldersNotKept = (try? PropertyListDecoder().decode(Set<String>.self, from: written)) ?? []
         }
         // Nothing there yet: the history starts empty.
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
@@ -417,6 +424,7 @@ final class OpenHistory {
 
     /// Notes that a document was opened. Call it once for each document window.
     func fileOpened(_ url: URL, at time: Date = .now) {
+        guard isKept(url.path) else { return }
         let bookmark = Self.bookmark(for: url)
         if let known = files.firstIndex(where: { $0.path == url.path }) {
             files[known].bookmark = bookmark ?? files[known].bookmark
@@ -629,6 +637,77 @@ final class OpenHistory {
         files += removal.files
         tidyAndSave()
         missingFiles.formUnion(removal.missingFiles.intersection(files.map(\.id)))
+    }
+
+    // MARK: - Folders not kept in the history
+
+    /// For the menu that takes them back into the history, by their names.
+    var foldersNotKept: [OpenedFolder] {
+        pathsOfFoldersNotKept.map { path in
+            OpenedFolder(path: path.hasPrefix("~") ? Self.ownFolderPath + path.dropFirst() : path)
+        }
+        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private static let ownFolderPath = withoutPrivate(NSHomeDirectory())
+
+    /// iOS gives the path of a folder in two ways, one of them through a link. Told by the path alone, since the
+    /// disk may be a slow one and this is asked for every file of the history.
+    private static func withoutPrivate(_ path: String) -> String {
+        path.hasPrefix("/private/var/") ? String(path.dropFirst("/private".count)) : path
+    }
+
+    private static func pathToKeep(_ path: String) -> String {
+        let path = withoutPrivate(path)
+        return path == ownFolderPath || path.hasPrefix(ownFolderPath + "/") ? "~" + path.dropFirst(ownFolderPath.count) : path
+    }
+
+    /// Whether a file at this place may be in the history.
+    func isKept(_ path: String) -> Bool { isKept(OpenedFolder(path: URL(filePath: path).deletingLastPathComponent().path)) }
+
+    func isKept(_ folder: OpenedFolder) -> Bool {
+        guard !pathsOfFoldersNotKept.isEmpty else { return true }
+        let path = Self.pathToKeep(folder.path) + "/"
+        return !pathsOfFoldersNotKept.contains { path.hasPrefix($0 + "/") }
+    }
+
+    /// Keeps nothing of the files in these folders from now on, and forgets what is known of them.
+    @discardableResult
+    func stopKeeping(_ folders: Set<OpenedFolder>) -> Removal {
+        pathsOfFoldersNotKept.formUnion(folders.map { Self.pathToKeep($0.path) })
+        saveFoldersNotKept()
+        // Also the names of the folders: a search narrowed down to one is offered again by it.
+        let searches = RecentSearches.shared
+        searches.searches.filter { search in search.folder.map { !isKept(OpenedFolder(path: $0.path)) } ?? false }.forEach(searches.remove)
+        return remove(files.filter { !isKept($0.path) })
+    }
+
+    /// Keeps the files in these folders in the history again, from their next opening on.
+    func keepAgain(_ folders: Set<OpenedFolder>) {
+        pathsOfFoldersNotKept.subtract(folders.map { Self.pathToKeep($0.path) })
+        saveFoldersNotKept()
+    }
+
+    private func saveFoldersNotKept() {
+        // As with the history, the person goes on when it cannot be written.
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? PropertyListEncoder().encode(pathsOfFoldersNotKept).write(to: foldersNotKeptURL, options: .atomic)
+    }
+
+    /// The same so that Undo keeps the folders again and puts their files back, and Redo stops once more.
+    func stopKeeping(_ folders: Set<OpenedFolder>, undoManager: UndoManager) {
+        let removal = stopKeeping(folders)
+        undoManager.registerUndo(withTarget: self) { history in
+            // As in `remove`, on the main thread.
+            MainActor.assumeIsolated {
+                history.keepAgain(folders)
+                history.putBack(removal)
+                undoManager.registerUndo(withTarget: history) { history in
+                    MainActor.assumeIsolated { history.stopKeeping(folders, undoManager: undoManager) }
+                }
+            }
+        }
+        undoManager.setActionName(String(localized: "Don’t Keep in History"))
     }
 
     /// Removes files so that Undo puts them back, and Redo removes them again.
@@ -1029,6 +1108,13 @@ final class OpenHistory {
 
     /// Brings the list into order after a change, and writes it.
     private func tidyAndSave() {
+        // Renamed or moved into a folder not kept, a file goes as well.
+        let gone = Set(files.filter { !isKept($0.path) }.map(\.id))
+        if !gone.isEmpty {
+            files.removeAll { gone.contains($0.id) }
+            missingFiles.subtract(gone)
+            textStore.forget(gone)
+        }
         files = Self.tidied(files, limit: Self.openingLimit)
         // A history that cannot be written must not get in the way of the document being opened.
         try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)

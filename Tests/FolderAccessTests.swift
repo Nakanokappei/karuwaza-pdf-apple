@@ -147,7 +147,7 @@ final class FolderAccessTests: XCTestCase {
 
     func testMenuForOtherPDFs() throws {
         let commands = LoungeFileCommands(openAll: { _ in }, openAllInNewWindow: { _ in }, preview: { _ in }, showInfo: { _ in }, share: { _ in },
-                                          remove: { _ in }, takeOffContinueReading: { _ in }, chooseAgain: { _ in }, rename: { _ in }, move: { _ in }, duplicate: { _ in },
+                                          remove: { _ in }, stopKeeping: { _ in }, takeOffContinueReading: { _ in }, chooseAgain: { _ in }, rename: { _ in }, move: { _ in }, duplicate: { _ in },
                                           combine: { _ in }, putInTrash: { _ in }, writeMemo: { _ in }, removeMemo: { _ in })
         let other = OpenedFile(notInHistoryAt: URL(filePath: "/Work/Other.pdf"))
         let opened = OpenedFile(bookmark: Data(), path: "/Work/Opened.pdf", openedTimes: [.now], isStarred: true)

@@ -50,6 +50,8 @@ struct LoungeView: View {
     #if os(macOS)
     /// The rows selected. Use `selectedFiles`: a row selected may no longer be shown.
     @State var selection: Set<LoungeRowID> = []
+    /// The file selected on a shelf, while nothing is selected in the list.
+    @State var shelfSelection: ShelfSelection?
     #else
     /// The files chosen while `isSelecting`. Files and not rows: opening a folder takes the list's
     /// rows away, and the files chosen in it must stay chosen.
@@ -361,8 +363,14 @@ struct LoungeView: View {
     private var listAndActivityHistory: some View {
         if history.files.isEmpty {
             List {
-                ContentUnavailableView("No Recent Documents", systemImage: "clock",
-                                       description: Text("Documents you open are listed here."))
+                ContentUnavailableView {
+                    Label("No Recent Documents", systemImage: "clock")
+                } description: {
+                    Text("Documents you open are listed here.")
+                } actions: {
+                    // The list's options, which have it otherwise, are not there without a list.
+                    foldersNotKept.fixedSize()
+                }
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
@@ -405,7 +413,10 @@ struct LoungeView: View {
                             selectAllFiles(chosenIn: $0)
                         }
                         .onChange(of: selection) {
-                            if !selection.isEmpty { pictureSelection = PictureSelection() }
+                            if !selection.isEmpty { (pictureSelection, shelfSelection) = (PictureSelection(), nil) }
+                        }
+                        .onChange(of: pictureSelection) {
+                            if !pictureSelection.files.isEmpty { shelfSelection = nil }
                         }
                         .onChange(of: listLook) { clearSelection() }
                         .onChange(of: fileToShow) { showFile(scroll) }

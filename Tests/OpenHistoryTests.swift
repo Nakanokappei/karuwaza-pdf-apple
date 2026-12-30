@@ -282,6 +282,45 @@ final class OpenHistoryTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: removed.path))
     }
 
+    /// Nothing is kept of a folder the person wants to leave no trace, nor of those inside it, also after the app
+    /// quit. A folder whose name only begins the same is another one.
+    func testFolderNotKeptLeavesNoTrace() throws {
+        func makeFile(in name: String) throws -> URL {
+            let inside = folder.appending(path: name, directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: inside, withIntermediateDirectories: true)
+            return try self.makeFile(name + "/File.pdf")
+        }
+        let secret = try makeFile(in: "Secret"), deeper = try makeFile(in: "Secret/Deeper"), other = try makeFile(in: "Secret 2")
+        var history = OpenHistory(fileURL: historyFile)
+        for (index, url) in [other, secret, deeper].enumerated() { history.fileOpened(url, at: time + Double(index)) }
+        history.toggleStar(try XCTUnwrap(history.files.first { $0.path == secret.path }))
+        let before = history.files, folders: Set = [try XCTUnwrap(before.first { $0.path == secret.path }).folder]
+
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        undoManager.beginUndoGrouping()
+        history.stopKeeping(folders, undoManager: undoManager)
+        undoManager.endUndoGrouping()
+        XCTAssertEqual(history.files.map(\.path), [other.path])
+        undoManager.undo()
+        XCTAssertEqual(history.files, before)
+        XCTAssertEqual(history.foldersNotKept, [])
+        undoManager.redo()
+        XCTAssertEqual(history.files.map(\.path), [other.path])
+
+        history = OpenHistory(fileURL: historyFile)
+        for url in [secret, deeper] { history.fileOpened(url, at: time + 5) }
+        XCTAssertEqual(history.files.map(\.path), [other.path])
+        // Moved there, a file goes as well.
+        history.fileRenamed(try XCTUnwrap(history.files.first), from: other, to: secret)
+        XCTAssertEqual(history.files, [])
+
+        XCTAssertEqual(Set(history.foldersNotKept), folders)
+        history.keepAgain(folders)
+        history.fileOpened(secret, at: time + 6)
+        XCTAssertEqual(history.files.map(\.path), [secret.path])
+    }
+
     /// A file in the Trash counts as missing under the name it had, and is back when it is put back.
     func testFileInTheTrashIsMissingUntilPutBack() async throws {
         let file = try makeFile("Letter.pdf")

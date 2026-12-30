@@ -10,7 +10,7 @@ final class LoungeFileMenuTests: XCTestCase {
         func note(_ name: String) -> ([OpenedFile]) -> Void { { [weak self] _ in self?.chosen.append(name) } }
         func noteOne(_ name: String) -> (OpenedFile) -> Void { { [weak self] _ in self?.chosen.append(name) } }
         let commands = LoungeFileCommands(openAll: note("open"), openAllInNewWindow: note("new window"), preview: note("preview"), showInfo: noteOne("info"),
-                                          share: note("share"), remove: note("remove"), takeOffContinueReading: note("take off"), chooseAgain: noteOne("choose again"),
+                                          share: note("share"), remove: note("remove"), stopKeeping: { [weak self] in self?.chosen += $0.map(\.path) }, takeOffContinueReading: note("take off"), chooseAgain: noteOne("choose again"),
                                           rename: noteOne("rename"), move: note("move"), duplicate: note("duplicate"), combine: note("combine"),
                                           putInTrash: note("trash"), writeMemo: noteOne("memo"), removeMemo: noteOne("remove memo"))
         return LoungeFileActions(files: files, commands: commands).menuGroups
@@ -27,16 +27,20 @@ final class LoungeFileMenuTests: XCTestCase {
     func testMenuOfOneFile() {
         let groups = menuGroups(of: [file("One")])
         XCTAssertEqual(groups.map { symbols($0.actions) }, [["macwindow.badge.plus"], ["eye", "square.and.arrow.up", "folder"],
-                                                            ["star", "pin", "note.text"], ["clock.badge.xmark", "trash"]])
+                                                            ["star", "pin", "note.text"], ["clock.badge.xmark", "eye.slash", "trash"]])
         XCTAssertEqual(groups.map { symbols($0.fileActions) }, [[], [], ["info.circle", "pencil", "folder", "plus.square.on.square", "doc.on.clipboard"], []])
         groups.flatMap(\.fileActions).prefix(4).forEach { $0.perform() }
         XCTAssertEqual(chosen, ["info", "rename", "move", "duplicate"])
+        chosen = []
+        groups[3].actions[1].perform()
+        XCTAssertEqual(chosen, ["/Papers"])
+        XCTAssertTrue(String(localized: groups[3].actions[1].title).contains("“Papers”"))
     }
 
     func testMenuOfSeveralFiles() {
         let groups = menuGroups(of: [file("One", memo: "Send back"), file("Two")])
         XCTAssertEqual(groups.map { symbols($0.actions) }, [["doc.on.doc", "macwindow.badge.plus"], ["eye", "square.and.arrow.up", "folder", "rectangle.stack"],
-                                                            ["star", "pin"], ["clock.badge.xmark", "trash"]])
+                                                            ["star", "pin"], ["clock.badge.xmark", "eye.slash", "trash"]])
         XCTAssertEqual(groups.flatMap { symbols($0.fileActions) }, ["folder", "plus.square.on.square", "doc.on.clipboard"])
     }
 
