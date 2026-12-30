@@ -1,0 +1,80 @@
+name: KaruwazaPDF
+options:
+  bundleIdPrefix: com.nakanokappei
+  deploymentTarget:
+    macOS: "14.0"
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Raise these two together; docs/versioning.md has the rule. 0.3.0, build 1:
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "3.0.1"
+targets:
+  KaruwazaPDF:
+    type: application
+    supportedDestinations: [macOS, iOS]
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nakanokappei.KaruwazaPDF
+        PRODUCT_NAME: KaruwazaPDF
+        INFOPLIST_KEY_CFBundleDisplayName: Karuwaza PDF
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_IDENTITY[sdk=macosx*]: "-"
+        CODE_SIGN_ENTITLEMENTS[sdk=macosx*]: Sources/KaruwazaPDF.entitlements
+        ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_EMIT_LOC_STRINGS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        INFOPLIST_KEY_UISupportsDocumentBrowser: YES
+        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight UIInterfaceOrientationPortraitUpsideDown"
+    info:
+      path: Sources/Info.plist
+      properties:
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PDF Document
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf]
+            # The Mac's document class (TabbedWindow.swift); iOS ignores it.
+            NSDocumentClass: TabbedDocument
+        # Pages dragged into another order in the sidebar's thumbnails (ThumbnailList.swift), and files dragged
+        # onto a folder in the Lounge (LoungeSharing.swift).
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: com.nakanokappei.KaruwazaPDF.dragged-pages
+            UTTypeDescription: Dragged Pages
+            UTTypeConformsTo: [public.data]
+          - UTTypeIdentifier: com.nakanokappei.KaruwazaPDF.lounge-file
+            UTTypeDescription: File Dragged from the Lounge
+            UTTypeConformsTo: [public.data]
+  KaruwazaPDFTests:
+    type: bundle.unit-test
+    supportedDestinations: [macOS]
+    sources:
+      - path: Tests
+    dependencies:
+      - target: KaruwazaPDF
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nakanokappei.KaruwazaPDFTests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY[sdk=macosx*]: "-"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/KaruwazaPDF.app/Contents/MacOS/KaruwazaPDF"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  KaruwazaPDF:
+    build:
+      targets:
+        KaruwazaPDF: all
+    test:
+      targets:
+        - KaruwazaPDFTests

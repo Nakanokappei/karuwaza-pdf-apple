@@ -1,0 +1,96 @@
+# Karuwaza PDF
+
+A PDF viewer and editor for macOS 14 or later and iOS / iPadOS 17 or later. It is one SwiftUI app for all three, in English and Japanese.
+
+Karuwaza PDF is built on Apple's PDFKit. PDFKit and Core Graphics parse, draw and save the PDFs; the features and the interface on top of them are written here. It has no third-party dependencies.
+
+Adobe Acrobat is a reference point for which features a PDF editor should have. This project is not affiliated with or endorsed by Adobe.
+
+This repository is for the Apple platforms. The current version is 0.3.0, still before a first release.
+
+## Features
+
+**Reading**
+
+- Single page or two-up, continuous scrolling, zoom, Actual Size, rulers, and Hide Margins, which enlarges the content without changing the file
+- Find in the document, which ignores the difference between full-width and half-width characters and the spaces and line breaks beside Japanese text
+- Thumbnails, bookmarks and a list of comments in the sidebar
+- Tabs on the Mac: several PDFs in one window, dragged between windows, and back after Quit
+- The Lounge: the documents opened before, with stars, pins, notes, folders, an activity history, and search by name or by the text inside. This record stays on the device
+
+**Editing pages**
+
+- Rotate, delete, reorder, insert and extract pages, all with Undo
+- Pages from images, photos and other PDFs; Split File; several PDFs into one
+- Page numbers, headers, footers and watermarks
+- Black Out, which turns the marked pages into images so that the text under the black areas is not left on the page
+
+**Marking up and filling in**
+
+- Highlights, underlines, shapes and freehand drawing
+- Paper, arrow and film sticky notes, and callouts
+- Proofreading marks: insert, replace and delete
+- PDF forms, and marks, text on one line and text in boxes for forms without fields
+- A drawn signature, and Japanese seals, date stamps and wax seals. These are pictures, not digital signatures
+
+**Text and output**
+
+- Recognize Text, which adds a searchable text layer to scanned pages, and OCR to plain text or Markdown, both with Apple's Vision
+- Export as images or text, and Print
+- Password Protection and Document Info
+- Shortcuts actions: Rotate Pages, Insert Pages, Recognize Text and Export Text
+
+## Limits
+
+- The app does not check digital signatures. PDFKit writes the whole file again on every save, so editing or saving a signed PDF makes its signature invalid. The app says so when such a file is opened.
+- Password Protection writes AES-128, the strongest encryption Apple's Quartz can write. AES-256 files can be opened.
+- Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
+- Existing text in a PDF cannot be edited. JavaScript in PDFs, XFA forms and PDF/A are not supported.
+- Links open only places in the document, web pages and email addresses.
+
+## Building
+
+You need Xcode and [XcodeGen](https://github.com/yonaskolb/XcodeGen). `KaruwazaPDF.xcodeproj` is generated from `project.yml`.
+
+```sh
+xcodegen generate
+xcodebuild -project KaruwazaPDF.xcodeproj -scheme KaruwazaPDF -destination 'platform=macOS' -derivedDataPath build/dd build
+open build/dd/Build/Products/Debug/KaruwazaPDF.app
+```
+
+For the iOS Simulator, use `-destination 'generic/platform=iOS Simulator'`. To run on a device, choose your own team and bundle identifier.
+
+The macOS build is signed to run locally. The Shortcuts app runs the actions only from a build signed with a Team ID.
+
+## Tests
+
+```sh
+xcodebuild -project KaruwazaPDF.xcodeproj -scheme KaruwazaPDF -destination 'platform=macOS' -derivedDataPath build/dd test
+```
+
+The tests run on macOS and make their own PDFs. A few also use PDFs that are not in this repository, and are skipped without them.
+
+## Finding your way around
+
+| Files in `Sources/` | What they hold |
+|---|---|
+| `KaruwazaPDFApp`, `PDFFileDocument`, `ViewerModel`, `DocumentView`, `PDFKitView` | The app, reading and saving, and the window of a document |
+| `TabbedWindow`, `TabBar`, `TabDragging`, `TabbedWindowRestoration` | Windows and tabs on the Mac |
+| `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
+| `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
+| `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
+| `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
+| `PageRedraw`, `BlackOut`, `PageNumbersAndWatermark`, `TextRecognition` | Changes that become part of the page |
+| `OCR*`, `PageStraightening` | OCR |
+| `ShortcutsActions` | Shortcuts actions |
+| `Localizable.xcstrings` | Interface text in English and Japanese |
+
+[CLAUDE.md](CLAUDE.md) describes the architecture and the PDFKit behavior worth knowing before a change. [docs/versioning.md](docs/versioning.md) has the rule for version numbers.
+
+The app icon is a placeholder, made with ChatGPT.
+
+## License
+
+Copyright 2026 Nakano Kappei. Licensed under the [Apache License 2.0](LICENSE).
+
+The license covers the code. It does not give permission to use the name "Karuwaza PDF" for your own version, beyond saying where it came from.

@@ -1,0 +1,483 @@
+import SwiftUI
+
+// Add Seal (印影を押す): the seals kept from before to choose one from, and the form a seal is made
+// in while its picture shows how it will look. The seal itself is in Seal.swift.
+
+/// Keeps the seals between launches, each as a file of its own with what it is made from.
+///
+/// They live in the app's Application Support folder, as the signature does (SignatureStore) and
+/// for the same reasons. Not as pictures, so that a seal can be edited; and not in one file, so
+/// that one that cannot be read, such as a newer version's, neither hides nor loses the others.
+struct SealStore {
+    /// The folder the files are in.
+    let folder: URL
+
+    /// The store the app uses; tests make their own in a temporary folder.
+    static var standard: SealStore {
+        SealStore(folder: URL.applicationSupportDirectory.appending(path: "Seals", directoryHint: .isDirectory))
+    }
+
+    private func fileURL(of seal: Seal) -> URL { folder.appending(path: "\(seal.id.uuidString).json") }
+
+    /// The kept seals, the first made first.
+    func load() -> [Seal] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "json" }
+            .compactMap { file in (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode(Seal.self, from: $0) } }
+            .sorted { $0.madeAt < $1.madeAt }
+    }
+
+    /// Writes a seal, replacing the same one as it was before.
+    func save(_ seal: Seal) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try JSONEncoder().encode(seal).write(to: fileURL(of: seal), options: .atomic)
+    }
+
+    /// Forgets a kept seal; where it was already placed on pages, it stays.
+    func delete(_ seal: Seal) {
+        try? FileManager.default.removeItem(at: fileURL(of: seal))
+    }
+}
+
+// MARK: - Names in the sheet
+
+private extension Seal.Shape {
+    var title: LocalizedStringKey {
+        switch self {
+        case .square: "Square Seal"
+        case .round: "Round Seal"
+        case .roundDateStamp: "Date Stamp (Round)"
+        case .rectangularDateStamp: "Date Stamp (Rectangular)"
+        case .waxSeal: "Wax Seal"
+        }
+    }
+}
+
+private extension Seal.WaxDesign {
+    var title: LocalizedStringResource {
+        switch self {
+        case .initials: "Initials"
+        case .star: "Star"
+        case .heart: "Heart"
+        case .flower: "Flower"
+        case .leaf: "Leaf"
+        }
+    }
+}
+
+private extension Seal.WaxColor {
+    var title: LocalizedStringKey {
+        switch self {
+        case .red: "Red"
+        case .burgundy: "Burgundy"
+        case .green: "Green"
+        case .navy: "Navy"
+        case .gold: "Gold"
+        }
+    }
+}
+
+private extension Seal {
+    /// What a kept seal is called when it is read out: its words, or for wax what it is.
+    var spokenName: String {
+        guard shape == .waxSeal else { return name }
+        return [String(localized: "Wax Seal"), waxDesign == .initials ? name : String(localized: waxDesign.title)].joined(separator: " ")
+    }
+}
+
+private extension Seal.Ink {
+    var title: LocalizedStringKey {
+        switch self {
+        case .vermilion: "Vermilion"
+        case .darkVermilion: "Dark Vermilion"
+        case .brightVermilion: "Bright Vermilion"
+        case .orange: "Orange"
+        case .black: "Black"
+        case .blue: "Blue"
+        }
+    }
+}
+
+private extension Seal.Texture {
+    var title: LocalizedStringKey {
+        switch self {
+        case .even: "Even"
+        case .natural: "Natural"
+        case .faint: "Faint"
+        }
+    }
+}
+
+// MARK: - The sheet
+
+/// The picture of a seal on white paper, drawn anew when the seal or the date on it changes.
+private struct SealPicture: View {
+    let seal: Seal
+    let date: Date
+    @State private var image: CGImage?
+
+    var body: some View {
+        ZStack {
+            Color.white
+            if let image {
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(8)
+            }
+        }
+        .task(id: Shown(seal: seal, date: seal.shape.isDateStamp ? seal.dateStyle.text(for: date) : "")) {
+            // While someone types, only the last of the changes is worth drawing.
+            if image != nil { try? await Task.sleep(for: .milliseconds(100)) }
+            guard !Task.isCancelled else { return }
+            let seal = seal, date = date
+            let drawn = await Task.detached(priority: .userInitiated) { seal.picture(on: date) }.value
+            if !Task.isCancelled { image = drawn }
+        }
+    }
+
+    /// All the picture depends on.
+    private struct Shown: Equatable {
+        let seal: Seal
+        let date: String
+    }
+}
+
+/// Add Seal: the kept seals to place one from, or the form to make one.
+struct SealSheet: View {
+    let model: ViewerModel
+    @AppStorage(LengthUnit.key) private var lengthUnit = LengthUnit.usual
+    let store: SealStore
+    @State private var seals: [Seal]
+    @State private var selectedID: Seal.ID?
+    /// The seal being made or edited; nil while the kept ones are shown.
+    @State private var draft: Seal?
+    /// The date chosen for a date stamp, for this time the sheet is open only; nil is today's. It is
+    /// never kept with the stamp, which would then be pressed with an old date later.
+    @State private var chosenDate: Date?
+    /// Now, renewed when a day ends while the sheet is open.
+    @State private var today = Date.now
+    @State private var saveFailure: String?
+    @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    #endif
+
+    init(model: ViewerModel, store: SealStore = .standard) {
+        self.model = model
+        self.store = store
+        let kept = store.load()
+        _seals = State(initialValue: kept)
+        _selectedID = State(initialValue: kept.last?.id)
+        _draft = State(initialValue: kept.isEmpty ? Seal() : nil)
+    }
+
+    private var selected: Seal? { seals.first { $0.id == selectedID } }
+
+    /// The date a date stamp shows.
+    private var date: Date { chosenDate ?? today }
+
+    var body: some View {
+        SheetFrame("Seal", confirm: draft == nil ? "Place on Page" : "Keep Seal", minimumSize: CGSize(width: 600, height: 460),
+                   isConfirmDisabled: draft?.isBlank ?? (selected == nil), onConfirm: draft == nil ? place : keep) {
+            if let draft {
+                // Not Binding($draft), which crashes when the form reads it once more on its way
+                // out, after the seal was kept.
+                form(for: Binding(get: { self.draft ?? draft }, set: { if self.draft != nil { self.draft = $0 } }))
+            } else {
+                keptSeals
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in today = .now }
+        .alert("The seal could not be kept.", isPresented: Binding(presenting: $saveFailure)) {} message: { Text(verbatim: saveFailure ?? "") }
+    }
+
+    // MARK: The kept seals
+
+    private var keptSeals: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 128, maximum: 180), spacing: 12)], spacing: 12) {
+                    ForEach(seals) { seal in
+                        Button { selectedID = seal.id } label: { cell(for: seal) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: seal.spokenName))
+                            .accessibilityAddTraits(seal.id == selectedID ? .isSelected : [])
+                    }
+                }
+                .padding(2)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            if selected?.shape.isDateStamp == true { dateRow }
+            HStack {
+                Button("New Seal", systemImage: "plus") { draft = Seal() }
+                Spacer()
+                Button("Edit Seal", systemImage: "pencil") { draft = selected }
+                    .disabled(selected == nil)
+                Button("Delete Seal", systemImage: "trash", role: .destructive, action: deleteSelected)
+                    .disabled(selected == nil)
+            }
+            #if os(iOS)
+            // Three buttons with their words do not fit an iPhone's width.
+            .labelStyle(.iconOnly)
+            .buttonStyle(.bordered)
+            #endif
+            notice
+        }
+        .padding()
+    }
+
+    /// The date the stamp is pressed with: today's unless another is chosen.
+    private var dateRow: some View {
+        HStack {
+            DatePicker("Date on the Stamp", selection: Binding(get: { date }, set: { chosenDate = $0 }), displayedComponents: .date)
+                .fixedSize()
+            if !Calendar.current.isDate(date, inSameDayAs: today) {
+                Button("Today") { chosenDate = nil }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func cell(for seal: Seal) -> some View {
+        VStack(spacing: 4) {
+            SealPicture(seal: seal, date: date)
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8)
+                        .stroke(seal.id == selectedID ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary.opacity(0.5)),
+                                lineWidth: seal.id == selectedID ? 3 : 1)
+                }
+            Text(verbatim: lengthUnit.description(ofMillimeters: seal.size))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .contentShape(Rectangle())
+    }
+
+    /// Said for good rather than asked once: what a picture of a seal is not, and whose to make.
+    private var notice: some View {
+        Label("This places a picture of a seal on the page. It is neither a digital signature nor an official certification: it does not prove who pressed it or when, or that the file has not been changed. Make only seals you may use.",
+              systemImage: "info.circle")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: Making a seal
+
+    /// Whether there is more width than height: on the Mac, and on an iPhone on its side.
+    private var isWide: Bool {
+        #if os(macOS)
+        true
+        #else
+        verticalSizeClass == .compact
+        #endif
+    }
+
+    /// The picture beside the form where there is the width, above it on an upright iPhone or iPad.
+    private func form(for seal: Binding<Seal>) -> some View {
+        let layout = isWide ? AnyLayout(HStackLayout(alignment: .top, spacing: 16)) : AnyLayout(VStackLayout(spacing: 12))
+        return layout {
+            VStack(spacing: 8) {
+                SealPicture(seal: seal.wrappedValue, date: date)
+                    .aspectRatio(1, contentMode: .fit)
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(.secondary.opacity(0.5)))
+                    .frame(maxWidth: 240, maxHeight: isWide ? 240 : 200)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text("Preview"))
+                    .accessibilityValue(Text(verbatim: seal.wrappedValue.spokenName))
+                Button("Press Again", systemImage: "arrow.clockwise") {
+                    seal.wrappedValue.pressing = .random(in: 1 ... .max)
+                }
+                .disabled(seal.wrappedValue.shape != .waxSeal && seal.wrappedValue.texture == .even)
+                .help(seal.wrappedValue.shape == .waxSeal ? Text("Changes how the wax ran.") : Text("Changes where the ink is thin."))
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    settings(of: seal)
+                    notice
+                    if !seals.isEmpty {
+                        Button("Use Kept Seal") { draft = nil }
+                    }
+                }
+                .padding(2)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .padding()
+    }
+
+    @ViewBuilder
+    private func settings(of seal: Binding<Seal>) -> some View {
+        let shape = seal.wrappedValue.shape
+        choice("Shape", selection: seal.shape) {
+            ForEach(Seal.Shape.allCases) { Text($0.title).tag($0) }
+        }
+        .onChange(of: shape) { old, new in
+            // Each shape has its usual size; one chosen by hand stays, where the new shape can have it.
+            if seal.wrappedValue.size == old.usualSize || !new.sizes.contains(seal.wrappedValue.size) {
+                seal.wrappedValue.size = new.usualSize
+            }
+            if new.isDateStamp, seal.wrappedValue.wording.isEmpty { seal.wrappedValue.wording = String(localized: "RECEIVED") }
+        }
+        switch shape {
+        case .square:
+            columnsField(of: seal)
+        case .round:
+            field("Text Around", text: seal.ringText, prompt: "Company name")
+            columnsField(of: seal)
+        case .roundDateStamp, .rectangularDateStamp:
+            dateStampSettings(of: seal)
+        case .waxSeal:
+            waxSettings(of: seal)
+        }
+        let missing = seal.wrappedValue.charactersWithoutOutline
+        if !missing.isEmpty {
+            Label("Characters a seal cannot have: \(String(missing))", systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote)
+                .foregroundStyle(.red)
+        }
+        if shape != .waxSeal {
+            choice("Ink Color", selection: seal.ink) {
+                ForEach(Seal.Ink.allCases) { Text($0.title).tag($0) }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Texture").font(.subheadline)
+                Picker("Texture", selection: seal.texture) {
+                    ForEach(Seal.Texture.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+            }
+        }
+        // In steps of a millimeter, or a twentieth of an inch.
+        UnitStepper(title: "Size: \(lengthUnit.description(ofMillimeters: seal.wrappedValue.size))", value: seal.size,
+                    step: lengthUnit == .inches ? 25.4 / 20 : 1, range: shape.sizes)
+    }
+
+    @ViewBuilder
+    private func dateStampSettings(of seal: Binding<Seal>) -> some View {
+        field("Organization", text: seal.organization, prompt: "Company or department name")
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .lastTextBaseline) {
+                field("Wording", text: seal.wording, prompt: "RECEIVED")
+                Menu("Choose") {
+                    ForEach(Seal.usualWordings, id: \.self) { wording in
+                        Button { seal.wrappedValue.wording = wording } label: { Text(verbatim: wording) }
+                    }
+                }
+                .fixedSize()
+                .accessibilityLabel(Text("Choose Wording"))
+            }
+            Text("A “/” starts a new line.").font(.footnote).foregroundStyle(.secondary)
+        }
+        VStack(alignment: .leading, spacing: 4) {
+            choice("Date Style", selection: seal.dateStyle) {
+                ForEach(Seal.DateStyle.allCases) { Text(verbatim: $0.text(for: date)).tag($0) }
+            }
+            Text("The date is not kept with the stamp. Each time you open this sheet it is today’s, and you can change it before placing.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func waxSettings(of seal: Binding<Seal>) -> some View {
+        choice("Design", selection: seal.waxDesign) {
+            ForEach(Seal.WaxDesign.allCases) { Text($0.title).tag($0) }
+        }
+        if seal.wrappedValue.waxDesign == .initials { field("Initials", text: seal.initials, prompt: "One to three letters") }
+        choice("Wax Color", selection: seal.waxColor) {
+            ForEach(Seal.WaxColor.allCases) { Text($0.title).tag($0) }
+        }
+    }
+
+    /// One of several values, its name at the left and the menu at the right.
+    private func choice<Value: Hashable>(_ title: LocalizedStringKey, selection: Binding<Value>,
+                                         @ViewBuilder options: () -> some View) -> some View {
+        HStack {
+            Text(title).accessibilityHidden(true)
+            Spacer()
+            Picker(title, selection: selection, content: options)
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+        }
+    }
+
+    private func field(_ title: LocalizedStringKey, text: Binding<String>, prompt: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline)
+            TextField(title, text: text, prompt: Text(prompt))
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+        }
+    }
+
+    private func columnsField(of seal: Binding<Seal>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(textTitle(for: seal.wrappedValue)).font(.subheadline)
+            // An editor rather than a field: on the Mac, Return in a field would keep the seal.
+            TextEditor(text: seal.text)
+                .font(.body)
+                .frame(height: 76)
+                .padding(4)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(.secondary.opacity(0.4)))
+                .accessibilityLabel(Text(textTitle(for: seal.wrappedValue)))
+            Text("Each line is a column, the first at the right. Text on one line is divided evenly.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func textTitle(for seal: Seal) -> LocalizedStringKey { seal.shape == .square ? "Seal Text" : "Text in the Middle" }
+
+    // MARK: Actions
+
+    /// Keeps the seal being made and goes back to the kept ones, with it chosen.
+    private func keep() {
+        guard let seal = draft, !seal.isBlank else { return }
+        do { try store.save(seal) } catch {
+            // The form stays, so that nothing typed is lost.
+            saveFailure = error.localizedDescription
+            return
+        }
+        seals = store.load()
+        selectedID = seal.id
+        draft = nil
+    }
+
+    private func deleteSelected() {
+        guard let selected else { return }
+        store.delete(selected)
+        seals = store.load()
+        selectedID = seals.last?.id
+        if seals.isEmpty { draft = Seal() }
+    }
+
+    private func place() {
+        // With no date chosen it is the day of this very moment, whatever the sheet still shows.
+        guard let selected, let picture = FillInPicture.seal(selected, on: chosenDate ?? .now) else { return }
+        model.placePictureOnCurrentPage(picture)
+        dismiss()
+    }
+}
+
+/// The Add Seal command, shared by the Annotate menus.
+struct SealButton: View {
+    let model: ViewerModel
+    var afterPress: () -> Void = {}
+
+    var body: some View {
+        Button("Add Seal…", systemImage: "seal") {
+            model.isShowingSeals = true
+            afterPress()
+        }
+            .disabled(model.fillInPlacement == nil)
+    }
+}

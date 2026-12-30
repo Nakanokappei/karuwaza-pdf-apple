@@ -1,0 +1,286 @@
+import PDFKit
+import XCTest
+@testable import KaruwazaPDF
+
+/// Add Seal: how a seal is laid out and drawn, how it is kept, and how it is put on a page
+/// (Seal.swift, SealSheet.swift, FillInPicture.swift). All names are made up.
+@MainActor
+final class SealTests: XCTestCase {
+    private func made(_ text: String, _ shape: Seal.Shape = .square, around ringText: String = "",
+                      texture: Seal.Texture = .even, ink: Seal.Ink = .black) -> Seal {
+        var seal = Seal()
+        seal.shape = shape
+        seal.text = text
+        seal.ringText = ringText
+        seal.texture = texture
+        seal.ink = ink
+        return seal
+    }
+
+    /// The picture's red, green, blue and alpha, from the top left.
+    private func pixels(of seal: Seal) throws -> [UInt8] {
+        let data = try XCTUnwrap(seal.picture()?.dataProvider?.data as Data?)
+        XCTAssertEqual(data.count, Seal.pictureSide * Seal.pictureSide * 4)
+        return [UInt8](data)
+    }
+
+    private func reread(_ document: PDFDocument) throws -> PDFDocument {
+        try XCTUnwrap(document.dataRepresentation().flatMap(PDFDocument.init(data:)))
+    }
+
+    // MARK: - Layout
+
+    func testTextIsDividedIntoColumns() {
+        func columns(_ text: String) -> [String] { Seal.columns(of: text).map { String($0) } }
+        // Where the person says, however they type it.
+        for text in ["株式会社\nアルファ\n之印", "株式会社/アルファ/之印", "株式会社／アルファ／之印", "株式会社|アルファ｜之印", "株式会社 アルファ 之印\n"] {
+            XCTAssertEqual(columns(text), ["株式会社", "アルファ", "之印"], text)
+        }
+        // By itself, in about as many columns as characters in each, the longer ones first.
+        XCTAssertEqual(columns("株式会社アルファ之印"), ["株式会社", "アルフ", "ァ之印"])
+        XCTAssertEqual(columns("代表者印"), ["代表", "者印"])
+        XCTAssertEqual(columns("代表印"), ["代表印"])
+        // One line ended by hand stays one column.
+        XCTAssertEqual(columns("代表者印\n"), ["代表者印"])
+        // A full-width space is a blank, not a division.
+        XCTAssertEqual(columns("　之印/社"), ["　之印", "社"])
+        XCTAssertEqual(columns(""), [])
+        XCTAssertTrue(made("　").isBlank)
+        XCTAssertFalse(made("", .round, around: "株式会社アルファ").isBlank)
+        XCTAssertTrue(made("", .square, around: "株式会社アルファ").isBlank, "a square seal has no text around")
+    }
+
+    /// Columns run from the right and each is divided by its own number of characters.
+    func testColumnsRunFromTheRightAndFillTheHeight() {
+        let places = Seal.places(of: Seal.columns(of: "一二三四/五六"), in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        XCTAssertEqual(String(places.map(\.character)), "一二三四五六")
+        XCTAssertEqual(places.map { $0.center.x }, [0.75, 0.75, 0.75, 0.75, 0.25, 0.25])
+        XCTAssertEqual(places.map { $0.center.y }, [0.875, 0.625, 0.375, 0.125, 0.75, 0.25])
+        XCTAssertEqual(places[4].size.height, places[0].size.height * 2, accuracy: 0.001, "fewer characters are taller")
+        XCTAssertTrue(places.allSatisfy(\.isStretched))
+    }
+
+    /// The text around runs clockwise, evenly to both sides of the top, heads outward.
+    func testTextAroundRunsClockwiseWithHeadsOutward() throws {
+        let center = CGPoint(x: 0.5, y: 0.5)
+        let places = Seal.places(of: Array("一二三四五"), around: center, from: 0.3, to: 0.4)
+        XCTAssertEqual(places[2].center.x, 0.5, accuracy: 0.0001)
+        XCTAssertEqual(places[2].center.y, 0.85, accuracy: 0.0001, "the middle character is at the top")
+        XCTAssertEqual(places[2].angle, 0, accuracy: 0.0001)
+        XCTAssertLessThan(places[0].center.x, 0.5, "it begins at the left")
+        XCTAssertLessThan(places[0].center.y, 0.5)
+        for (left, right) in zip(places, places.reversed()) {
+            XCTAssertEqual(left.center.x - 0.5, 0.5 - right.center.x, accuracy: 0.0001)
+            XCTAssertEqual(left.center.y, right.center.y, accuracy: 0.0001)
+        }
+        for place in places {
+            // Turned by its angle, "up" points from the center to the character.
+            XCTAssertEqual(-sin(place.angle), (place.center.x - 0.5) / 0.35, accuracy: 0.0001)
+            XCTAssertEqual(cos(place.angle), (place.center.y - 0.5) / 0.35, accuracy: 0.0001)
+        }
+        // The gap at the bottom.
+        XCTAssertFalse(Seal.places(of: Array(repeating: "一", count: 40), around: center, from: 0.3, to: 0.4)
+            .contains { $0.center.y < 0.2 })
+    }
+
+    // MARK: - Picture
+
+    /// Ink only where the seal has some, in its color, and nothing in between.
+    func testPictureIsInkOnATransparentBackground() throws {
+        let side = Seal.pictureSide
+        // Only the upper right quarter holds a character.
+        let pixels = try pixels(of: made("■　/　　", ink: .vermilion))
+        func pixel(_ x: Double, _ y: Double) -> [UInt8] {
+            let start = (Int(y * Double(side)) * side + Int(x * Double(side))) * 4
+            return Array(pixels[start..<start + 4])
+        }
+        XCTAssertEqual(pixel(0.72, 0.28), [200, 16, 46, 255])
+        for (x, y) in [(0.28, 0.28), (0.28, 0.72), (0.72, 0.72), (0.002, 0.5)] { XCTAssertEqual(pixel(x, y)[3], 0, "\(x), \(y)") }
+        XCTAssertEqual(pixel(0.03, 0.5)[3], 255, "the frame")
+    }
+
+    /// The same seal gives the same picture, so what is placed is what was seen; pressing it again
+    /// changes where the ink is thin, and a texture leaves the seal readable.
+    func testTexturesChangeTheInkAndRepeatForTheSamePressing() throws {
+        func alphas(_ texture: Seal.Texture, pressing: UInt32 = 1) throws -> [Double] {
+            var seal = made("代表者印", .round, around: "株式会社アルファ", texture: texture)
+            seal.pressing = pressing
+            let pixels = try pixels(of: seal)
+            return stride(from: 3, to: pixels.count, by: 4).map { Double(pixels[$0]) / 255 }
+        }
+        let even = try alphas(.even), natural = try alphas(.natural), faint = try alphas(.faint)
+        XCTAssertEqual(natural, try alphas(.natural))
+        XCTAssertNotEqual(natural, try alphas(.natural, pressing: 2))
+        func share(_ alphas: [Double]) -> Double { alphas.reduce(0, +) / even.reduce(0, +) }
+        XCTAssertLessThan(share(natural), 0.95)
+        XCTAssertGreaterThan(share(natural), 0.65)
+        XCTAssertLessThan(share(faint), share(natural) - 0.05)
+        XCTAssertGreaterThan(share(faint), 0.4)
+    }
+
+    /// A long vowel mark stands in a column and lies in the text around.
+    func testLongVowelMarkStandsInAColumn() throws {
+        let side = Seal.pictureSide
+        let pixels = try pixels(of: made("ー"))
+        // Along the middle of the seal, inside the frame.
+        func reach(_ index: (Int) -> Int) -> Int { (40..<side - 40).filter { pixels[index($0) * 4 + 3] > 128 }.count }
+        let down = (side / 2 - 60..<side / 2 + 60).map { x in reach { $0 * side + x } }.max()!
+        let across = (side / 2 - 60..<side / 2 + 60).map { y in reach { y * side + $0 } }.max()!
+        XCTAssertGreaterThan(down, across * 2)
+        XCTAssertEqual(made("印", .round, around: "A😀").charactersWithoutOutline, ["😀"])
+        XCTAssertEqual(made("髙﨑/ー　").charactersWithoutOutline, [])
+    }
+
+    // MARK: - Keeping
+
+    func testSealsAreKeptAndOneThatCannotBeReadHidesNoOther() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = SealStore(folder: folder)
+        XCTAssertEqual(store.load(), [])
+        var first = made("代表者印", .round, around: "株式会社アルファ", texture: .faint, ink: .darkVermilion)
+        first.pressing = 77
+        first.size = 18
+        first.madeAt = Date(timeIntervalSinceReferenceDate: 100)
+        var second = made("株式会社\nアルファ\n之印")
+        second.madeAt = Date(timeIntervalSinceReferenceDate: 200)
+        try store.save(second)
+        try store.save(first)
+        XCTAssertEqual(SealStore(folder: folder).load(), [first, second], "in the order they were made")
+
+        // An edited seal takes the place of what it was.
+        second.text = "合同会社\nみほん\n之印"
+        try store.save(second)
+        let unreadable = folder.appending(path: "Newer.json")
+        try Data(#"{"shape":"oval"}"#.utf8).write(to: unreadable)
+        XCTAssertEqual(store.load(), [first, second])
+        store.delete(first)
+        XCTAssertEqual(store.load(), [second])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: unreadable.path()))
+    }
+
+    // MARK: - On a page
+
+    /// Upright and as large as on paper on a page turned any way, placed as an annotation or drawn
+    /// into the page, also after saving twice; Undo takes it away.
+    func testSealIsUprightAndLifeSizeOnATurnedPage() throws {
+        var seal = made("■　/　　")
+        seal.size = 24
+        let side = 24 / 25.4 * 72
+        let picture = try XCTUnwrap(FillInPicture.seal(seal))
+        let plain = try XCTUnwrap(Fixtures.document(pages: [{ _ in }], mediaBox: CGRect(x: -12, y: 12, width: 300, height: 240))
+            .dataRepresentation())
+        for (data, placement) in [(plain, FillInPlacement.annotation), (RestrictedFixture.allowingContentChanges, .page)] {
+            for rotation in [0, 90, 180, 270] {
+                let message = "\(placement), turned \(rotation)"
+                let (model, undoManager, file) = try Fixtures.open(data)
+                XCTAssertEqual(model.fillInPlacement, placement)
+                let page = try XCTUnwrap(file.pdf.page(at: 0))
+                page.rotation = rotation
+                let center = CGPoint(x: 130, y: 100)
+                if placement == .annotation {
+                    Fixtures.asOneStep(undoManager) { model.placePicture(picture, on: page, centeredAt: center) }
+                } else {
+                    model.placePictureOnCurrentPage(picture)
+                    XCTAssertEqual(model.annotationTool, .seal, "it waits for its place")
+                    // Dragged from elsewhere, it goes where the drag ends, no larger for it.
+                    Fixtures.asOneStep(undoManager) { model.fillIn(on: page, from: CGPoint(x: 20, y: 30), to: center) }
+                    XCTAssertEqual(model.annotationTool, .selectText)
+                    XCTAssertNil(model.pictureToPlace)
+                }
+                XCTAssertNil(model.editFailure)
+                XCTAssertEqual(undoManager.undoActionName, String(localized: "Add Seal"))
+                let once = try reread(file.pdf)
+                for (state, document) in [("placed", file.pdf), ("saved", once), ("saved twice", try reread(once))] {
+                    let shownPage = try XCTUnwrap(document.page(at: 0))
+                    XCTAssertEqual(shownPage.annotations.count, placement == .annotation ? 1 : 0, message)
+                    let ink = try Picture(of: shownPage).inkBox
+                    // The frame stands a hundredth of the side inside the picture.
+                    XCTAssertEqual(ink.width, side * 0.98, accuracy: 1, "\(message), \(state)")
+                    XCTAssertEqual(ink.height, side * 0.98, accuracy: 1, "\(message), \(state)")
+                    let shown = center.applying(PageRedraw.shownSpace(of: shownPage).inverted())
+                    XCTAssertEqual(ink.midX, shown.x, accuracy: 1, "\(message), \(state)")
+                    XCTAssertEqual(ink.midY, shown.y, accuracy: 1, "\(message), \(state)")
+                    let drawn = try Picture(of: shownPage)
+                    for (x, y, expected) in [(0.72, 0.72, true), (0.28, 0.72, false), (0.28, 0.28, false), (0.72, 0.28, false)] {
+                        XCTAssertEqual(drawn.isInk(in: ink, at: x, y), expected, "\(message), \(state), at \(x), \(y)")
+                    }
+                }
+                undoManager.undo()
+                XCTAssertTrue(try Picture(of: try XCTUnwrap(file.pdf.page(at: 0))).inkBox.isNull, message)
+            }
+        }
+    }
+
+    /// What is printed under a seal shows through it, on the page and in the saved file.
+    func testPrintShowsThroughTheSeal() throws {
+        let document = Fixtures.document(pages: [{ context in
+            context.setFillColor(CGColor(gray: 0, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 150, height: 200))
+        }])
+        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let page = try XCTUnwrap(document.page(at: 0))
+        let picture = try XCTUnwrap(FillInPicture.seal(made("■", ink: .vermilion)))
+        Fixtures.asOneStep(undoManager) { model.placePicture(picture, on: page, centeredAt: CGPoint(x: 150, y: 100)) }
+        for document in [document, try reread(document)] {
+            let page = try XCTUnwrap(document.page(at: 0))
+            XCTAssertLessThan(try Fixtures.color(of: page, at: CGPoint(x: 145, y: 100)).redComponent, 0.1, "black stays black")
+            let ink = try Fixtures.color(of: page, at: CGPoint(x: 155, y: 100))
+            XCTAssertGreaterThan(ink.redComponent, 0.7)
+            XCTAssertLessThan(ink.greenComponent, 0.2)
+        }
+    }
+
+    /// Known again after saving, moved, resized in proportion, deleted; and all of it undone.
+    func testPlacedSealCanBeChangedAfterReopening() throws {
+        let document = Fixtures.document(pages: [{ _ in }])
+        let picture = try XCTUnwrap(FillInPicture.seal(made("印")))
+        let (first, undoFirst) = Fixtures.model(for: document, mode: .viewing)
+        Fixtures.asOneStep(undoFirst) { first.placePicture(picture, on: document.page(at: 0)!, centeredAt: CGPoint(x: 100, y: 100)) }
+        let (model, undoManager, file) = try Fixtures.open(try XCTUnwrap(document.dataRepresentation()))
+        let page = try XCTUnwrap(file.pdf.page(at: 0))
+        let placed = try XCTUnwrap(page.annotations.first)
+        XCTAssertEqual(FillInPicture.Kind(of: placed), .seal)
+        XCTAssertEqual(CommentItem(annotation: placed, pageIndex: 0).kindName, String(localized: "Seal"))
+        XCTAssertTrue(model.canChange(placed))
+        model.annotationTool = .selectAnnotation
+        model.selectedAnnotation = PlacedAnnotation(annotation: placed, page: page)
+
+        // Dragged by a corner mostly sideways, it grows only as far as it can stay square.
+        let outline = CGRect(x: 10, y: 10, width: 60, height: 60)
+        let start = AnnotationDragStart(kind: .resize(anchor: CGPoint(x: 10, y: 10)), rect: outline)
+        XCTAssertEqual(model.draggedRect(for: start, from: CGPoint(x: 70, y: 70), to: CGPoint(x: 130, y: 100)),
+                       CGRect(x: 10, y: 10, width: 90, height: 90))
+
+        let before = placed.bounds
+        Fixtures.asOneStep(undoManager) { model.setBounds(before.offsetBy(dx: 20, dy: 10), of: placed) }
+        Fixtures.asOneStep(undoManager) { model.setBounds(CGRect(x: 50, y: 50, width: 90, height: 90), of: placed) }
+        let ink = try Picture(of: try XCTUnwrap(try reread(file.pdf).page(at: 0))).inkBox
+        XCTAssertEqual(ink.width, 90 * 0.98, accuracy: 1)
+        XCTAssertEqual(ink.midX, 95, accuracy: 1)
+        Fixtures.asOneStep(undoManager) { model.deleteComment(placed) }
+        XCTAssertTrue(page.annotations.isEmpty)
+        for _ in 0..<3 { undoManager.undo() }
+        XCTAssertFalse(undoManager.canUndo)
+        XCTAssertEqual(page.annotations.first?.bounds, before)
+    }
+
+    /// In a file that forbids both ways nothing is placed; a tool change forgets the waiting seal,
+    /// and a tap beside the page places none.
+    func testSealIsNotPlacedWhereItMayNotBe() throws {
+        let picture = try XCTUnwrap(FillInPicture.seal(made("印")))
+        let (closed, _, closedFile) = try Fixtures.open(RestrictedFixture.allowingAssembly)
+        XCTAssertNil(closed.fillInPlacement)
+        closed.placePictureOnCurrentPage(picture)
+        XCTAssertEqual(closedFile.pdf.page(at: 0)?.annotations.count, 0)
+
+        let (model, undoManager, file) = try Fixtures.open(RestrictedFixture.allowingContentChanges)
+        let page = try XCTUnwrap(file.pdf.page(at: 0))
+        model.placePictureOnCurrentPage(picture)
+        XCTAssertNil(model.fillInArea(on: page, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 400, y: 100)))
+        XCTAssertEqual(model.fillInArea(on: page, from: .zero, to: .zero)?.origin, .zero, "kept inside at the corner")
+        model.annotationTool = .check
+        XCTAssertNil(model.pictureToPlace)
+        XCTAssertFalse(undoManager.canUndo)
+    }
+}
