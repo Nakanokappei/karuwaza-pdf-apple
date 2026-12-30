@@ -8,7 +8,7 @@ This is a public repository. Code comments, documents, commit messages, issues a
 
 ## Commands
 
-`project.yml` is the XcodeGen source; `KaruwazaPDF.xcodeproj` is generated from it. It globs `Sources/` and `Tests/`, so run `xcodegen generate` after adding or removing a file.
+`project.yml` is the XcodeGen source; `KaruwazaPDF.xcodeproj` is generated from it. It globs `Sources/` and `Tests/`, so run `xcodegen generate` after adding or removing a file. The generated project is tracked: commit it together with the change.
 
 ```sh
 xcodegen generate
@@ -18,16 +18,21 @@ xcodebuild -project KaruwazaPDF.xcodeproj -scheme KaruwazaPDF -destination 'plat
 xcodebuild ... test -only-testing:KaruwazaPDFTests/BookmarkEditingTests   # one test class
 ```
 
-Unit tests run on macOS only (the test bundle is hosted in the macOS app). Shared test PDFs are built in `Tests/Fixtures.swift`. Swift 6 language mode: models and edits are `@MainActor`.
+Unit tests run on macOS only (the test bundle is hosted in the macOS app). Shared test PDFs are built in `Tests/Fixtures.swift`. A few tests use PDFs from `../Karuwaza-assets`, which is not published, and are skipped without it; report skipped tests as not checked. Swift 6 language mode: models and edits are `@MainActor`.
 
 To quit a macOS build, match its executable's full path. An app in the iOS Simulator is a Mac process with the same name, so `killall KaruwazaPDF` stops that too.
 
+To raise the version, follow `docs/versioning.md`; `VersionNumberTests` checks that the two numbers in `project.yml` match.
+
 ## Architecture
+
+"Finding your way around" in `README.md` lists which files hold which feature.
 
 - On iOS, `KaruwazaPDFApp` is a `DocumentGroup` over `PDFFileDocument` (a `ReferenceFileDocument` holding one `PDFDocument`). On macOS the documents are `NSDocument`s holding the same `PDFFileDocument`, in windows of tabs (`TabbedWindow.swift`). Edits change the `PDFDocument` in place; save writes it out again, applying the window's `PasswordProtectionSetting`. A document with no pages is saved as the hand-written `emptyPDFData`, because Quartz would write a blank page.
 - `ViewerModel` (`@Observable`, one per document view) owns the document, the `PDFView`, the current page, find results and the `UndoManager`. Each feature lives in its own file as `extension ViewerModel` plus its sheet and its buttons; the macOS menu and the iOS page menu use the same button view.
-- Undoable changes are enums whose `apply` performs the change and returns its inverse: `PageEdit`, `AnnotationEdit`, `BookmarkEdit`. `ViewerModel.apply(_:actionName:)` registers the inverse with the undo manager. A new kind of edit follows this pattern.
-- Changes that must become part of the page itself (Page Numbers & Watermark, Recognize Text's invisible text, Black Out's flattened image) go through `PageRedraw`: it draws the pages again into a new PDF, and `ViewerModel.replacePages(_:for:actionName:)` swaps them in as one `PageEdit.replace`. Keep the `PageRedraw.Result` holder alive until the pages are written.
+- Undoable changes are enums whose `apply` performs the change and returns its inverse: `PageEdit`, `AnnotationEdit`, `BookmarkEdit`. `ViewerModel.apply(_:actionName:)` (`applyBookmarkEdit` for bookmarks) checks that the change is allowed and registers the inverse. A new kind of edit follows this pattern. Every edit to the document registers its undo through `ViewerModel.registerUndo`, which also raises `revision` so that views refresh; Document Info, Password Protection and Clear Form call it directly.
+- `DocumentMode.swift` alone decides what each mode allows: Viewing (fill in and sign), Reviewing (annotations) and Editing (pages, the document and annotations). Menus, buttons and keys ask `canFillForms`, `canAnnotate`, `canEditDocument` or `fillInPlacement`, and the edit itself asks again before it changes anything. Bookmarks a reader puts on pages can be changed in every mode, and Undo and Redo are never refused.
+- Changes that must become part of the page itself (Page Numbers & Watermark, Recognize Text's invisible text, Black Out's flattened image) go through `PageRedraw`: it draws the pages again into a new PDF, and `ViewerModel.replacePages(_:for:actionName:)` swaps them in as one `PageEdit.replace`. Marks, text and signatures drawn into a page in Viewing go through `drawIntoPage` and `replaceFilledInPage` instead. Both ways keep the `PageRedraw.Result` holder alive with the document (`keepAlive`); when redrawn pages go anywhere else, such as into another document, keep the holder alive until that document is written.
 - The Shortcuts actions (`ShortcutsActions.swift`) run without a window or `ViewerModel`: they call the same processing as the menus on a bare `PDFDocument` and return the saved data. A feature exposed there must not depend on the model or the view.
 - The Lounge (`Lounge.swift`, its parts in `Lounge*.swift`) is the history of opened documents: on macOS the tab at the right end of each window, on iOS a sheet.
 - Menu commands read the window's model through `@MenuViewerModel`, not `@FocusedValue` directly: on iPadOS the focused value never reaches `Commands`.
@@ -36,7 +41,7 @@ To quit a macOS build, match its executable's full path. An app in the iOS Simul
 
 - Names follow the words of the interface. Strings go through `Sources/Localizable.xcstrings` with English as the key, plus a Japanese translation.
 - Every edit is one undo step. Swap pages with `PageEdit.replace([PageReplacement])`, which also retargets bookmarks and link destinations, instead of calling `removePage`/`insert` directly.
-- Anything placed or drawn on a page stays inside its crop box: reuse `ViewerModel.rect(_:keptInside:)` and `ViewerModel.point(_:keptInside:)`.
+- Anything placed or drawn on a page stays inside `page.shownArea` (the crop box, or less while Hide Margins is on): reuse `ViewerModel.rect(_:keptInside:)` and `ViewerModel.point(_:keptInside:)`.
 - Show lengths and text sizes through `LengthUnit` and `TextSizeUnit` (`MeasurementUnits.swift`).
 - On macOS, clicking or drawing an annotation must call `ViewerModel.returnKeysToPages()`, or the Delete key still goes to the thumbnail list or the page number field.
 - In an `async` XCTest, never write `try` inside an `XCTAssert…` argument; unwrap first with `let x = try XCTUnwrap(...)`. It crashes XCTest's task cleanup.
