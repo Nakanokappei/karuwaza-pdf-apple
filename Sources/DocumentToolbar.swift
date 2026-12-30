@@ -26,10 +26,12 @@ struct DocumentToolbar: View {
             Spacer(minLength: 8)
             FindStatus(model: model)
             // Needed for whatever is being done, so they are always here rather than in a panel.
+            // All these are for the page view, which Organizing hides.
             ForEach(AnnotationTool.selecting) { tool in
                 AnnotationToolToggle(model: model, tool: tool, afterPress: model.returnKeysToPages)
                     .help(Text(tool.title))
             }
+            .disabled(model.showsPageGrid)
             Toggle(isOn: Binding(get: { isDockOpen }, set: { isOpen in
                 isDockOpen = isOpen
                 model.returnKeysToPages()
@@ -40,6 +42,7 @@ struct DocumentToolbar: View {
             .help(Text("Annotation Panels"))
             // The icon's own name ("Markup", "Draw") would replace the button's name for VoiceOver.
             .accessibilityLabel(Text("Annotation Panels"))
+            .disabled(model.showsPageGrid)
             FindField(model: model, text: model.findText, isOpen: model.isFindFieldOpen,
                       focusRequests: model.findFieldFocusRequests)
                 .frame(minWidth: 120, idealWidth: 200, maxWidth: 220)

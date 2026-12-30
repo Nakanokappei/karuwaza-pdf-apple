@@ -20,14 +20,14 @@ final class PageSourceTests: XCTestCase {
         let png = try XCTUnwrap(NSBitmapImageRep(cgImage: blackImage).representation(using: .png, properties: [:]))
         let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".png")
         try png.write(to: file)
-        try changeAndLetGoOfTheModel(of: document) { $0.insertPages(fromImages: [file]) }
+        try changeAndLetGoOfTheModel(of: document, mode: .organizing) { $0.insertPages(fromImages: [file]) }
         XCTAssertEqual(document.pageCount, 2)
         try assertBlack(in: document, page: 1, at: CGPoint(x: 100, y: 50))
     }
 
     func testBlankPageOutlivesTheModel() throws {
         let document = Fixtures.document(pages: [{ _ in }])
-        try changeAndLetGoOfTheModel(of: document) { $0.insertBlankPage() }
+        try changeAndLetGoOfTheModel(of: document, mode: .organizing) { $0.insertBlankPage() }
         XCTAssertEqual(document.pageCount, 2)
         let saved = try XCTUnwrap(document.dataRepresentation().flatMap(PDFDocument.init(data:)))
         XCTAssertEqual(saved.page(at: 1)?.bounds(for: .mediaBox), Fixtures.pageBox)
@@ -62,7 +62,7 @@ final class PageSourceTests: XCTestCase {
             try XCTUnwrap(signed.dataRepresentation()).write(to: file)
         }
         let document = Fixtures.document(pages: [{ _ in }])
-        try changeAndLetGoOfTheModel(of: document) { $0.insertPages(from: [file]) }
+        try changeAndLetGoOfTheModel(of: document, mode: .organizing) { $0.insertPages(from: [file]) }
         XCTAssertEqual(document.pageCount, 2)
         try assertBlack(in: document, page: 1, at: CGPoint(x: 100, y: 100))
     }
@@ -105,10 +105,10 @@ final class PageSourceTests: XCTestCase {
     }
 
     /// Makes one change through a model, undoes and redoes it, and checks that the model is gone.
-    private func changeAndLetGoOfTheModel(of document: PDFDocument, _ change: (ViewerModel) -> Void) throws {
+    private func changeAndLetGoOfTheModel(of document: PDFDocument, mode: DocumentMode = .editing, _ change: (ViewerModel) -> Void) throws {
         weak var letGo: ViewerModel?
         autoreleasepool {
-            let (model, undoManager) = Fixtures.model(for: document)
+            let (model, undoManager) = Fixtures.model(for: document, mode: mode)
             letGo = model
             Fixtures.asOneStep(undoManager) { change(model) }
             undoManager.undo()

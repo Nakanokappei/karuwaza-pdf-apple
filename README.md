@@ -20,10 +20,14 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Release Notes, under Developer Community, below the documents in the Lounge: what changed in each version, read from this repository's releases
 - Discussions, below them: the list of this repository's discussions. Reading one and writing a new one happen in your browser
 
-**Editing pages**
+**Organizing pages**
 
-- Rotate, delete, reorder, insert and extract pages, all with Undo
+- Organizing, a mode that shows all pages as thumbnails to insert, move, rotate and delete them, all with Undo
+- Extract Pages, in every mode
 - Pages from images, photos and other PDFs; Split File; several PDFs into one
+
+**Editing**
+
 - Page numbers, headers, footers and watermarks
 - Black Out, which turns the marked pages into images so that the text under the black areas is not left on the page
 

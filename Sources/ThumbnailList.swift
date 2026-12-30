@@ -2,7 +2,7 @@ import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The sidebar's thumbnails, in as many columns as its width has room for, as large as the slider
+/// The thumbnails of the sidebar, and in Organizing those of all pages in place of the page view, in as many columns as its width has room for, as large as the slider
 /// above them says. The current page is highlighted (Mac) and kept in view. Pages are picked with
 /// the circle to the left of each (also by Command- and Shift-click on the Mac, and Select on
 /// iOS) for the page actions to act on together; while any is picked, a toolbar for them shows.
@@ -15,8 +15,11 @@ struct ThumbnailList: View {
     let model: ViewerModel
     let isColumnShown: Bool
     let onChoose: () -> Void
-    /// The page width chosen with the slider, the same in every window and kept for the next time.
-    @AppStorage("thumbnailWidth") private var thumbnailWidth = ThumbnailLayout.defaultWidth
+    /// Whether these are the thumbnails of Organizing, which have the window to themselves.
+    let isPageGrid: Bool
+    /// The page width chosen with the slider, the same in every window and kept for the next time;
+    /// the sidebar and Organizing each have their own.
+    @AppStorage private var thumbnailWidth: Double
     /// The page under the pointer, whose own tools are shown.
     @State private var hoveredPageIndex: Int?
     /// Whether the pointer is on the toolbar for the picked pages, so not on the page beneath it.
@@ -36,23 +39,42 @@ struct ThumbnailList: View {
     @State private var settlingSince: Date?
     #endif
 
+    init(model: ViewerModel, isColumnShown: Bool = true, isPageGrid: Bool = false, onChoose: @escaping () -> Void = {}) {
+        self.model = model
+        self.isColumnShown = isColumnShown
+        self.isPageGrid = isPageGrid
+        self.onChoose = onChoose
+        _thumbnailWidth = isPageGrid
+            ? AppStorage(wrappedValue: ThumbnailLayout.defaultPageGridWidth, "pageGridThumbnailWidth")
+            : AppStorage(wrappedValue: ThumbnailLayout.defaultWidth, "thumbnailWidth")
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             sizeSlider
+                // Across a whole window the slider would be far longer than it is useful.
+                .frame(maxWidth: isPageGrid ? 260 : nil)
+                .padding(.top, isPageGrid ? 8 : 0)
             #if os(iOS)
             selectionBar
             #endif
             GeometryReader { geometry in
                 pageGrid(ThumbnailLayout(chosenWidth: thumbnailWidth,
                                          availableWidth: geometry.size.width - Self.scrollBarWidth,
-                                         pageCount: model.pageCount))
+                                         pageCount: model.pageCount,
+                                         keepsPagesApart: isPageGrid))
             }
             #if os(iOS)
             .background(Color(.systemGroupedBackground))
             #endif
         }
         // Picked pages that can no longer be seen would make the page actions act on a surprise.
-        .onDisappear { model.selectedPageIndices = [] }
+        // Those picked in the sidebar are seen again in Organizing.
+        .onDisappear { if isPageGrid || !model.showsPageGrid { model.selectedPageIndices = [] } }
+        #if os(macOS)
+        // The arrow keys and Delete act on the pages at once, without a click first.
+        .task { if isPageGrid { hasKeys = true } }
+        #endif
     }
 
     /// Makes the thumbnails smaller and larger.
@@ -105,7 +127,9 @@ struct ThumbnailList: View {
                     ThumbnailKeys(hasKeys: $hasKeys) { direction, isShifted in
                         movePageShown(direction, picking: isShifted, columnCount: layout.columnCount)
                     } delete: {
-                        model.deletePages(at: model.pageIndicesForActions)
+                        let pageIndices = model.pageIndicesForActions
+                        guard model.canDeletePages(at: pageIndices) else { return }
+                        model.inOrganizing { model.deletePages(at: pageIndices) }
                     }
                 }
                 #endif
@@ -408,8 +432,8 @@ private struct Thumbnail: View {
                 picture
                     .frame(width: layout.pageWidth, height: layout.pageHeight)
                     .overlay(alignment: .trailing) {
-                        // Its tools all change the page, which is Editing's.
-                        if hoveredPageIndex == pageIndex && !isPicking && model.canEditDocument {
+                        // Its tools all change the page, which is Organizing's.
+                        if hoveredPageIndex == pageIndex && !isPicking && model.canOrganizePages {
                             PageHoverToolbar(model: model, pageIndex: pageIndex,
                                              roomBeside: layout.roomBesidePage, pageHeight: layout.pageHeight)
                         }
@@ -511,14 +535,14 @@ private struct PageDrag {
     static var current: PageDrag?
 }
 
-/// Lets a page be dragged, in Editing only. Dragging one of the picked pages takes all of them
+/// Lets a page be dragged, in Organizing only. Dragging one of the picked pages takes all of them
 /// along, as in the Finder.
 private struct PageDragSource: ViewModifier {
     let model: ViewerModel
     let pageIndex: Int
 
     func body(content: Content) -> some View {
-        if model.canEditDocument {
+        if model.canOrganizePages {
             content.onDrag {
                 let picked = model.selectedPageIndices
                 PageDrag.current = PageDrag(model: model, pageIndices: picked.contains(pageIndex) ? picked.sorted() : [pageIndex])
@@ -538,7 +562,7 @@ private struct PageDrop: DropDelegate {
     @Binding var gap: Int?
 
     func validateDrop(info: DropInfo) -> Bool {
-        model.canEditDocument && PageDrag.current?.model === model
+        model.canOrganizePages && PageDrag.current?.model === model
     }
 
     func dropEntered(info: DropInfo) { showGap(under: info) }

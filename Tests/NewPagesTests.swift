@@ -36,7 +36,7 @@ final class NewPagesTests: XCTestCase {
     /// so Recognize Text takes them as they are. One Undo removes them all, and the saved file
     /// keeps them. A file that is not an image is reported and the others still go in.
     func testImagesBecomePagesThatNeedRecognition() {
-        let (model, undoManager) = Fixtures.model(for: PDFDocument())
+        let (model, undoManager) = Fixtures.model(for: PDFDocument(), mode: .organizing)
         let wide = imageData(width: 300, height: 150)
         let tall = imageData(width: 100, height: 200, type: .jpeg)
 
@@ -62,12 +62,13 @@ final class NewPagesTests: XCTestCase {
     /// A page made from an image larger than a Letter sheet keeps its whole size when Recognize
     /// Text gives it a text layer, so nothing at its edges is cut off.
     func testRecognizedImagePageKeepsItsSize() {
-        let (model, undoManager) = Fixtures.model(for: PDFDocument())
+        let (model, undoManager) = Fixtures.model(for: PDFDocument(), mode: .organizing)
         // An A4 scan at 150 dpi: taller than a Letter sheet.
         let scan = imageData(width: 1240, height: 1754)
         Fixtures.asOneStep(undoManager) { model.insertPages(fromImageData: [("scan.png", scan)]) }
         let before = model.document.page(at: 0)!.bounds(for: .mediaBox).size
 
+        model.choose(.editing)
         let line = RecognizedLine(text: "Scan", normalizedBox: CGRect(x: 0.1, y: 0.4, width: 0.6, height: 0.1))
         Fixtures.asOneStep(undoManager) {
             model.finishTextRecognition(with: [(model.document.page(at: 0)!, [line])], wasCancelled: false)
@@ -102,7 +103,7 @@ final class NewPagesTests: XCTestCase {
     /// own bytes and a HEIC is turned into a JPEG. A PNG, as a scan often is, stays lossless.
     func testPhotosAreStoredAsJPEGAndScansStayLossless() {
         for (type, isPhoto) in [(UTType.jpeg, true), (UTType.heic, true), (UTType.png, false)] {
-            let (model, undoManager) = Fixtures.model(for: PDFDocument())
+            let (model, undoManager) = Fixtures.model(for: PDFDocument(), mode: .organizing)
             let image = imageData(width: 400, height: 300, type: type)
             Fixtures.asOneStep(undoManager) { model.insertPages(fromImageData: [("image", image)]) }
             XCTAssertEqual(savedImageFilter(model.document) == "DCTDecode", isPhoto, "\(type.identifier)")
@@ -112,7 +113,7 @@ final class NewPagesTests: XCTestCase {
     /// A photo stored sideways with an EXIF orientation comes out upright: the page is portrait
     /// and the side that is on top in the photo is on top of the page.
     func testPhotoOrientationIsApplied() {
-        let (model, undoManager) = Fixtures.model(for: PDFDocument())
+        let (model, undoManager) = Fixtures.model(for: PDFDocument(), mode: .organizing)
         // Stored landscape, shown turned a quarter clockwise: the stored left (black) half goes on top.
         let photo = imageData(width: 300, height: 200, type: .jpeg, orientation: .right)
         Fixtures.asOneStep(undoManager) { model.insertPages(fromImageData: [("photo.jpg", photo)]) }
@@ -135,7 +136,7 @@ final class NewPagesTests: XCTestCase {
     func testBlankPage() {
         let document = Fixtures.document(pages: [{ Fixtures.drawText("one", in: $0) },
                                                  { Fixtures.drawText("two", in: $0) }])
-        let (model, undoManager) = Fixtures.model(for: document)
+        let (model, undoManager) = Fixtures.model(for: document, mode: .organizing)
         let original = (0..<2).map { document.page(at: $0)! }
 
         Fixtures.asOneStep(undoManager) { model.insertBlankPage() }
@@ -147,7 +148,7 @@ final class NewPagesTests: XCTestCase {
         undoManager.undo()
         XCTAssertEqual(document.pageCount, 2)
 
-        let (empty, emptyUndoManager) = Fixtures.model(for: PDFDocument())
+        let (empty, emptyUndoManager) = Fixtures.model(for: PDFDocument(), mode: .organizing)
         Fixtures.asOneStep(emptyUndoManager) { empty.insertBlankPage() }
         XCTAssertEqual(empty.document.pageCount, 1)
         XCTAssertLessThan(aspect(empty.document.page(at: 0)!), 1, "a new document's blank page is portrait")

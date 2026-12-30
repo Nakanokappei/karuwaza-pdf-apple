@@ -7,6 +7,14 @@ struct ThumbnailLayout: Equatable {
     /// The page widths the slider goes through, in points, and the one it starts at.
     nonisolated static let widthRange: ClosedRange<Double> = 60...300
     nonisolated static let defaultWidth = 120.0
+    /// The one it starts at in Organizing. On an iPhone two columns must fit.
+    nonisolated static let defaultPageGridWidth: Double = {
+        #if os(iOS)
+        120
+        #else
+        160
+        #endif
+    }()
     /// The room left and right of a single column.
     private static let margin: CGFloat = 8
 
@@ -23,11 +31,13 @@ struct ThumbnailLayout: Equatable {
         hasSeveralColumns ? 0 : max(0, (columnWidth - PageCircle.width - pageWidth) / 2)
     }
 
-    init(chosenWidth: CGFloat, availableWidth: CGFloat, pageCount: Int) {
+    /// - Parameter keepsPagesApart: whether a document of one page still gets two columns where they
+    ///   fit, for a place much wider than a page, which a single column would take all of.
+    init(chosenWidth: CGFloat, availableWidth: CGFloat, pageCount: Int, keepsPagesApart: Bool = false) {
         let gap = InsertionGap.thickness
         let column = gap + PageCircle.width + chosenWidth
         // The last column has a gap on its right as well. Few pages take no more columns than that.
-        let fitting = min(Int((availableWidth - gap) / column), pageCount)
+        let fitting = min(Int((availableWidth - gap) / column), keepsPagesApart ? max(pageCount, 2) : pageCount)
         if fitting > 1 {
             columnCount = fitting
             pageWidth = chosenWidth

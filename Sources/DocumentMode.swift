@@ -2,30 +2,36 @@ import PDFKit
 import SwiftUI
 
 // The document's mode, chosen in the status bar (on an iPhone in the page menu), as Word's
-// Viewing, Reviewing and Editing. The modes are roles, not steps of more and more rights:
+// Viewing, Reviewing and Editing, and Organizing besides. The modes are roles, not steps of more and more rights:
 //
 // - Viewing is for whoever the document is for: reading, selecting, copying and finding, filling
 //   in its form, Clear Form, marks (FillMark.swift), text on one line (OneLineText.swift) or
 //   in boxes (TextInBoxes.swift) and signing it with Add Signature or Add Seal. No other annotation or page changes.
 // - Reviewing is for marking it up: annotations (notes, markup, shapes, drawings) only.
-// - Editing is for changing the document itself: pages, Black Out, Page Numbers & Watermark,
-//   Recognize Text, the table of contents, Document Info, Password Protection, and annotations too.
+// - Editing is for changing what is on the pages and the document itself: Black Out, Page Numbers &
+//   Watermark, Recognize Text, the table of contents, Document Info, Password Protection, and
+//   annotations too.
+// - Organizing is for the pages as sheets, whatever is on them: inserting, moving, rotating and
+//   deleting them. The window shows them all as thumbnails in place of the page view (`showsPageGrid`).
+//   No other mode changes pages this way, so that there is one place for it; Editing offers the
+//   same commands, and asks to change to Organizing first (`inOrganizing`).
 //
-// Neither Reviewing nor Editing fills in the form. A document opens in Viewing. A mode the file's
+// Only Viewing fills in the form. A document opens in Viewing. A mode the file's
 // permissions do not allow cannot be chosen.
 //
 // What each mode allows is decided here only: the menus, buttons and keys ask `canFillForms`,
-// `canAnnotate`, `canEditDocument` and `fillInPlacement`, and the edits themselves ask the same
+// `canAnnotate`, `canEditDocument`, `canOrganizePages` and `fillInPlacement`, and the edits themselves ask the same
 // before they change anything, so that a key or a drag the menus do not see is refused as well.
 // The bookmarks a reader puts on pages belong to no mode: they can be added and deleted in all
-// three (BookmarkEditing.swift).
+// of them (BookmarkEditing.swift).
 // Undo and Redo are never refused: a change made in another mode can still be taken back.
 
-/// Viewing, Reviewing or Editing: what may be done to the document in its window.
+/// Viewing, Reviewing, Editing or Organizing: what may be done to the document in its window.
 enum DocumentMode: String, CaseIterable, Identifiable {
     case viewing = "Viewing"
     case reviewing = "Reviewing"
     case editing = "Editing"
+    case organizing = "Organizing"
 
     var id: Self { self }
     var title: LocalizedStringKey { LocalizedStringKey(rawValue) }
@@ -35,6 +41,7 @@ enum DocumentMode: String, CaseIterable, Identifiable {
         case .viewing: "eye"
         case .reviewing: "text.bubble"
         case .editing: "pencil"
+        case .organizing: "square.grid.2x2"
         }
     }
 
@@ -43,7 +50,8 @@ enum DocumentMode: String, CaseIterable, Identifiable {
         switch self {
         case .viewing: "Read, fill in forms, mark and sign"
         case .reviewing: "Add and change annotations"
-        case .editing: "Change pages and the document"
+        case .editing: "Change what is on the pages, and the document"
+        case .organizing: "Insert, move, rotate and delete pages"
         }
     }
 
@@ -52,21 +60,24 @@ enum DocumentMode: String, CaseIterable, Identifiable {
     /// Marks, text, Add Signature and Add Seal, and moving, resizing or deleting what they placed (FillIn.swift).
     var allowsFillingIn: Bool { self == .viewing }
     /// Adding, changing and deleting annotations.
-    var allowsAnnotating: Bool { self != .viewing }
-    /// Changes to pages and to the document's own properties.
+    var allowsAnnotating: Bool { self == .reviewing || self == .editing }
+    /// Changes to what is on the pages and to the document's own properties.
     var allowsEditingDocument: Bool { self == .editing }
+    /// Inserting, moving, rotating and deleting pages.
+    var allowsOrganizingPages: Bool { self == .organizing }
 }
 
 extension ViewerModel {
     /// Whether the file's permissions let this mode be chosen. Viewing always can; Reviewing needs
     /// comments allowed, and Editing what Password Protection counts as editing (changes, page
-    /// assembly and comments). The permissions password, given in Password Protection, lifts it.
+    /// assembly and comments). Organizing needs page assembly alone, which is that very permission. The permissions password, given in Password Protection, lifts it.
     func permits(_ mode: DocumentMode) -> Bool {
         _ = revision
         switch mode {
         case .viewing: return true
         case .reviewing: return !isLocked && document.allowsCommenting
         case .editing: return !isLocked && PasswordSettings(permissionsOf: document).allowsEditing
+        case .organizing: return !isLocked && document.allowsDocumentAssembly
         }
     }
 
@@ -96,8 +107,28 @@ extension ViewerModel {
     var canFillForms: Bool { !isLocked && documentMode.allowsFillingForms }
     /// True while annotations can be added and changed.
     var canAnnotate: Bool { !isLocked && pageCount > 0 && documentMode.allowsAnnotating }
-    /// True while the pages and the document's properties can be changed.
+    /// True while what is on the pages and the document's properties can be changed.
     var canEditDocument: Bool { !isLocked && documentMode.allowsEditingDocument }
+    /// True while pages can be inserted, moved, rotated and deleted.
+    var canOrganizePages: Bool { !isLocked && documentMode.allowsOrganizingPages }
+    /// True while the window shows the thumbnails of all pages in place of the page view.
+    var showsPageGrid: Bool { canOrganizePages && pageCount > 0 }
+
+    /// Whether the commands that insert, move, rotate and delete pages can be chosen: in
+    /// Organizing, and in Editing, where they ask to change to Organizing first.
+    var canChoosePageCommands: Bool {
+        canOrganizePages || documentMode == .editing && permits(.organizing)
+    }
+
+    /// Runs a command that inserts, moves, rotates or deletes pages. In Editing the person is asked
+    /// to change to Organizing first (`OrganizingQuestion`); in the other modes nothing happens.
+    func inOrganizing(_ command: @escaping @MainActor () -> Void) {
+        if canOrganizePages {
+            command()
+        } else if canChoosePageCommands {
+            pageCommandToAskAbout = command
+        }
+    }
 
     /// True while Undo or Redo is running, which every mode lets through.
     var isUndoingOrRedoing: Bool {
@@ -116,9 +147,16 @@ extension ViewerModel {
         isUndoingOrRedoing || edit.annotations.allSatisfy(canChange)
     }
 
-    /// Whether the mode lets a change to the pages or the document's properties through.
+    /// Whether the mode lets a change to what is on the pages or the document's properties through.
     func modePermitsEditingDocument() -> Bool {
         isUndoingOrRedoing || canEditDocument
+    }
+
+    /// Whether the mode lets this page edit through: pages drawn again, with something new on
+    /// them, are Editing's, and every other page edit is Organizing's.
+    func modePermits(_ edit: PageEdit) -> Bool {
+        if case .replace = edit { return modePermitsEditingDocument() }
+        return isUndoingOrRedoing || canOrganizePages
     }
 
     /// Takes the keyboard out of a form field being typed in, so the typing ends.
@@ -146,7 +184,7 @@ extension AnnotationEdit {
     }
 }
 
-/// The mode menu: the three modes with what each is for; one the permissions forbid is dimmed.
+/// The mode menu: the modes with what each is for; one the permissions forbid is dimmed.
 /// Shared by the status bar, the View menu and the iPhone's page menu.
 struct DocumentModeOptions: View {
     let model: ViewerModel
@@ -159,14 +197,35 @@ struct DocumentModeOptions: View {
             Toggle(isOn: Binding(get: { model.documentMode == mode }, set: { isOn in
                 if isOn { model.choose(mode) }
             })) {
-                Label {
-                    Text(mode.title)
-                    Text(mode.explanation)
-                } icon: {
-                    Image(systemName: mode.systemImage)
-                }
+                // Not a `Label`: a menu shows only the first text of one and drops the explanation.
+                Image(systemName: mode.systemImage)
+                Text(mode.title)
+                Text(mode.explanation)
             }
             .disabled(!model.permits(mode))
+        }
+    }
+}
+
+/// Asks whether to change to Organizing for a page command chosen in Editing. Given to the view that
+/// is on top (`isOnTop`), as the window's panels are.
+struct OrganizingQuestion: ViewModifier {
+    let model: ViewerModel
+    let isOnTop: Bool
+    /// Changes to Organizing and runs the command; the person agreed.
+    let change: (_ command: @escaping @MainActor () -> Void) -> Void
+
+    func body(content: Content) -> some View {
+        content.background {
+            Color.clear.alert("Change to Organizing?",
+                              isPresented: Binding(get: { isOnTop && model.pageCommandToAskAbout != nil },
+                                                   set: { if !$0 { model.pageCommandToAskAbout = nil } }),
+                              presenting: model.pageCommandToAskAbout) { command in
+                Button("Change and Continue") { change(command) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text("Pages can be inserted, moved, rotated and deleted only in Organizing.")
+            }
         }
     }
 }

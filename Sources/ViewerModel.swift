@@ -83,9 +83,11 @@ final class ViewerModel {
     /// The comment open in the comment editor, or nil when it is closed.
     var editingComment: CommentEditing?
 
-    /// Viewing, Reviewing or Editing: what may be done to the document; see DocumentMode.swift.
+    /// Viewing, Reviewing, Editing or Organizing: what may be done to the document; see DocumentMode.swift.
     /// A document opens in Viewing.
     var documentMode: DocumentMode = .viewing { didSet { leaveWhatModeDisallows() } }
+    /// The page command chosen in Editing, while the person is asked to change to Organizing for it.
+    var pageCommandToAskAbout: (@MainActor () -> Void)?
     /// True in Focus: only the pages are shown; see Focus.swift.
     var isInFocus = false
     /// One page per row or two side by side; see PageDisplay.swift.
@@ -126,8 +128,8 @@ final class ViewerModel {
         passwordProtectionSetting = passwordProtection
         isLocked = document.isLocked
         wasOpenedWithPassword = document.isLocked
-        // A new document has no pages to read yet: it starts in Editing, to put pages in.
-        if !document.isLocked && document.pageCount == 0 { documentMode = .editing }
+        // A new document has no pages to read yet: it starts in Organizing, to put pages in.
+        if !document.isLocked && document.pageCount == 0 { documentMode = .organizing }
         // An encrypted outline cannot be read until the password is given.
         if !isLocked {
             loadBookmarks()
@@ -187,7 +189,8 @@ final class ViewerModel {
     /// software keyboard comes up.
     func returnKeysToPages() {
         DispatchQueue.main.async { [weak self] in
-            guard let pdfView = self?.pdfView else { return }
+            // In Organizing the page view is hidden, and the thumbnails have the keys.
+            guard let self, !showsPageGrid, let pdfView else { return }
             #if os(macOS)
             guard let window = pdfView.window else { return }
             // From a floating annotation panel reached with the keyboard.
@@ -1051,13 +1054,18 @@ final class ViewerModel {
         return copy.dataRepresentation()
     }
 
-    /// Whether the document's permissions let its pages be rotated, inserted, removed or moved;
-    /// when they do not, the reason is shown. Page edits and Recognize Text (before it starts
-    /// reading) ask here, so the two refuse with the same words.
-    func permitsChangingPages() -> Bool {
-        // Only Editing changes pages; the menus are off in the other modes, and this refuses
-        // what comes another way (a key, a drag), without a word.
-        guard modePermitsEditingDocument() else { return false }
+    /// Whether what is on the pages can be changed by drawing them again; when the document's
+    /// permissions forbid it, the reason is shown. Recognize Text, Page Numbers & Watermark and
+    /// Black Out ask here before they start.
+    func permitsRedrawingPages() -> Bool {
+        // The menus are off outside Editing; what comes another way is refused without a word.
+        modePermitsEditingDocument() && documentPermitsChangingPages()
+    }
+
+    /// Whether the document's permissions let its pages be rotated, inserted, removed, moved or
+    /// replaced; when they do not, the reason is shown. Every page edit asks here, so all refuse
+    /// with the same words.
+    private func documentPermitsChangingPages() -> Bool {
         // The permissions password, entered in Password Protection, lifts the restriction.
         // The check and its words are shared with the Shortcuts actions (PageEdit.checkAllowed).
         do {
@@ -1089,12 +1097,14 @@ final class ViewerModel {
     /// without telling the caller, so the edit would otherwise become an undo step that did
     /// nothing and mark the document as changed.
     func apply(_ edit: PageEdit, actionName: String) {
-        guard permitsChangingPages() else { return }
+        // The menus are off in the other modes, and this refuses what comes another way (a key,
+        // a drag), without a word.
+        guard modePermits(edit), documentPermitsChangingPages() else { return }
         applyPermitted(edit, actionName: actionName)
     }
 
     /// Puts a page with a mark, text or signature drawn in where its original is. The only change to a
-    /// page that Viewing makes: every other one is Editing's and comes through `apply`. Its undo
+    /// page that Viewing makes: every other one is Editing's or Organizing's and comes through `apply`. Its undo
     /// does too, as Undo and Redo work in every mode.
     func replaceFilledInPage(_ filledIn: PageRedraw.Result, for original: PDFPage, actionName: String) {
         guard fillInPlacement == .page, let page = filledIn.pages.first else { return }
@@ -1193,7 +1203,7 @@ enum PageEdit {
     /// Applies the edit when the document's permissions allow assembly (rotating, inserting,
     /// removing or moving pages) and returns its inverse; otherwise changes nothing and throws.
     /// Used by the Shortcuts actions; the window asks checkAllowed(in:) through
-    /// ViewerModel.permitsChangingPages(), so both refuse alike: PDFKit refuses such changes
+    /// ViewerModel.documentPermitsChangingPages(), so both refuse alike: PDFKit refuses such changes
     /// without telling the caller.
     @MainActor
     func applyIfAllowed(to document: PDFDocument) throws(PageEditError) -> PageEdit {

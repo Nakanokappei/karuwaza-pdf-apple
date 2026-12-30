@@ -4,6 +4,9 @@ import SwiftUI
 /// Hosts PDFKit's PDFView in SwiftUI on both macOS and iOS.
 struct PDFKitView {
     let model: ViewerModel
+    /// Whether the page view is hidden behind Organizing's thumbnails. It stays there, with its
+    /// place and zoom, and hidden it takes no clicks, keys or scrolls and sets no pointer.
+    var isHidden = false
     #if os(iOS)
     /// Height of the bar of page controls that floats over the bottom of the pages.
     var touchControlBarHeight: CGFloat = 0
@@ -35,7 +38,7 @@ extension PDFKitView: NSViewRepresentable {
         context.coordinator.start(for: view)
         return view
     }
-    func updateNSView(_ nsView: PDFView, context: Context) {}
+    func updateNSView(_ nsView: PDFView, context: Context) { nsView.isHidden = isHidden }
     func makeCoordinator() -> ScrollWheelForwarder { ScrollWheelForwarder() }
     static func dismantleNSView(_ nsView: PDFView, coordinator: ScrollWheelForwarder) { coordinator.stop() }
 }
@@ -659,6 +662,7 @@ extension PDFKitView: UIViewRepresentable {
     /// Passes on the bar's height, which is known only once SwiftUI has laid the bar out.
     func updateUIView(_ uiView: PDFView, context: Context) {
         (uiView as? KeyboardlessPDFView)?.touchControlBarHeight = touchControlBarHeight
+        uiView.isHidden = isHidden
     }
 }
 #endif
