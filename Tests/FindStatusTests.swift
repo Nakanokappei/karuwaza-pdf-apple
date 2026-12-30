@@ -37,6 +37,31 @@ final class FindStatusTests: XCTestCase {
         XCTAssertNil(model.findStatusDescription, "a cleared search has nothing to say")
     }
 
+    /// Return goes on to the next match while the text is the one searched for, and searches again
+    /// from the first match once it is another.
+    func testReturnGoesOnToTheNextMatch() {
+        let document = Fixtures.document(pages: ["apple", "apple", "pear"].map { word in
+            { Fixtures.drawText(word, in: $0) }
+        })
+        let (model, _) = Fixtures.model(for: document)
+        model.findText = "apple"
+        model.findOrGoToNextMatch()
+        XCTAssertEqual(model.currentMatchIndex, 0, "the first Return searches")
+        model.findText = " apple "
+        model.findOrGoToNextMatch()
+        XCTAssertEqual(model.currentMatchIndex, 1, "spaces around it do not make it another text")
+        model.findOrGoToNextMatch()
+        XCTAssertEqual(model.currentMatchIndex, 0, "after the last match comes the first")
+
+        model.findText = "pear"
+        model.findOrGoToNextMatch()
+        XCTAssertEqual(model.searchedText, "pear")
+        XCTAssertEqual(model.findMatches.count, 1)
+        model.findText = ""
+        model.findOrGoToNextMatch()
+        XCTAssertNil(model.searchedText, "an empty field clears the results")
+    }
+
     /// Find (⌘F) only opens a closed search, since asking for the cursor too can close it again;
     /// while a search is open it asks for the cursor, and leaves the text and matches alone.
     func testFindAsksForTheCursorAgainDuringASearch() {

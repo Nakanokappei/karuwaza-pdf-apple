@@ -396,15 +396,20 @@ final class ViewerModel {
         showDigitalSignatureNoticeIfNeeded()
     }
 
-    /// Tells the person, once the window shows the pages, when Save will keep an AES-256
-    /// document's protection under a new permissions password. Called as the window appears and
-    /// after the open password: an alert asked for before the window is on screen never shows.
+    /// Tells the person, once the window shows the pages, that Save will encrypt an AES-256
+    /// document with AES-128, the strongest kind Quartz can write, and when its protection will be
+    /// kept under a new permissions password. Called as the window appears and after the open
+    /// password: an alert asked for before the window is on screen never shows.
     func showProtectionNoticeIfNeeded() {
+        // While the document is locked there is nothing to save yet; it is told after the password.
+        guard passwordProtectionSetting.isAES256, !isLocked else { return }
+        let weakerEncryption = String(localized: "This PDF is encrypted with AES-256. When you save it, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write.")
+        protectionNotice = weakerEncryption
         // A new permissions password matters only when the file restricts something, and not
         // once the original was entered.
         guard let asOpened = passwordProtectionSetting.asOpened, asOpened.permissionsPassword == nil,
               asOpened.restrictsAnything else { return }
-        protectionNotice = String(localized: "This PDF stays protected when you save, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save.")
+        protectionNotice = weakerEncryption + "\n\n" + String(localized: "This PDF stays protected when you save, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save.")
     }
 
     // MARK: - Bookmarks
@@ -592,6 +597,16 @@ final class ViewerModel {
             findFieldFocusRequests += 1
         } else {
             isFindFieldOpen = true
+        }
+    }
+
+    /// Return in the Find field: searches for the text typed, or goes on to the next match when that
+    /// text is what is shown as found already.
+    func findOrGoToNextMatch() {
+        if currentMatchIndex != nil, findText.trimmingCharacters(in: .whitespacesAndNewlines) == searchedText {
+            findNext()
+        } else {
+            find()
         }
     }
 

@@ -720,6 +720,16 @@ final class TabbedWindowController: NSWindowController, NSWindowDelegate {
 /// first, each asking about its unsaved changes. File › Close Tab (⌘W, which AppKit also sends as
 /// `performClose`) closes the chosen file tab only.
 private final class TabbedWindow: NSWindow {
+    /// Japanese still being converted in a form field is taken as it stands before the keys go
+    /// anywhere else: another field, the page, the Find field. PDFKit takes only the text converted
+    /// already, and the rest was lost. Every way out of the field comes through here.
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        if let typing = firstResponder as? NSTextView, typing !== responder, typing.isInPageView {
+            typing.acceptTextBeingConverted()
+        }
+        return super.makeFirstResponder(responder)
+    }
+
     override func performClose(_ sender: Any?) {
         guard let controller = windowController as? TabbedWindowController else {
             return super.performClose(sender)

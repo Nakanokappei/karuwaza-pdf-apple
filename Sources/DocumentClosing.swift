@@ -3,6 +3,7 @@ import UIKit
 typealias PlatformView = UIView
 #else
 import AppKit
+import PDFKit
 typealias PlatformView = NSView
 #endif
 
@@ -24,6 +25,11 @@ extension PlatformView {
 
 #if os(macOS)
 extension NSTextView {
+    /// Whether this is where a form field on a page is typed into.
+    var isInPageView: Bool {
+        sequence(first: self as NSView, next: \.superview).contains { $0 is PDFView }
+    }
+
     /// Takes the text of an open Japanese conversion as it stands, the way the input method does
     /// when it is accepted. A form field left without this shows the text but drops it.
     func acceptTextBeingConverted() {

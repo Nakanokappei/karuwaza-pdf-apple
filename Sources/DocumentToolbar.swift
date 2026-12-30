@@ -162,10 +162,11 @@ private struct FindField: NSViewRepresentable {
             self.focusRequests = focusRequests
         }
 
-        /// Return, or the ✕: searches for the text in the field, or clears the results if empty.
+        /// Return, or the ✕: searches for the text in the field, or goes on to the next match when it
+        /// is found already, or clears the results if empty.
         @objc func search(_ field: NSSearchField) {
             model.findText = field.stringValue
-            model.find()
+            model.findOrGoToNextMatch()
         }
 
         func controlTextDidBeginEditing(_ notification: Notification) {

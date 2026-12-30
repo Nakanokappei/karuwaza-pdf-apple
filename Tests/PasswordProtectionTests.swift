@@ -177,9 +177,12 @@ final class AES256ProtectionTests: XCTestCase {
         let (model, document, setting) = try model(on: data)
         let asOpened = document.accessPermissions.rawValue
         XCTAssertFalse(document.allowsDocumentAssembly)
-        // The person is told, as the window appears, that the permissions password will be new.
+        // The person is told, as the window appears, that the encryption will be weaker and the
+        // permissions password new.
         model.showProtectionNoticeIfNeeded()
-        XCTAssertNotNil(model.protectionNotice)
+        let notice = try XCTUnwrap(model.protectionNotice)
+        XCTAssertTrue(notice.contains("AES-128"))
+        XCTAssertTrue(notice.contains("\n\n"), "the permissions password is told of as well")
 
         let saved = try XCTUnwrap(PDFDocument(data: try XCTUnwrap(setting.savedData(of: document))))
         XCTAssertTrue(saved.isEncrypted)
@@ -209,6 +212,26 @@ final class AES256ProtectionTests: XCTestCase {
         XCTAssertFalse(saved.unlock(withPassword: UUID().uuidString))
         XCTAssertTrue(saved.unlock(withPassword: openPassword))
         XCTAssertFalse(saved.allowsDocumentAssembly)
+    }
+
+    /// Without restrictions there is no word on the permissions password, but the weaker encryption is
+    /// told of all the same, once the document is open.
+    func testWeakerEncryptionIsToldWithoutRestrictions() throws {
+        let openPassword = UUID().uuidString
+        let data = AES256Fixture.data(openPassword: openPassword, permissionsPassword: UUID().uuidString,
+                                      permissions: 0xFFFF_FFFC)
+        let (model, document, setting) = try model(on: data)
+        model.showProtectionNoticeIfNeeded()
+        XCTAssertNil(model.protectionNotice, "nothing to tell while the document is locked")
+
+        XCTAssertTrue(model.unlock(password: openPassword))
+        let notice = try XCTUnwrap(model.protectionNotice)
+        XCTAssertTrue(notice.contains("AES-128"))
+        XCTAssertFalse(notice.contains("\n\n"), "nothing is restricted")
+        // What the notice says is what Save does.
+        let saved = try XCTUnwrap(setting.savedData(of: document))
+        XCTAssertFalse(PDFDocument.usesAES256(saved))
+        XCTAssertNotNil(saved.range(of: Data("/AESV2".utf8)))
     }
 
     func testSaveKeepsThePermissionsPasswordEnteredInPasswordProtection() throws {

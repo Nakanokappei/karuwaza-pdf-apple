@@ -190,6 +190,28 @@ final class WindowTabsTests: XCTestCase {
         }
     }
 
+    /// Japanese still being converted in a form field is kept when the keys go elsewhere. PDFKit opens
+    /// a field only in the app in front, so a text view in a page view stands in for one here.
+    func testTextBeingConvertedInAFormFieldStaysWhenTheFieldIsLeft() throws {
+        let window = try XCTUnwrap(makeWindow().window), content = try XCTUnwrap(window.contentView)
+        let pageView = PDFView(frame: CGRect(x: 0, y: 0, width: 300, height: 200))
+        let field = NSTextView(frame: CGRect(x: 0, y: 0, width: 200, height: 40))
+        let other = NSTextView(frame: CGRect(x: 0, y: 60, width: 200, height: 40))
+        content.addSubview(pageView)
+        [field, other].forEach(pageView.addSubview)
+        field.string = "ab"
+
+        XCTAssertTrue(window.makeFirstResponder(field))
+        field.setMarkedText("あいう", selectedRange: NSRange(location: 3, length: 0),
+                            replacementRange: NSRange(location: 2, length: 0))
+        XCTAssertTrue(window.makeFirstResponder(field))
+        XCTAssertTrue(field.hasMarkedText(), "the conversion goes on while the field keeps the keys")
+
+        XCTAssertTrue(window.makeFirstResponder(other))
+        XCTAssertFalse(field.hasMarkedText())
+        XCTAssertEqual(field.string, "abあいう")
+    }
+
     /// What is under way in a document goes on when its tab moves to another window: Recognize Text
     /// and the pages selected stay, and a notice that was read does not come up again. The offer to
     /// go on reading is made together with the notices.

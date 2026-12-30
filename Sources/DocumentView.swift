@@ -696,7 +696,7 @@ struct DocumentView: View {
         #if os(iOS)
         .searchable(text: $model.findText, isPresented: $model.isFindFieldOpen, prompt: "Find")
         .modifier(FindFieldFocus(model: model))
-        .onSubmit(of: .search) { model.find() }
+        .onSubmit(of: .search) { model.findOrGoToNextMatch() }
         #endif
         .onChange(of: model.findText) { _, newValue in
             // Clearing the field (or its ✕ button) removes the highlights.
