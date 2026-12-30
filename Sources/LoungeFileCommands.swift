@@ -4,12 +4,12 @@ import SwiftUI
 
 extension LoungeView {
     /// What the menus do with files that takes the whole Lounge.
-    var commands: LoungeFileCommands { commands(remove: remove) }
+    var commands: LoungeFileCommands { commands(remove: remove, stopKeeping: stopKeeping) }
 
-    /// The same with another way to remove files from the history.
-    func commands(remove: @escaping ([OpenedFile]) -> Void) -> LoungeFileCommands {
+    /// The same with other ways to remove files from the history, and folders.
+    func commands(remove: @escaping ([OpenedFile]) -> Void, stopKeeping: @escaping (Set<OpenedFolder>) -> Void) -> LoungeFileCommands {
         var commands = LoungeFileCommands(
-            preview: preview, showInfo: { fileToTellOf = $0 }, share: share, remove: remove,
+            preview: preview, showInfo: { fileToTellOf = $0 }, share: share, remove: remove, stopKeeping: stopKeeping,
             takeOffContinueReading: takeOffContinueReading, chooseAgain: chooseAgain, rename: startRenaming, move: move,
             duplicate: duplicate, combine: { filesToCombine = FilesToCombine(files: $0) }, putInTrash: putInTrash,
             writeMemo: startWritingMemo, removeMemo: removeMemo)
@@ -87,6 +87,24 @@ extension LoungeView {
         let removal = history.remove(files)
         withAnimation {
             lastChange = LoungeChange(words: "Removed \(removal.files.count) Files from the History") { history.putBack(removal) }
+        }
+        #endif
+    }
+
+    /// Keeps nothing of the files in these folders any more, with the same ways to take it back, and later the
+    /// list's options.
+    func stopKeeping(_ folders: Set<OpenedFolder>) {
+        #if os(macOS)
+        history.stopKeeping(folders, undoManager: undoManager)
+        RecentDocuments.shared.removeNotKept()
+        #else
+        let removal = history.stopKeeping(folders)
+        withAnimation {
+            lastChange = LoungeChange(words: folders.count == 1 ? "“\(folders.first?.name ?? "")” Is Not Kept in the History"
+                                      : "\(folders.count) Folders Are Not Kept in the History") {
+                history.keepAgain(folders)
+                history.putBack(removal)
+            }
         }
         #endif
     }

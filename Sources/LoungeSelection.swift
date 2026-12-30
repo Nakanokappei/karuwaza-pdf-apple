@@ -63,6 +63,10 @@ extension LoungeView {
     var selectedFiles: [OpenedFile] {
         #if os(macOS)
         let rows = selectedRows
+        if let shelfSelection {
+            // As with a row, not one that is no longer on its shelf.
+            return shelves(now: .now).first { $0.shelf == shelfSelection.shelf }?.files.filter { $0.id == shelfSelection.file } ?? []
+        }
         guard !rows.isEmpty else { return [] }
         let selected = shownRows.filter { rows.contains($0.id) }.map(\.file)
         #else
@@ -116,6 +120,7 @@ extension LoungeView {
         listTable?.deselectAll(nil)
         selection = []
         pictureSelection = PictureSelection()
+        shelfSelection = nil
     }
 
     /// The list's own table: the one that has the keys, or the one that the search field is a row of. The
@@ -147,14 +152,28 @@ extension LoungeView {
         DispatchQueue.main.async { selection = Set(shownRows.map(\.id)) }
     }
 
-    /// Selects a picture that was clicked with ⌘ or ⇧ held, as the list does with a row.
-    func selectPicture(_ file: OpenedFile, extending: Bool) {
+    /// Selects a picture that was clicked, as the list does with a row.
+    func selectPicture(_ file: OpenedFile, _ click: LoungeClick) {
         var selected = pictureSelection
-        if extending { selected.extend(to: file.id, in: pictureLines) } else { selected.toggle(file.id) }
+        switch click {
+        case .alone: selected = PictureSelection(file.id)
+        case .toggling: selected.toggle(file.id)
+        case .extending: selected.extend(to: file.id, in: pictureLines)
+        }
         clearSelection()
         pictureSelection = selected
         // For the keys that do something with what is selected.
         isListFocused = true
+    }
+
+    /// Selects a file that was clicked on a shelf. It is selected alone: the shelves are ways to one document,
+    /// and what is done with several is done in the list.
+    func selectOnShelf(_ file: OpenedFile, _ shelf: Shelf, _ click: LoungeClick) {
+        let selected = ShelfSelection(shelf: shelf, file: file.id)
+        let isTakenOut = click == .toggling && shelfSelection == selected
+        clearSelection()
+        shelfSelection = isTakenOut ? nil : selected
+        giveListTheKeys()
     }
 
     /// The keys the folders and the pictures take from the list. None while the search field is in use: even
@@ -194,6 +213,9 @@ extension LoungeView {
         let actions = LoungeFileActions(files: files, commands: commands(remove: { removed in
             remove(removed)
             endSelecting()
+        }, stopKeeping: { folders in
+            stopKeeping(folders)
+            endSelecting()
         }))
         Group {
             actions.star
@@ -208,6 +230,7 @@ extension LoungeView {
                 actions.combine
                 Divider()
                 actions.remove
+                actions.stopKeeping
                 actions.putInTrash
             } label: {
                 Label("More Actions", systemImage: "ellipsis.circle")

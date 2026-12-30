@@ -2,30 +2,59 @@ import SwiftUI
 
 // The shelves above the list of the Lounge.
 
-extension LoungeView {
-    /// The shelves above the list. An empty shelf is not shown.
-    @ViewBuilder
-    func shelves(now: Date) -> some View {
-        let toContinue = showsContinueReading ? history.filesToContinueReading() : []
-        let atThisTime = showsOftenOpenedAtThisTime ? history.oftenOpenedAtThisTime(now: now) : []
-        let lately = showsOftenOpenedLately ? history.oftenOpenedLately(now: now) : []
-        // Over all shelves, as they are looked at together.
-        let sharingAName = OpenHistory.filesSharingAName(toContinue + atThisTime + lately)
-        if !toContinue.isEmpty {
-            LoungeShelf(title: "Continue Reading", files: toContinue, showsPages: true, sharingAName: sharingAName,
-                        open: { open($0) }, commands: commands)
-        }
-        if !atThisTime.isEmpty {
-            LoungeShelf(title: "Often Opened at This Time", files: atThisTime, sharingAName: sharingAName, open: { open($0) }, commands: commands)
-        }
-        if !lately.isEmpty {
-            LoungeShelf(title: "Often Opened Lately", files: lately, sharingAName: sharingAName, open: { open($0) }, commands: commands)
+/// What each shelf holds.
+enum Shelf {
+    case continueReading, oftenOpenedAtThisTime, oftenOpenedLately
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .continueReading: "Continue Reading"
+        case .oftenOpenedAtThisTime: "Often Opened at This Time"
+        case .oftenOpenedLately: "Often Opened Lately"
         }
     }
 }
 
-/// A row of documents, side by side as their first pages, each with its name below. Choosing one
-/// opens it. The marks and the menu of the list are not repeated here: the same documents are in
+/// A file selected on a shelf, on macOS. The same file can be on several.
+struct ShelfSelection: Equatable {
+    let shelf: Shelf
+    let file: OpenedFile.ID
+}
+
+extension LoungeView {
+    /// The shelves shown, with their files. An empty shelf is not shown, and none is while only some of the
+    /// files are listed.
+    func shelves(now: Date) -> [(shelf: Shelf, files: [OpenedFile])] {
+        guard !isSearching, !showsStarredOnly, !listedFiles.isEmpty else { return [] }
+        return [
+            (.continueReading, showsContinueReading ? history.filesToContinueReading() : []),
+            (.oftenOpenedAtThisTime, showsOftenOpenedAtThisTime ? history.oftenOpenedAtThisTime(now: now) : []),
+            (.oftenOpenedLately, showsOftenOpenedLately ? history.oftenOpenedLately(now: now) : []),
+        ].filter { !$0.files.isEmpty }
+    }
+
+    /// The shelves above the list.
+    @ViewBuilder
+    func shelfRows(now: Date) -> some View {
+        let shelves = shelves(now: now)
+        // Over all shelves, as they are looked at together.
+        let sharingAName = OpenHistory.filesSharingAName(shelves.flatMap(\.files))
+        ForEach(shelves, id: \.shelf) { shelf, files in
+            #if os(macOS)
+            LoungeShelf(title: shelf.title, files: files, showsPages: shelf == .continueReading, sharingAName: sharingAName,
+                        open: { open($0) }, commands: commands,
+                        selectedFile: shelfSelection.flatMap { $0.shelf == shelf ? $0.file : nil },
+                        select: { selectOnShelf($0, shelf, $1) })
+            #else
+            LoungeShelf(title: shelf.title, files: files, showsPages: shelf == .continueReading, sharingAName: sharingAName,
+                        open: { open($0) }, commands: commands)
+            #endif
+        }
+    }
+}
+
+/// A row of documents, side by side as their first pages, each with its name below. A tap opens
+/// one, and on macOS a double click. The marks and the menu of the list are not repeated here: the same documents are in
 /// the list below.
 private struct LoungeShelf: View {
     let title: LocalizedStringKey
@@ -36,6 +65,10 @@ private struct LoungeShelf: View {
     let sharingAName: Set<OpenedFile.ID>
     let open: (OpenedFile) -> Void
     let commands: LoungeFileCommands
+    #if os(macOS)
+    let selectedFile: OpenedFile.ID?
+    let select: (OpenedFile, LoungeClick) -> Void
+    #endif
     /// Wider with larger text, or nothing would be left of the names.
     @ScaledMetric(relativeTo: .caption) private var itemWidthPt: CGFloat = 60
     @Environment(\.folderPlaces) private var folderPlaces
@@ -63,7 +96,15 @@ private struct LoungeShelf: View {
     private var shelf: some View {
         HStack(alignment: .top, spacing: 8) {
             ForEach(files) { file in
+                #if os(macOS)
+                let isSelected = file.id == selectedFile
+                LoungePictureButton(file: file, open: { open(file) }, files: { [file] }, commands: commands,
+                                    isSelected: isSelected, select: { select(file, $0) }) {
+                    picture(of: file).background(PictureSelectionMark(isShown: isSelected))
+                }
+                #else
                 LoungePictureButton(file: file, open: { open(file) }, files: { [file] }, commands: commands) { picture(of: file) }
+                #endif
             }
         }
     }

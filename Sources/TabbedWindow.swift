@@ -794,6 +794,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
         // The system's window tabs are replaced by the tabs drawn here.
         NSWindow.allowsAutomaticWindowTabbing = false
+        RecentDocuments.keepOutFoldersNotKept()
         // Before AppKit looks whether to bring the windows back.
         TabbedWindowController.keepWindowsOnQuitByDefault()
     }
@@ -878,14 +879,47 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 @Observable
 final class RecentDocuments {
     static let shared = RecentDocuments()
-    private(set) var urls = NSDocumentController.shared.recentDocumentURLs
+    private(set) var urls = kept(NSDocumentController.shared.recentDocumentURLs)
 
     /// Reads the list again, now and once more on the next turn: AppKit notes a document it opens
     /// only after making its window.
     func update() {
-        urls = NSDocumentController.shared.recentDocumentURLs
-        DispatchQueue.main.async { self.urls = NSDocumentController.shared.recentDocumentURLs }
+        urls = Self.kept(NSDocumentController.shared.recentDocumentURLs)
+        DispatchQueue.main.async { self.urls = Self.kept(NSDocumentController.shared.recentDocumentURLs) }
     }
+
+    /// Has the system's list, which the Dock shows too, take no document in a folder that is not kept in the
+    /// Lounge's history. `NSDocumentController` is made to be asked by overriding this method, but a subclass
+    /// comes too late here, so the method is replaced on the class of the controller there is.
+    static func keepOutFoldersNotKept() {
+        let controllerClass: AnyClass = type(of: NSDocumentController.shared)
+        let selector = #selector(NSDocumentController.noteNewRecentDocumentURL(_:))
+        guard let method = class_getInstanceMethod(controllerClass, selector) else { return }
+        typealias Note = @convention(c) (AnyObject, Selector, NSURL) -> Void
+        let original = unsafeBitCast(method_getImplementation(method), to: Note.self)
+        let replacement: @convention(block) (AnyObject, NSURL) -> Void = { controller, url in
+            // AppKit notes documents on the main thread, as it opens and saves them.
+            if MainActor.assumeIsolated({ OpenHistory.shared.isKept((url as URL).path) }) { original(controller, selector, url) }
+        }
+        method_setImplementation(method, imp_implementationWithBlock(replacement))
+    }
+
+    /// Takes the documents in such folders off the system's list. It can only be emptied as a whole, so the others
+    /// are noted anew, on the next turn: one noted at once was cleared as well (seen on macOS 26.6).
+    func removeNotKept() {
+        let controller = NSDocumentController.shared, noted = controller.recentDocumentURLs, kept = Self.kept(noted)
+        urls = kept
+        guard kept.count < noted.count else { return }
+        controller.clearRecentDocuments(nil)
+        DispatchQueue.main.async {
+            // With the access that the entry in the list carries, for a file that is not open.
+            for url in kept.reversed() { url.withSecurityScopedAccess { controller.noteNewRecentDocumentURL(url) } }
+            self.update()
+        }
+    }
+
+    /// Without those in the folders that are not kept in the Lounge's history.
+    private static func kept(_ urls: [URL]) -> [URL] { urls.filter { OpenHistory.shared.isKept($0.path) } }
 }
 
 /// File › New, New Window, Open, Open Recent and the commands on the document itself (Save,

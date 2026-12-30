@@ -2,7 +2,7 @@ import QuickLookThumbnailing
 import SwiftUI
 
 /// One document in the Lounge: its first page, its name, when it was last opened, and whether it is
-/// starred or pinned. Choosing it anywhere but on its star and pin opens it.
+/// starred or pinned. Anywhere but on its star and pin, a tap opens it, and on macOS a double click.
 struct LoungeRow: View {
     private let history = OpenHistory.shared
     let file: OpenedFile

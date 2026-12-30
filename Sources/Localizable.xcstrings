@@ -1073,6 +1073,76 @@
         }
       }
     },
+    "Don’t Keep “%@” in History" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”は履歴に残さない"
+          }
+        }
+      }
+    },
+    "Don’t Keep %lld Folders in History" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個のフォルダは履歴に残さない"
+          }
+        }
+      }
+    },
+    "Don’t Keep in History" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴に残さない"
+          }
+        }
+      }
+    },
+    "“%@” Is Not Kept in the History" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”は履歴に残りません"
+          }
+        }
+      }
+    },
+    "%lld Folders Are Not Kept in the History" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 個のフォルダは履歴に残りません"
+          }
+        }
+      }
+    },
+    "Folders Not Kept in History" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "履歴に残さないフォルダ"
+          }
+        }
+      }
+    },
+    "Keep “%@” in History Again" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を履歴に残す"
+          }
+        }
+      }
+    },
     "Remove from History" : {
       "localizations" : {
         "ja" : {

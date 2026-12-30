@@ -188,6 +188,17 @@ struct LoungeFileActions {
                                 symbol: "clock.badge.xmark", isDestructive: true, isEnabled: isAnyInHistory) { commands.remove(files) }
     }
 
+    /// For files that would embarrass the person, were they seen in the history: nothing is kept of the folder they
+    /// are in, now or later.
+    var stopKeeping: LoungeFileAction {
+        let folders = Set(filesInHistory.map(\.folder))
+        let title: LocalizedStringResource = folders.count == 1 ? "Don’t Keep “\(folders.first?.name ?? "")” in History"
+            : "Don’t Keep \(folders.count) Folders in History"
+        return LoungeFileAction(title: title, symbol: "eye.slash", isDestructive: true, isEnabled: isAnyInHistory) {
+            commands.stopKeeping(folders)
+        }
+    }
+
     /// The menu, in groups with a line between them. What is done all the time comes first. What changes the file
     /// itself, or only tells of it, is one step further, or the menu would be too long to find anything in. The
     /// Trash is not: next to the history it is seen that the two are not the same.
@@ -195,7 +206,7 @@ struct LoungeFileActions {
         var opening: [LoungeFileAction] = [], inside = [info, rename, move, duplicate]
         var handingOn = [quickLook, share]
         #if os(macOS)
-        // A single file is opened by a click.
+        // A single file is opened by a double click.
         if files.count > 1 {
             opening.append(LoungeFileAction(title: "Open \(files.count) Files", symbol: "doc.on.doc") { commands.openAll(files) })
         }
@@ -211,7 +222,7 @@ struct LoungeFileActions {
             MenuGroup(actions: handingOn + [combine].compactMap { $0 }),
             MenuGroup(actions: [chooseAgain].compactMap { $0 }),
             MenuGroup(actions: marks.compactMap { $0 }, fileActions: inside.compactMap { $0 }),
-            MenuGroup(actions: [takeOffContinueReading, isAnyInHistory ? remove : nil, putInTrash].compactMap { $0 }),
+            MenuGroup(actions: [takeOffContinueReading, isAnyInHistory ? remove : nil, isAnyInHistory ? stopKeeping : nil, putInTrash].compactMap { $0 }),
         ]
         return groups.filter { !$0.actions.isEmpty || !$0.fileActions.isEmpty }
     }
@@ -253,6 +264,7 @@ struct LoungeFileCommands {
     let showInfo: (OpenedFile) -> Void
     let share: ([OpenedFile]) -> Void
     let remove: ([OpenedFile]) -> Void
+    let stopKeeping: (Set<OpenedFolder>) -> Void
     let takeOffContinueReading: ([OpenedFile]) -> Void
     let chooseAgain: (OpenedFile) -> Void
     let rename: (OpenedFile) -> Void

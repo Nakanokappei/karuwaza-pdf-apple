@@ -80,7 +80,7 @@ extension LoungeView {
             // The shelves stand aside, and what is left needs no heading.
             rows(now: now)
         } else {
-            shelves(now: now)
+            shelfRows(now: now)
         }
     }
 
@@ -176,10 +176,24 @@ extension LoungeView {
             Toggle("Show Files Not Found", isOn: $showsFilesNotFound)
             Button("Remove Files Not Found from History…", role: .destructive, action: askToRemoveFilesNotFound)
                 .disabled(history.missingFiles.isEmpty)
+            foldersNotKept
         }
         .labelStyle(.iconOnly)
         .menuIndicator(.hidden)
         .fixedSize()
+    }
+
+    /// The folders not kept in the history, to be kept again. A menu of its own: their names are not for everyone
+    /// to see. Not there while there is no such folder.
+    @ViewBuilder
+    var foldersNotKept: some View {
+        if !history.foldersNotKept.isEmpty {
+            Menu("Folders Not Kept in History") {
+                ForEach(history.foldersNotKept) { folder in
+                    Button("Keep “\(folder.name)” in History Again") { history.keepAgain([folder]) }
+                }
+            }
+        }
     }
 
     var listedFiles: [OpenedFile] { files(words: searchedWords.all, in: searchedFolder) }

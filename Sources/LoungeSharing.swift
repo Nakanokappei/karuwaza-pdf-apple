@@ -231,33 +231,43 @@ final class LoungeSharing: NSObject, @preconcurrency NSSharingServicePickerDeleg
     func sharingService(_ service: NSSharingService, didFailToShareItems items: [Any], error: any Error) { endAccess() }
 }
 
-/// Takes the plain click and the drag on a file's row or its picture on a shelf. A click opens the file; a drag carries it, or
-/// all that are selected, to the Finder, a mail or another app.
+/// What a click does to the files selected in the Lounge: a plain one selects the file alone, one with ⌘ held
+/// takes it in or out, and one with ⇧ goes on from where the selection began.
+enum LoungeClick { case alone, toggling, extending }
+
+/// Takes the click and the drag on a file's row or its picture. As in the Finder, a click selects the file and a
+/// double click opens it; a drag carries it, or all that are selected, to the Finder, a mail or another app.
 ///
 /// It is AppKit's because SwiftUI's own drag does not let the app say that the files are only to be
 /// copied: dropped in a folder of the same disk, the Finder would move them away. Only the folders of the
 /// Lounge itself move them (`LoungeFolderDrop`). A click with ⌘ or
 /// ⇧ held goes through to the list, which selects rows with it, and so does a right click.
-private struct LoungeRowMouse: NSViewRepresentable {
+struct LoungeRowMouse: NSViewRepresentable {
     let open: () -> Void
     /// The files a drag from this row carries.
     let files: () -> [OpenedFile]
-    /// Takes a click with ⌘ held, or with ⇧ (true), for what is not a row of the list.
-    let select: ((Bool) -> Void)?
+    /// Whether the file is selected, and what selects it, for what is not a row of the list. A row is
+    /// selected in the list's own table.
+    let isSelected: Bool
+    let select: ((LoungeClick) -> Void)?
 
     func makeNSView(context: Context) -> MouseView { MouseView() }
 
     func updateNSView(_ view: MouseView, context: Context) {
         view.open = open
         view.files = files
+        view.isSelected = isSelected
         view.select = select
     }
 
     final class MouseView: NSView, NSDraggingSource {
         var open: () -> Void = {}
         var files: () -> [OpenedFile] = { [] }
-        var select: ((Bool) -> Void)?
+        var isSelected = false
+        var select: ((LoungeClick) -> Void)?
         private var isDragging = false
+        /// Whether the file was selected before the button went down on it.
+        private var wasSelected = false
         /// The files of a drag from any Lounge that is under way. Only a folder in a Lounge takes them: they
         /// are in the Lounge already.
         private(set) static var filesDraggedFromLounge: [OpenedFile] = []
@@ -274,7 +284,14 @@ private struct LoungeRowMouse: NSViewRepresentable {
             return super.hitTest(point)
         }
 
-        override func mouseDown(with event: NSEvent) { isDragging = false }
+        /// Selects a file at once, so that a drag shows what it carries. One that is selected already may be
+        /// dragged with the others, so these stay until the button is let go.
+        override func mouseDown(with event: NSEvent) {
+            isDragging = false
+            guard event.modifierFlags.isDisjoint(with: [.command, .shift]) else { return }
+            wasSelected = row.map { $0.table.isRowSelected($0.index) } ?? isSelected
+            if !wasSelected { selectAlone() }
+        }
 
         override func mouseDragged(with event: NSEvent) {
             guard !isDragging else { return }
@@ -286,10 +303,29 @@ private struct LoungeRowMouse: NSViewRepresentable {
             // Let go elsewhere, the click is taken back, as on a button.
             guard !isDragging, bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
             if let select, !event.modifierFlags.isDisjoint(with: [.command, .shift]) {
-                select(event.modifierFlags.contains(.shift))
-            } else {
+                select(event.modifierFlags.contains(.shift) ? .extending : .toggling)
+            } else if event.clickCount == 2 {
                 open()
+            } else if event.clickCount == 1, wasSelected {
+                selectAlone()
             }
+        }
+
+        /// The row of the list's table that the view is in, unless it is one of several in a row.
+        private var row: (table: NSTableView, index: Int)? {
+            guard select == nil,
+                  let table = sequence(first: self as NSView, next: \.superview).lazy.compactMap({ $0 as? NSTableView }).first else { return nil }
+            let index = table.row(for: self)
+            return index < 0 ? nil : (table, index)
+        }
+
+        /// Selects the file and no other. A row is selected in the table itself, as by a click that the table
+        /// gets: then ⇧ and the arrow keys go on from it.
+        private func selectAlone() {
+            if let select { return select(.alone) }
+            guard let row else { return }
+            row.table.window?.makeFirstResponder(row.table)
+            row.table.selectRowIndexes([row.index], byExtendingSelection: false)
         }
 
         private func beginDragging(with event: NSEvent) {
@@ -329,15 +365,17 @@ private struct LoungeRowMouse: NSViewRepresentable {
     }
 }
 
-/// Makes a view open a file with a click and carry it with a drag, and a button to VoiceOver.
+/// Makes a view select a file with a click, open it with a double click and carry it with a drag, and a button
+/// that opens it to VoiceOver.
 struct LoungeFileMouse: ViewModifier {
     let open: () -> Void
     let files: () -> [OpenedFile]
-    var select: ((Bool) -> Void)?
+    var isSelected = false
+    var select: ((LoungeClick) -> Void)?
 
     func body(content: Content) -> some View {
         content
-            .overlay { LoungeRowMouse(open: open, files: files, select: select).accessibilityHidden(true) }
+            .overlay { LoungeRowMouse(open: open, files: files, isSelected: isSelected, select: select).accessibilityHidden(true) }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { open() }
