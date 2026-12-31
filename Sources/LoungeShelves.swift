@@ -25,7 +25,7 @@ extension LoungeView {
     /// The shelves shown, with their files. An empty shelf is not shown, and none is while only some of the
     /// files are listed.
     func shelves(now: Date) -> [(shelf: Shelf, files: [OpenedFile])] {
-        guard !isSearching, !showsStarredOnly, !listedFiles.isEmpty else { return [] }
+        guard !isSearching, !isNarrowedDown, !listedFiles.isEmpty else { return [] }
         return [
             (.continueReading, showsContinueReading ? history.filesToContinueReading() : []),
             (.oftenOpenedAtThisTime, showsOftenOpenedAtThisTime ? history.oftenOpenedAtThisTime(now: now) : []),

@@ -12,7 +12,7 @@ import UniformTypeIdentifiers
 /// width, and below it the list, with two shelves of the ones opened most above it. Choosing a
 /// document opens it.
 ///
-/// A heading above them says what the Lounge is for. The activity history is above the list
+/// A heading above them greets the person. The activity history is above the list
 /// and not beside it so that a wider window always shows more of the past. On macOS the Lounge fills
 /// its tab; on iOS it is a sheet over the document.
 struct LoungeView: View {
@@ -126,7 +126,7 @@ struct LoungeView: View {
     /// Those of them with the words searched for in their names.
     @State var otherPDFsFound: [OpenedFile] = []
     @State var showsAllOtherPDFs = false
-    /// The day chosen in the activity history, whose documents are listed under it. None at first.
+    /// The day chosen in the activity history. None at first. Use `listedDay` for what the list shows.
     @State var chosenDay: Date?
     /// How many weeks the activity history shows: as many as fit the width of the Lounge.
     @State var weekCount = 1
@@ -356,8 +356,8 @@ struct LoungeView: View {
         }
     }
 
-    /// The Lounge's name and what it is for. The tab on macOS and the button on iOS that lead here
-    /// show only a symbol, so a person who comes for the first time has no other place to learn it.
+    /// The Lounge's name, which the tab on macOS and the button on iOS that lead here show only a
+    /// symbol for, and a greeting.
     private var heading: some View {
         VStack(alignment: .leading, spacing: 4) {
             #if os(macOS)
@@ -371,9 +371,7 @@ struct LoungeView: View {
             }
             #endif
             if !isSearching {
-                Text(showsActivityHistory
-                     ? "Open the documents you opened before again: find them in the list, or choose a day in the activity history."
-                     : "Open the documents you opened before again: find them in the list.")
+                LoungeGreeting()
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -552,9 +550,7 @@ struct LoungeView: View {
     }
 
     private func activityHistory(now: Date) -> some View {
-        LoungeActivityHistory(now: now, weekCount: weekCount, weeksBack: $weeksBack, chosenDay: $chosenDay) { file, time in
-            row(of: file, in: Self.activityHistoryPlace, shownTime: time)
-        }
+        LoungeActivityHistory(now: now, weekCount: weekCount, weeksBack: $weeksBack, chosenDay: $chosenDay)
     }
 
     /// Opens a document as the Open panel would, as a tab beside the Lounge on macOS and in place of

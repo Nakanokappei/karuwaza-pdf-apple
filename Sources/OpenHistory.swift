@@ -791,11 +791,14 @@ final class OpenHistory {
     /// Those that are missing are left out unless asked for. With `words`, only the files with
     /// every one of them in their name, their memo or the name of the folder they are in; with
     /// `wordsToLeaveOut`, only those with none of them there. `folder` and `openedSince` narrow the
-    /// list down further.
+    /// list down further. With `openedOn`, only the files opened on that day, and by the date opened they
+    /// go by their last opening on it.
     func listedFiles(starredOnly: Bool, includingMissing: Bool, words: [String] = [], wordsToLeaveOut: [String] = [],
                      folder: OpenedFolder? = nil, openedSince start: Date? = nil,
+                     openedOn day: Date? = nil, calendar: Calendar = .current,
                      order: ListOrder = .lastOpened) -> [OpenedFile] {
-        let listed = files.filter { file in
+        let opened = day.map { Self.files(files, openedOn: $0, calendar: calendar) } ?? files
+        let listed = opened.filter { file in
             (!starredOnly || file.isStarred) && (includingMissing || !missingFiles.contains(file.id))
                 && (folder == nil || file.folder == folder) && (start.map { file.lastOpened >= $0 } ?? true)
                 && words.allSatisfy(file.mentions) && !wordsToLeaveOut.contains(where: file.mentions)
@@ -967,11 +970,6 @@ final class OpenHistory {
         Self.openingsPerDay(files, calendar: calendar)
     }
 
-    /// The documents opened on the day that starts at `day`, the last opened that day first.
-    func files(openedOn day: Date, calendar: Calendar = .current) -> [OpenedFile] {
-        Self.files(files, openedOn: day, calendar: calendar)
-    }
-
     static func openingsPerDay(_ files: [OpenedFile], calendar: Calendar) -> [Date: Int] {
         var openings: [Date: Int] = [:]
         for time in files.flatMap(\.openedTimes) {
@@ -980,6 +978,7 @@ final class OpenHistory {
         return openings
     }
 
+    /// The documents opened on the day that starts at `day`, the last opened that day first.
     static func files(_ files: [OpenedFile], openedOn day: Date, calendar: Calendar) -> [OpenedFile] {
         // Each file with its last opening on that day; files not opened then are left out.
         let lastThatDay = files.compactMap { file in

@@ -3,7 +3,6 @@ import SwiftUI
 // The files selected in the Lounge, with the pointer, the keys or a finger, and what is done with all of them.
 
 extension LoungeView {
-    static let activityHistoryPlace = "Activity History"
     static let listPlace = "List"
     static let textPlace = "Text"
     static let otherPDFsPlace = "Other PDFs"
@@ -31,7 +30,7 @@ extension LoungeView {
     var listSelection: Binding<Set<LoungeRowID>> {
         guard isSelecting else { return .constant([]) }
         // The pictures are none of the list's rows: what it says of the rows must not take them away.
-        let before = showsPictures ? selection.filter { $0.place == Self.activityHistoryPlace } : selection
+        let before = showsPictures ? [] : selection
         return Binding(get: { before }, set: { rows in
             chosenFileIDs.subtract(before.subtracting(rows).map(\.file))
             chosenFileIDs.formUnion(rows.subtracting(before).map(\.file))
@@ -44,18 +43,15 @@ extension LoungeView {
         func rows(_ files: [OpenedFile], in place: String) -> [(id: LoungeRowID, file: OpenedFile)] {
             files.map { ($0[rowIn: place], $0) }
         }
-        let ofDay = isSearching || !showsActivityHistory ? [] : chosenDay.map { rows(history.files(openedOn: $0), in: Self.activityHistoryPlace) } ?? []
         // The same places as in `listOfFiles`.
-        if let folder = currentFolder, !showsStarredOnly, !isSearching {
-            return ofDay + rows(listedFiles.filter { $0.folder == folder } + shownOtherPDFs, in: folder.path)
+        if let folder = currentFolder, !isNarrowedDown, !isSearching {
+            return rows(listedFiles.filter { $0.folder == folder } + shownOtherPDFs, in: folder.path)
         }
-        return ofDay + rows(listedFiles, in: Self.listPlace) + rows(isSearching ? shownOtherPDFs : [], in: Self.otherPDFsPlace) + rows(filesFoundByText, in: Self.textPlace)
+        return rows(listedFiles, in: Self.listPlace) + rows(isSearching ? shownOtherPDFs : [], in: Self.otherPDFsPlace) + rows(filesFoundByText, in: Self.textPlace)
     }
 
     /// The first row under the search field.
-    var firstListedRow: LoungeRowID? {
-        shownRows.first { $0.id.place != Self.activityHistoryPlace }?.id
-    }
+    var firstListedRow: LoungeRowID? { shownRows.first?.id }
 
     /// The files selected, from top to bottom. One selected in two places is there once, and one
     /// that the search or a filter has hidden since is not: nothing is done to a file unseen. On iOS a

@@ -14,7 +14,7 @@ enum WeekStart: Int {
 }
 
 /// The days as small squares, a column for each week, each as dark as the number of times documents
-/// were opened that day; and below them the documents of the day chosen. The last week is this one until
+/// were opened that day. Choosing a day narrows the Lounge's list down to its documents. The last week is this one until
 /// the person goes back to earlier ones, as far as the history goes. It is the first part of the
 /// Lounge's list.
 struct LoungeActivityHistory: View {
@@ -30,8 +30,6 @@ struct LoungeActivityHistory: View {
     /// first ones sooner.
     @Binding var weeksBack: Int
     @Binding var chosenDay: Date?
-    /// The row of a document opened on the day chosen, with the time it was opened.
-    let row: (OpenedFile, Date?) -> LoungeRow
 
     private var calendar: Calendar { weekStart.calendar }
 
@@ -101,9 +99,9 @@ struct LoungeActivityHistory: View {
         .id(Self.topID)
         .listRowSeparator(.hidden)
         if let chosenDay {
-            documents(openedOn: chosenDay, openings: openings, weeksBack: shownWeeksBack)
+            chosenDayRow(chosenDay, openings: openings, weeksBack: shownWeeksBack)
         } else {
-            Text("Choose a day to see the documents opened on it.")
+            Text("Choose a date to narrow down the files shown in the list.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -153,7 +151,7 @@ struct LoungeActivityHistory: View {
     private func weekButton(_ title: LocalizedStringKey, _ symbol: String, to newWeeksBack: Int) -> some View {
         stepButton(title, symbol) {
             weeksBack = newWeeksBack
-            // A day out of sight could not be let go of, and nothing would tell why its documents are there.
+            // A day out of sight could not be let go of, and nothing would tell why only its documents are listed.
             if let chosenDay, !weeks(endingWeeksBack: newWeeksBack).joined().contains(chosenDay) { self.chosenDay = nil }
         }
     }
@@ -198,25 +196,16 @@ struct LoungeActivityHistory: View {
         .labelsHidden()
     }
 
-    private func documents(openedOn day: Date, openings: [Date: Int], weeksBack: Int) -> some View {
-        let files = history.files(openedOn: day, calendar: calendar)
-        return Section {
-            if files.isEmpty {
-                Text("No documents were opened on this day.")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(files, id: \.[rowIn: "Activity History"]) { file in
-                    row(file, file.openedTimes.last { calendar.isDate($0, inSameDayAs: day) })
-                }
-            }
-        } header: {
-            HStack(spacing: Self.stepButtonsGapPt) {
-                // One text, so that it wraps as one.
-                Text("Opened on \(day.formatted(dayFormat(day)))") + Text(verbatim: " · ") + Text("\(openings[day] ?? 0) openings")
-                Spacer()
-                dayButton("Earlier Day with Documents", "chevron.backward", .earlier, from: day, openings: openings, weeksBack: weeksBack)
-                dayButton("Later Day with Documents", "chevron.forward", .later, from: day, openings: openings, weeksBack: weeksBack)
-            }
+    /// Names the day that the list is narrowed down to, with the ways to the days before and after it.
+    private func chosenDayRow(_ day: Date, openings: [Date: Int], weeksBack: Int) -> some View {
+        HStack(spacing: Self.stepButtonsGapPt) {
+            // One text, so that it wraps as one.
+            (Text("Opened on \(day.formatted(dayFormat(day)))") + Text(verbatim: " · ") + Text("\(openings[day] ?? 0) openings"))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            Spacer()
+            dayButton("Earlier Day with Documents", "chevron.backward", .earlier, from: day, openings: openings, weeksBack: weeksBack)
+            dayButton("Later Day with Documents", "chevron.forward", .later, from: day, openings: openings, weeksBack: weeksBack)
         }
     }
 

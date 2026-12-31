@@ -9,7 +9,7 @@ extension LoungeView {
 
     /// The place the pictures are in, which is that of the rows they stand for.
     var picturesPlace: String {
-        if let folder = currentFolder, !showsStarredOnly, !isSearching { folder.path } else { Self.listPlace }
+        if let folder = currentFolder, !isNarrowedDown, !isSearching { folder.path } else { Self.listPlace }
     }
 
     /// All lines of pictures, as `rows` and `folders` make them.
@@ -17,7 +17,7 @@ extension LoungeView {
         guard showsPictures else { return [] }
         let groups = if picturesPlace != Self.listPlace {
             [listedFiles.filter { $0.folder.path == picturesPlace }, shownOtherPDFs]
-        } else if listOrder == .lastOpened {
+        } else if listOrder == .lastOpened && listedDay == nil {
             OpenHistory.periods(of: listedFiles, now: .now, calendar: weekStart.calendar).map(\.files)
         } else {
             [listedFiles]

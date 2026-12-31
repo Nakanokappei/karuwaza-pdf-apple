@@ -25,8 +25,7 @@ extension LoungeView {
 
     /// The folders of the files below. They come first because the files can be hundreds; so that
     /// they do not push those away in turn, only a few are shown until all are asked for. Choosing a
-    /// folder lists the files opened from it right below it, and choosing it again puts them away, as
-    /// with a day of the activity history. They are the files of the list, in its order. The folders inside it
+    /// folder lists the files opened from it right below it, and choosing it again puts them away. They are the files of the list, in its order. The folders inside it
     /// come before them, and the other PDFs that it has after them. Going into a folder inside puts its
     /// files in the place of these, with the way back above them, so that the list stays as narrow however
     /// deep it is.
