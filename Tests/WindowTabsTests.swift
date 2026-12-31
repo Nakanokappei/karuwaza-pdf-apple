@@ -86,6 +86,44 @@ final class WindowTabsTests: XCTestCase {
         XCTAssertFalse(document.isDocumentEdited || document.tab.isEdited)
     }
 
+    /// Browse All Versions leads back to the file as it was before each Save, the first one included,
+    /// and lists nothing twice.
+    func testSaveKeepsTheVersionBefore() async throws {
+        let url = try makeFile("a.pdf"), document = try open(url, in: makeWindow())
+        defer { try? NSFileVersion.removeOtherVersionsOfItem(at: url) }
+        var saved = [try Data(contentsOf: url)]
+        for _ in 1...2 {
+            let pdf = document.tab.file.pdf
+            pdf.insert(PDFPage(), at: 0)
+            pdf.fileAsRead?.otherChangeWasMade()
+            document.updateChangeCount(.changeDone)
+            let failure: (any Error)? = await withCheckedContinuation { done in
+                document.save(to: url, ofType: "com.adobe.pdf", for: .saveOperation) { done.resume(returning: $0) }
+            }
+            XCTAssertNil(failure)
+            let contents = try Data(contentsOf: url)
+            XCTAssertFalse(saved.contains(contents))
+            saved.append(contents)
+            // AppKit adds the version just saved on a thread of its own, maybe after it has answered.
+            try await Task.sleep(for: .seconds(1))
+            let versions = try XCTUnwrap(NSFileVersion.otherVersionsOfItem(at: url)).map { try Data(contentsOf: $0.url) }
+            for before in saved.dropLast() { XCTAssertEqual(versions.filter { $0 == before }.count, 1) }
+            XCTAssertLessThanOrEqual(versions.count, saved.count)
+        }
+    }
+
+    /// A version AppKit added has the file's date only to the microsecond, and is still known as the file's.
+    func testVersionIsKeptOnceDespiteItsLessExactDate() throws {
+        let url = try makeFile("a.pdf")
+        defer { try? NSFileVersion.removeOtherVersionsOfItem(at: url) }
+        for nanoseconds in [564_411_000, 564_411_763] {
+            let date = timespec(tv_sec: 1_700_000_000, tv_nsec: nanoseconds)
+            XCTAssertEqual(utimensat(AT_FDCWD, url.path, [date, date], 0), 0)
+            TabbedDocument.keepVersion(of: url)
+        }
+        XCTAssertEqual(NSFileVersion.otherVersionsOfItem(at: url)?.count, 1)
+    }
+
     func testTabsMoveWithinTheWindow() throws {
         let window = makeWindow()
         let a = try open(makeFile("a.pdf"), in: window).tab
