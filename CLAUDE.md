@@ -63,6 +63,7 @@ To raise the version, follow `docs/versioning.md`; `VersionNumberTests` checks t
 - Given back an entry of `documentAttributes` it does not know, PDFKit saves none of them, the title included.
 - iOS PDFKit mixes its own OCR of scans into `PDFPage.string`.
 - Writing a page moves the corner of its media box to (0, 0), and its content along. A page drawn again from the written bytes is moved back by `PageRedraw.Source.draw(in:)`: use that, never `drawPDFPage(source.drawing)`.
+- PDFKit and ImageIO drop JPEG 2000 pictures with a palette of one or four colors in their container. `PDFDocument(contents:)` (`JPEG2000Palettes.swift`) gives PDFKit a copy of the file without these palettes, of the same length, and `FileAsRead` keeps the bytes as they were read. Open every file whose pages are shown or taken over with it, not with `PDFDocument(data:)` or `PDFDocument(url:)`. A file that needs an open password is read as it is.
 - `removePage` clears the destinations of bookmarks and links that point to the page.
 - Gradients in an annotation's appearance are broken on save, so notes are drawn in flat shapes.
 - An annotation read from a file keeps its stored appearance when resized, so resizing drops it (`stretchDrawing`).

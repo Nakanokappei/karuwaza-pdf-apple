@@ -1059,7 +1059,7 @@ final class ViewerModel {
         var unreadable: [String] = []
         for url in urls {
             // Locked files are skipped: their pages cannot be copied without the password.
-            guard let source = url.withSecurityScopedAccess({ PDFDocument(url: url) }), !source.isLocked else {
+            guard let source = PDFDocument(contents: url.namedContents.data), !source.isLocked else {
                 unreadable.append(url.lastPathComponent)
                 continue
             }

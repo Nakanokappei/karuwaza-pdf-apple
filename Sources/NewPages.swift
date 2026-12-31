@@ -229,7 +229,7 @@ extension ViewerModel {
         var unreadable: [String] = []
         for file in files {
             // PDFs first: ImageIO would also open a PDF, as a picture of its first page alone.
-            if let source = PDFDocument(data: file.data) {
+            if let source = PDFDocument(contents: file.data) {
                 if source.isLocked { unreadable.append(file.name) } else { pages += source.pageCopies }
             } else if let image = NewPages.pageImage(from: file.data), let made = NewPages.pages(from: [image]) {
                 document.keepAlive(made.holder)

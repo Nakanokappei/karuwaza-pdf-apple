@@ -86,7 +86,7 @@ final class OrganizePagesSession {
         for file in contents {
             let name = (file.name as NSString).deletingPathExtension
             // PDFs first: ImageIO would also open a PDF, as a picture of its first page alone.
-            if let document = PDFDocument(data: file.data) {
+            if let document = PDFDocument(contents: file.data) {
                 if document.isLocked { unreadable.append(file.name) } else { taken.append(self.taken(document, name: name, url: file.url)) }
             } else if let made = NewPages.pages(from: NewPages.pageImages(from: file.data)) {
                 taken.append(TakenFile(name: name, pages: made.pages, holder: made.holder))

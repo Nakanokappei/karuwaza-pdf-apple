@@ -37,7 +37,7 @@ struct SourceFile: Identifiable {
         name = (file.name as NSString).deletingPathExtension
         fileURL = file.url
         // PDFs first: ImageIO would also open a PDF, as a picture of its first page alone.
-        if let pdf = PDFDocument(data: file.data) {
+        if let pdf = PDFDocument(contents: file.data) {
             (document, isPDF) = (pdf, true)
         } else if let made = NewPages.pages(from: NewPages.pageImages(from: file.data)) {
             (document, isPDF) = (made.holder, false)
