@@ -23,6 +23,12 @@ final class ViewerModel {
     private var savingNoticeWasShown = false
     /// A notice that the PDF is digitally signed; see showDigitalSignatureNoticeIfNeeded.
     var digitalSignatureNotice: String?
+    /// What this PDF has that would be lost if the whole file were written anew, as it was when it opened.
+    private(set) var saveLosses: [SaveLoss] = []
+    #if os(macOS)
+    /// True once the notices about the file were asked for, as its tab was first shown.
+    @ObservationIgnored var hasShownOpeningNotices = false
+    #endif
     /// What Save does about passwords; the window's file holds the same object.
     @ObservationIgnored let passwordProtectionSetting: PasswordProtectionSetting
     /// Zero-based index of the page at the top of the view.
@@ -399,20 +405,21 @@ final class ViewerModel {
 
     /// The notices about the file as it was opened: how Save keeps its protection, and that it is
     /// digitally signed. Called as the window appears and after the open password, the two places
-    /// where the pages first show.
+    /// where the pages first show. What the file could lose is looked up here too, before it is changed.
     func showOpeningNotices() {
         showProtectionNoticeIfNeeded()
         showDigitalSignatureNoticeIfNeeded()
+        saveLosses = SaveLoss.all(in: document)
     }
 
-    /// Tells the person, once the window shows the pages, that saving anything but
-    /// annotations and Document Info will encrypt an AES-256 document with AES-128, the strongest
+    /// Tells the person, once the window shows the pages, that a save that
+    /// writes the whole file anew will encrypt an AES-256 document with AES-128, the strongest
     /// kind Quartz can write, and when its protection will be kept under a new permissions password. Called as the window appears and after the open
     /// password: an alert asked for before the window is on screen never shows.
     func showProtectionNoticeIfNeeded() {
         // While the document is locked there is nothing to save yet; it is told after the password.
         guard passwordProtectionSetting.isAES256, !isLocked else { return }
-        let weakerEncryption = String(localized: "This PDF is encrypted with AES-256. When you save changes to anything but annotations and Document Info, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write.")
+        let weakerEncryption = String(localized: "This PDF is encrypted with AES-256. When a change makes saving write the whole file anew, such as deleting a page, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write.")
         protectionNotice = weakerEncryption
         // A new permissions password matters only when the file restricts something, and not
         // once the original was entered.
@@ -431,7 +438,7 @@ final class ViewerModel {
         case .removal: String(localized: "So that nothing you removed stays readable in the file, saving writes the whole file anew.")
         case .insertedFields: String(localized: "The inserted pages have form fields, which cannot be added to this PDF, so saving writes the whole file anew.")
         }
-        savingNotice = reason + "\n\n" + String(localized: "Page labels, attachments, layers and other information may be lost. To keep the original, save under another name.")
+        savingNotice = [reason, lossesOfWritingAnew, String(localized: "To keep the original, save under another name.")].joined(separator: "\n\n")
     }
 
     // MARK: - Bookmarks
@@ -675,7 +682,6 @@ final class ViewerModel {
         let changedIndices: [Int] = switch edit {
         case let .rotate(indices, _): indices
         case let .move(sources, _): sources
-        case .arrange: Array(0..<document.pageCount)
         case .remove, .insert, .replace: []
         }
         for index in changedIndices { document.page(at: index).map { kept[$0] = nil } }
@@ -932,6 +938,8 @@ final class ViewerModel {
     var isShowingOCR = false
     /// The same for Organize & Combine Pages (OrganizePagesDialog.swift).
     var isOrganizingPages = false
+    /// The same for Compress PDF (CompressPDFDialog.swift).
+    var isCompressing = false
     #endif
     /// How far Recognize Text has got, while it runs.
     var textRecognitionProgress: PageProgress?
@@ -1151,7 +1159,7 @@ final class ViewerModel {
         // Picked pages stay picked under their new numbers; those removed are no longer picked.
         switch edit {
         case .rotate, .replace: break
-        case .remove, .insert, .move, .arrange:
+        case .remove, .insert, .move:
             selectedPageIndices = Set(pickedPages.map { document.index(for: $0) }.filter { (0..<pageCount).contains($0) })
         }
         // Neither the highlights nor the selection may point at a page that is gone while PDFKit
@@ -1162,12 +1170,8 @@ final class ViewerModel {
         hideMarginsOfChangedPages()
         pdfView?.layoutDocumentView()
         if let findBefore { bringFindUpToDate(from: findBefore) }
-        // Swapped pages take the bookmarks along, and arranged ones are given theirs again, so the
-        // list is read again.
-        switch edit {
-        case .replace, .arrange: loadBookmarks()
-        case .rotate, .remove, .insert, .move: break
-        }
+        // Swapped pages take the bookmarks along, so the list is read again.
+        if case .replace = edit { loadBookmarks() }
         // Swapping pages in place keeps the view exactly where it was. Going to the shown page
         // instead moved it: on an iPhone PDFKit may call the next page shown while a short page
         // above it fills most of the screen, and going there scrolled that page away.
@@ -1217,15 +1221,12 @@ enum PageEdit {
     case move(from: [Int], to: [Int])
     /// Puts each new page where its old page is, as Recognize Text does.
     case replace([PageReplacement])
-    /// Gives all pages another order and rotation at once, as Organize & Combine Pages does.
-    case arrange(PageArrangement)
 
     /// The page to show after the edit: where it rotated, removed, inserted or moved to.
-    /// Swapping pages in place moves nothing, so the view stays where it was scrolled to (nil), and
-    /// another arrangement of them all has no one place.
+    /// Swapping pages in place moves nothing, so the view stays where it was scrolled to (nil).
     var affectedPageIndex: Int? {
         switch self {
-        case .replace, .arrange: nil
+        case .replace: nil
         case let .rotate(indices, _): indices.first
         case let .remove(indices): indices.first
         case let .insert(_, indices): indices.first
@@ -1293,8 +1294,6 @@ enum PageEdit {
                 document.insertKeepingFieldNames(replacement.new, at: index)
             }
             return .replace(applied.map { PageReplacement(old: $0.new, new: $0.old) })
-        case let .arrange(arrangement):
-            return .arrange(arrangement.apply(to: document))
         }
     }
 

@@ -3,15 +3,15 @@ import XCTest
 @testable import KaruwazaPDF
 
 /// Organize & Combine Pages: pages of several files laid out in one order, saved as a new PDF or
-/// applied to the open document.
+/// in the place of one of the files.
 @MainActor
 final class OrganizePagesTests: XCTestCase {
     private func document(_ texts: String...) -> PDFDocument {
         Fixtures.document(pages: texts.map { text in { Fixtures.drawText(text, in: $0) } })
     }
 
-    private func file(_ name: String, _ document: PDFDocument) throws -> (name: String, data: Data) {
-        (name, try XCTUnwrap(document.dataRepresentation()))
+    private func file(_ name: String, _ document: PDFDocument) throws -> AddedFile {
+        AddedFile(name: name, data: try XCTUnwrap(document.dataRepresentation()))
     }
 
     private func texts(_ document: PDFDocument) -> [String] {
@@ -57,7 +57,6 @@ final class OrganizePagesTests: XCTestCase {
         session.add(files: [try file("a.pdf", document("A1", "A2")), try file("b.pdf", document("B1"))])
         XCTAssertEqual(session.listedFiles.map(\.name), ["a", "b"])
         XCTAssertFalse(session.hasUnkeptChanges, "nothing is lost yet")
-        XCTAssertNil(session.targetName, "files are not applied to")
         session.moveFiles(from: [1], to: 0)
         XCTAssertEqual(texts(session.model.document), ["B1", "A1", "A2"])
         XCTAssertTrue(session.hasUnkeptChanges)
@@ -100,7 +99,7 @@ final class OrganizePagesTests: XCTestCase {
         let session = OrganizePagesSession()
         let locked = try XCTUnwrap(document("L").dataRepresentation(options: [PDFDocumentWriteOption.userPasswordOption: "open",
                                                                               .ownerPasswordOption: "owner"]))
-        session.add(files: [try file("a.pdf", document("A1")), ("locked.pdf", locked), ("text.pdf", Data("text".utf8))])
+        session.add(files: [try file("a.pdf", document("A1")), AddedFile(name: "locked.pdf", data: locked), AddedFile(name: "text.pdf", data: Data("text".utf8))])
         let notice = try XCTUnwrap(session.notice)
         XCTAssertTrue(notice.contains("locked.pdf") && notice.contains("text.pdf") && !notice.contains("a.pdf"))
         XCTAssertEqual(texts(session.model.document), ["A1"])
@@ -151,102 +150,128 @@ final class OrganizePagesTests: XCTestCase {
         XCTAssertNotEqual(session.newPDF()?.name, "b")
     }
 
-    // MARK: Applying to the open document
-
-    private func openDocument(_ document: PDFDocument, isStillOpen: @escaping () -> Bool = { true }) -> (ViewerModel, UndoManager, OrganizePagesSession) {
-        let model = ViewerModel(document: document), undoManager = UndoManager(), session = OrganizePagesSession()
-        model.undoManager = undoManager
-        session.add(OpenDocument(model: model, name: "open", isStillOpen: isStillOpen))
-        return (model, undoManager, session)
-    }
-
-    func testApplyingIsOneUndoStepAndKeepsBookmarksAndLinks() throws {
-        let marked = try markedDocument()
-        let own = (0..<2).compactMap(marked.page)
-        let (model, undoManager, session) = openDocument(marked)
-        model.choose(.editing)
-        XCTAssertEqual(session.targetName, "open")
-        session.add(files: [try file("a.pdf", document("A1"))])
-        session.moveFiles(from: [1], to: 0)
-        session.model.movePages(at: [2], toGap: 0)
-        session.model.rotateRight(pagesAt: [2])
-        XCTAssertEqual(texts(session.model.document), ["B2", "A1", "B1"])
-        XCTAssertEqual(texts(marked), ["B1", "B2"], "the document is untouched until then")
-
-        XCTAssertTrue(session.applyToDocument())
-        XCTAssertEqual(texts(marked), ["B2", "A1", "B1"])
-        XCTAssertTrue(marked.page(at: 0) === own[1] && marked.page(at: 2) === own[0], "its own pages, not copies")
-        XCTAssertEqual(own.map(\.rotation), [90, 0])
-        XCTAssertEqual(bookmarks(of: marked), ["0 Chapter 3", "1 Part 1"])
-        XCTAssertTrue(own[0].annotations.first?.place?.page === own[1])
-        XCTAssertFalse(session.hasUnkeptChanges)
-
-        undoManager.undo()
-        XCTAssertEqual(texts(marked), ["B1", "B2"])
-        XCTAssertEqual(own.map(\.rotation), [0, 0])
-        XCTAssertEqual(bookmarks(of: marked), ["0 Chapter 1", "1 Part 2"])
-        undoManager.redo()
-        XCTAssertEqual(texts(marked), ["B2", "A1", "B1"])
-        XCTAssertEqual(bookmarks(of: marked), ["0 Chapter 3", "1 Part 1"])
-        let read = try XCTUnwrap(PDFDocument(data: XCTUnwrap(marked.dataRepresentation())))
-        XCTAssertEqual(texts(read), ["B2", "A1", "B1"])
-        XCTAssertEqual(bookmarks(of: read), ["0 Chapter 3", "1 Part 1"])
-    }
-
-    /// The destinations a deleted page took along come back with it.
-    func testUndoOfADeletedPageBringsBackWhatLedToIt() throws {
-        let marked = try markedDocument()
-        let (model, undoManager, session) = openDocument(marked)
-        model.choose(.editing)
-        session.model.deletePages(at: [1])
-        XCTAssertTrue(session.applyToDocument())
-        XCTAssertEqual(texts(marked), ["B1"])
-        undoManager.undo()
-        XCTAssertEqual(bookmarks(of: marked), ["0 Chapter 1", "1 Part 2"])
-        XCTAssertTrue(marked.page(at: 0)?.annotations.first?.place?.page === marked.page(at: 1))
-    }
-
-    /// The names of form fields stay as they were, and so does what was typed since.
-    func testApplyingKeepsTheForm() throws {
-        let form = Fixtures.formDocument(text: "before", isChecked: true)
-        form.insert(try XCTUnwrap(document("Two").page(at: 0)?.copy() as? PDFPage), at: 1)
+    /// A form keeps the names of its fields, also after its pages were moved.
+    func testNewPDFKeepsTheNamesOfFormFields() throws {
+        let form = Fixtures.formDocument(text: "typed", isChecked: true)
         let names = form.page(at: 0)?.annotations.map(\.fieldName)
-        let (model, _, session) = openDocument(form)
-        model.choose(.editing)
-        form.page(at: 0)?.annotations.first?.widgetStringValue = "since"
+        let session = OrganizePagesSession()
+        session.add(OpenDocument(model: ViewerModel(document: form), name: "form"))
+        session.add(files: [try file("a.pdf", document("A1"))])
         session.model.movePages(at: [0], toGap: 2)
-        XCTAssertTrue(session.applyToDocument())
-        XCTAssertEqual(form.page(at: 1)?.annotations.map(\.fieldName), names)
-        XCTAssertEqual(form.page(at: 1)?.annotations.first?.widgetStringValue, "since")
+        let made = try saved(session)
+        XCTAssertEqual(made.page(at: 1)?.annotations.map(\.fieldName), names)
+        XCTAssertEqual(made.page(at: 1)?.annotations.first?.widgetStringValue, "typed")
     }
 
-    /// A document opens in Viewing: the person is asked to change to Editing first.
-    func testApplyingAsksForEditing() throws {
-        let (model, _, session) = openDocument(document("A", "B"))
+    // MARK: Replacing a file
+
+    /// Writes a PDF to a file of its own, deleted after the test.
+    private func written(_ document: PDFDocument, options: [PDFDocumentWriteOption: Any] = [:]) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).pdf")
+        try XCTUnwrap(document.dataRepresentation(options: options)).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    /// Only the file chosen is written, and it keeps its document info.
+    func testReplacingAFile() async throws {
+        let titled = document("A1", "A2")
+        titled.documentAttributes = [PDFDocumentAttribute.titleAttribute: "Title"]
+        let a = try written(titled), b = try written(markedDocument())
+        let before = try Data(contentsOf: b)
+        let session = OrganizePagesSession()
+        session.add(files: [a])
+        XCTAssertEqual(session.replaceableFiles, [], "there is nothing to write yet")
+        session.add(files: [b])
         session.model.deletePages(at: [0])
-        XCTAssertFalse(session.applyToDocument())
-        XCTAssertTrue(session.isAskingToEdit)
-        XCTAssertEqual(model.pageCount, 2)
-        XCTAssertTrue(session.applyInEditing())
-        XCTAssertEqual(texts(model.document), ["B"])
+        XCTAssertEqual(session.replaceableFiles.map(\.url), [a, b])
+        let file = try XCTUnwrap(session.replaceableFiles.first)
+        let isDone = await session.replace(file)
+        XCTAssertTrue(isDone)
+        XCTAssertFalse(session.hasUnkeptChanges)
+        let read = try XCTUnwrap(PDFDocument(url: a))
+        XCTAssertEqual(texts(read), ["A2", "B1", "B2"])
+        XCTAssertEqual(read.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, "Title")
+        let after = try Data(contentsOf: b)
+        XCTAssertEqual(after, before)
     }
 
-    /// Pages changed in the window meanwhile, or a window closed, are not written over.
-    func testApplyingToAChangedOrClosedDocumentIsRefused() throws {
-        let (model, _, session) = openDocument(document("A", "B", "C"))
-        model.choose(.editing)
+    /// A file whose place is not known cannot be replaced; the loss of a protection is told.
+    func testWhichFilesCanBeReplaced() throws {
+        let protected = try written(document("P1", "P2"), options: [.ownerPasswordOption: "owner"])
+        let session = OrganizePagesSession()
+        session.add(files: [try file("dropped.pdf", document("A1"))])
+        session.add(files: [protected])
+        let files = session.replaceableFiles
+        XCTAssertTrue(files.allSatisfy { $0.url == protected && $0.isProtected })
+    }
+
+    /// An open file is offered to add unless its pages are in the list, whichever way they came.
+    func testOpenFilesInTheListAreNotOffered() throws {
+        let url = try written(document("A1"))
+        func choice(_ document: PDFDocument, _ url: URL?) -> OpenDocumentChoice {
+            OpenDocumentChoice(id: ObjectIdentifier(document), name: "", fileURL: url) { _ in }
+        }
+        let open = document("A1"), session = OrganizePagesSession()
+        XCTAssertFalse(session.lists(choice(open, url)))
+        session.add(files: [url])
+        XCTAssertTrue(session.lists(choice(open, url)), "taken from its file")
+        XCTAssertFalse(session.lists(choice(open, nil)))
+        session.remove(try XCTUnwrap(session.listedFiles.first))
+        XCTAssertFalse(session.lists(choice(open, url)), "it can be added again")
+        session.add(OpenDocument(model: ViewerModel(document: open), name: "open"))
+        XCTAssertTrue(session.lists(choice(open, nil)), "taken from its window")
+    }
+
+    #if os(macOS)
+    /// A file open in a tab: the tab keeps its version and counts as edited, nothing but Save writes that
+    /// over the new pages, and closing asks.
+    func testReplacingAnOpenFile() async throws {
+        let url = try written(document("A1", "A2"))
+        let open = try TabbedDocument(contentsOf: url, ofType: "com.adobe.pdf")
+        NSDocumentController.shared.addDocument(open)
+        defer { open.close() }
+        let session = OrganizePagesSession()
+        session.add(files: [url])
         session.model.deletePages(at: [0])
-        model.rotateLeft(pagesAt: [2])
-        XCTAssertFalse(session.applyToDocument())
-        XCTAssertNotNil(session.notice)
-        XCTAssertEqual(model.pageCount, 3)
+        let isDone = await session.replace(try XCTUnwrap(session.replaceableFiles.first))
+        XCTAssertTrue(isDone)
+        XCTAssertTrue(open.isFileReplaced && open.isDocumentEdited && open.tab.isEdited)
+        XCTAssertFalse(open.hasUnautosavedChanges)
 
-        let (closed, _, other) = openDocument(document("A", "B")) { false }
-        other.model.deletePages(at: [0])
-        XCTAssertFalse(other.applyToDocument())
-        XCTAssertNotNil(other.notice)
-        XCTAssertEqual(closed.pageCount, 2)
+        // The change to the file, and AppKit's saving by itself.
+        open.presentedItemDidChange()
+        let refusal: (any Error)? = await withCheckedContinuation { done in
+            open.save(to: url, ofType: "com.adobe.pdf", for: .autosaveInPlaceOperation) { done.resume(returning: $0) }
+        }
+        XCTAssertNotNil(refusal)
+        let cancelled: (any Error)? = await withCheckedContinuation { done in
+            open.autosave(withImplicitCancellability: true) { done.resume(returning: $0) }
+        }
+        XCTAssertNotNil(cancelled)
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(texts(open.tab.file.pdf), ["A1", "A2"], "the window is not brought up to date")
+        XCTAssertEqual(texts(try XCTUnwrap(PDFDocument(url: url))), ["A2"])
+        open.updateChangeCount(.changeUndone)
+        XCTAssertTrue(open.isDocumentEdited, "undoing does not make it the file")
+
+        // Save, asked for by the person.
+        let failure: (any Error)? = await withCheckedContinuation { done in
+            open.save(to: url, ofType: "com.adobe.pdf", for: .saveOperation) { done.resume(returning: $0) }
+        }
+        XCTAssertNil(failure)
+        XCTAssertFalse(open.isFileReplaced)
+        XCTAssertFalse(open.isDocumentEdited)
+        XCTAssertEqual(texts(try XCTUnwrap(PDFDocument(url: url))), ["A1", "A2"])
+
+        // Replaced once more, and Don't Save.
+        let isSaved = await session.save(try XCTUnwrap(session.newPDF()).data, to: url)
+        XCTAssertTrue(isSaved && open.isFileReplaced)
+        open.loseVersionFromBefore()
+        XCTAssertFalse(open.isDocumentEdited)
+        XCTAssertEqual(texts(open.tab.file.pdf), ["A2"], "what stays open is the file")
     }
+    #endif
 
     /// The pages laid out get no bookmarks of their own.
     func testPagesHaveNoBookmarkCorner() {

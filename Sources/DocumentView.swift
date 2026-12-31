@@ -113,6 +113,7 @@ struct DocumentView: View {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         OCRButton(model: model)
                         OrganizePagesButton(model: model)
+                        CompressPDFButton(model: model)
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
@@ -411,8 +412,19 @@ struct DocumentView: View {
                 } else {
                     goOnReading()
                 }
+                #if os(iOS)
                 model.showOpeningNotices()
+                #endif
             }
+            #if os(macOS)
+            // Not before the tab is shown: with several files opened at once, the notices of those behind
+            // would come over the pages of the one in front, as if about it.
+            .modifier(ShownAction(countsWhileCovered: true) {
+                guard !model.hasShownOpeningNotices else { return }
+                model.hasShownOpeningNotices = true
+                model.showOpeningNotices()
+            })
+            #endif
             // The password was given: the pages are there from now on.
             .onChange(of: model.isLocked) {
                 Task {
@@ -835,6 +847,7 @@ struct DocumentView: View {
                     .disabled(!model.canPrint)
                 ExportTextButton(model: model)
                 SplitFileButton(model: model)
+                CompressPDFButton(model: model)
                 PageNumbersAndWatermarkButton(model: model)
                 BlackOutButton(model: model)
                 DocumentInfoButton(model: model)
@@ -1329,9 +1342,10 @@ private struct FeatureSheets: WindowPanels {
             .windowSheet(shown(\.isShowingSignature)) { SignatureSheet(model: model) }
             .windowSheet(shown(\.isShowingSeals)) { SealSheet(model: model) }
             #if os(iOS)
-            // The Mac has a window for each (OCRWindow, OrganizePagesWindow).
+            // The Mac has a window for them (FilesDialogWindow).
             .windowSheet(shown(\.isShowingOCR)) { OCRSheet(model: model) }
             .windowSheet(shown(\.isOrganizingPages)) { OrganizePagesSheet(model: model) }
+            .windowSheet(shown(\.isCompressing)) { CompressPDFSheet(model: model) }
             #endif
             .windowSheet(shown(\.fillInTextEntry)) { FillInTextSheet(model: model, entry: $0).presentationDetents([.medium]) }
             .windowSheet(shown(\.proofreadingEntry)) { ProofreadingSheet(model: model, entry: $0).presentationDetents([.medium]) }

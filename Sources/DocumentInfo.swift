@@ -134,7 +134,7 @@ struct DocumentInfoSheet: View {
                     } footer: {
                         // Said before Done, while the change can still be left out.
                         if model.savingRewritesFile(with: info) {
-                            Text("Saving this change writes the whole file anew. Page labels, attachments, layers and other information may be lost.")
+                            Text(String(localized: "Saving this change writes the whole file anew.") + "\n\n" + model.lossesOfWritingAnew)
                         }
                     }
                     Section {

@@ -305,6 +305,7 @@ struct LoungeView: View {
             .toolbar {
                 // In the place of the title, which has no room for a picture.
                 ToolbarItem(placement: .principal) { name.font(.headline) }
+                ToolbarItem(placement: .topBarLeading) { showInLounge }
                 ToolbarItem(placement: .confirmationAction) {
                     // Ends the selecting first, as in the Files app.
                     Button("Done") { if isSelecting { endSelecting() } else { dismiss() } }
@@ -340,14 +341,34 @@ struct LoungeView: View {
         }
     }
 
+    /// Which parts the Lounge shows. Beside its name and not among the list's options, as it is about the whole
+    /// Lounge; so it is also there before any document was opened.
+    private var showInLounge: some View {
+        Menu("Show in Lounge", systemImage: "slider.horizontal.3") {
+            Toggle("Activity History", isOn: $showsActivityHistory)
+            Divider()
+            Toggle("Continue Reading", isOn: $showsContinueReading)
+            Toggle("Often Opened at This Time", isOn: $showsOftenOpenedAtThisTime)
+            Toggle("Often Opened Lately", isOn: $showsOftenOpenedLately)
+            Divider()
+            Toggle("Release Notes", isOn: $showsReleaseNotes)
+            Toggle("Discussions", isOn: $showsDiscussions)
+        }
+    }
+
     /// The Lounge's name and what it is for. The tab on macOS and the button on iOS that lead here
     /// show only a symbol, so a person who comes for the first time has no other place to learn it.
     private var heading: some View {
         VStack(alignment: .leading, spacing: 4) {
             #if os(macOS)
             // On iOS the sheet's bar has the name, as its title.
-            name
-                .font(.title.bold())
+            HStack {
+                name
+                    .font(.title.bold())
+                Spacer()
+                showInLounge
+                    .fixedSize()
+            }
             #endif
             if !isSearching {
                 Text(showsActivityHistory

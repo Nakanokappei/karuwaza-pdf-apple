@@ -11,12 +11,12 @@
         }
       }
     },
-    "Saving this change writes the whole file anew. Page labels, attachments, layers and other information may be lost." : {
+    "Saving this change writes the whole file anew." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この変更を保存すると、ファイル全体が書き直されます。ページラベル、添付ファイル、レイヤーなどの情報が失われることがあります。"
+            "value" : "この変更を保存すると、ファイル全体が書き直されます。"
           }
         }
       }
@@ -31,6 +31,36 @@
         }
       }
     },
+    "The file gets the pages laid out here, and what was in it is lost." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルの中身はここに並んだページになり、元の内容は失われます。"
+          }
+        }
+      }
+    },
+    "The file gets the pages laid out here, and what was in it is lost. It will no longer be protected by its password and permissions." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルの中身はここに並んだページになり、元の内容は失われます。パスワードと権限による保護もなくなります。"
+          }
+        }
+      }
+    },
+    "The file was replaced in another window of the app. What this window shows is lost if you do not save it. If you save it, it replaces the file again." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルはこのアプリの別のウインドウで置き換えられました。保存しないと、このウインドウに表示している内容は失われます。保存すると、置き換えたファイルに上書きします。"
+          }
+        }
+      }
+    },
     "Thumbnail Size" : {
       "localizations" : {
         "ja" : {
@@ -41,12 +71,42 @@
         }
       }
     },
+    "Save As…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別名で保存…"
+          }
+        }
+      }
+    },
+    "Save the version of “%@” in this window?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このウインドウの“%@”を保存しますか？"
+          }
+        }
+      }
+    },
     "Sidebar Width" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "サイドバーの幅"
+          }
+        }
+      }
+    },
+    "Don’t Save" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存しない"
           }
         }
       }
@@ -441,6 +501,554 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 件を開きますか？"
+          }
+        }
+      }
+    },
+    "Drop files here, or choose them with Add." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここにファイルをドロップするか、「追加」で選びます。"
+          }
+        }
+      }
+    },
+    "Every file in the list is read." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リストのすべてのファイルを読み取ります。"
+          }
+        }
+      }
+    },
+    "Only the file chosen in the list is read." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リストで選んだファイルだけを読み取ります。"
+          }
+        }
+      }
+    },
+    "Compress PDF" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDFを圧縮"
+          }
+        }
+      }
+    },
+    "Compress PDF…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDFを圧縮…"
+          }
+        }
+      }
+    },
+    "Compress" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圧縮"
+          }
+        }
+      }
+    },
+    "Compressing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圧縮しています"
+          }
+        }
+      }
+    },
+    "%@ Compressed" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 圧縮済み"
+          }
+        }
+      }
+    },
+    "Before" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圧縮前"
+          }
+        }
+      }
+    },
+    "After" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圧縮後"
+          }
+        }
+      }
+    },
+    "Version" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示する版"
+          }
+        }
+      }
+    },
+    "Images" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像"
+          }
+        }
+      }
+    },
+    "Unchanged" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変えない"
+          }
+        }
+      }
+    },
+    "%lld ppi" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ppi"
+          }
+        }
+      }
+    },
+    "JPEG Quality" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "JPEGの品質"
+          }
+        }
+      }
+    },
+    "Convert PNG and the Like to JPEG" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNGなどの画像をJPEGに変換"
+          }
+        }
+      }
+    },
+    "Minimum" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最低"
+          }
+        }
+      }
+    },
+    "Low" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "低"
+          }
+        }
+      }
+    },
+    "High" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高"
+          }
+        }
+      }
+    },
+    "Maximum" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最高"
+          }
+        }
+      }
+    },
+    "Discard" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除するもの"
+          }
+        }
+      }
+    },
+    "Annotations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注釈"
+          }
+        }
+      }
+    },
+    "Images to Discard" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除する画像"
+          }
+        }
+      }
+    },
+    "A scanned page is an image itself: without it, the page is empty." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキャンしたページは、ページ全体が1つの画像です。削除するとページは空になります。"
+          }
+        }
+      }
+    },
+    "No Images" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像なし"
+          }
+        }
+      }
+    },
+    "Used %lld times" : {
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Used once"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Used %lld times"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用回数: %lld"
+          }
+        }
+      }
+    },
+    "%lld Chosen…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld個を選択中…"
+          }
+        }
+      }
+    },
+    "Choose…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択…"
+          }
+        }
+      }
+    },
+    "%@ · %@ × %@ px" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · %2$@ × %3$@ px"
+          }
+        }
+      }
+    },
+    "Images above %lld ppi are reduced. An image is changed only where that makes it smaller." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ppiを超える画像の解像度を下げます。画像は、小さくなる場合にだけ変更します。"
+          }
+        }
+      }
+    },
+    "An image is changed only where that makes it smaller." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像は、小さくなる場合にだけ変更します。"
+          }
+        }
+      }
+    },
+    "Always discarded: unused and duplicate objects, embedded thumbnails, attached files, scripts, accessibility tags, layers and the private data of other apps." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のものは常に削除します: 使われていないオブジェクト、重複したオブジェクト、埋め込まれたサムネール、添付ファイル、スクリプト、アクセシビリティのタグ、レイヤー、ほかのアプリの専用データ。"
+          }
+        }
+      }
+    },
+    "The digital signature in a file is no longer valid once it is compressed." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圧縮すると、ファイルに含まれる電子署名は無効になります。"
+          }
+        }
+      }
+    },
+    "No Files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルなし"
+          }
+        }
+      }
+    },
+    "Add the PDFs you want to make smaller, or drop them here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "小さくしたいPDFを追加するか、ここにドロップしてください。"
+          }
+        }
+      }
+    },
+    "Replace %lld Files?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld個のファイルを置き換えますか？"
+          }
+        }
+      }
+    },
+    "The compressed version takes the place of the file. What was taken out of it cannot be brought back." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルは圧縮したものに置き換わります。削除した内容は元に戻せません。"
+          }
+        }
+      }
+    },
+    "Could not be made smaller" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これ以上小さくできません"
+          }
+        }
+      }
+    },
+    "These files could not be compressed: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のファイルは圧縮できませんでした: %@"
+          }
+        }
+      }
+    },
+    "%@ is protected with a password or permissions, so it cannot be compressed. Remove the protection in Password Protection and save the file first." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はパスワードまたは権限で保護されているため、圧縮できません。先に「パスワード保護」で保護を解除して保存してください。"
+          }
+        }
+      }
+    },
+    "Attached files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添付ファイル"
+          }
+        }
+      }
+    },
+    "Scripts, such as calculations in a form" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スクリプト（フォームの自動計算など）"
+          }
+        }
+      }
+    },
+    "Layers, with everything on those that are hidden" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイヤー（隠れているレイヤーは中身も失われます）"
+          }
+        }
+      }
+    },
+    "Video, sound and 3D" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "動画、音声、3D"
+          }
+        }
+      }
+    },
+    "The XFA version of the form" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "XFA形式のフォーム"
+          }
+        }
+      }
+    },
+    "Page numbers of its own, such as i, ii, iii" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "独自のページ番号（i、ii、iiiなど）"
+          }
+        }
+      }
+    },
+    "The setting to read from right to left" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右から左へ読む設定"
+          }
+        }
+      }
+    },
+    "Accessibility tags" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アクセシビリティのタグ"
+          }
+        }
+      }
+    },
+    "Conformance to PDF/A or PDF/X" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF/AまたはPDF/Xへの準拠"
+          }
+        }
+      }
+    },
+    "Editing data of the app it was made in" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作成したアプリの編集用データ"
+          }
+        }
+      }
+    },
+    "The saved file loses the following, which Karuwaza PDF cannot keep:" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存したファイルからは、Karuwaza PDFでは残せない次のデータが失われます。"
+          }
+        }
+      }
+    },
+    "To keep the original, save under another name." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元のファイルを残すには、別の名前で保存してください。"
+          }
+        }
+      }
+    },
+    "Open Files" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開いているファイル"
           }
         }
       }
@@ -1189,6 +1797,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "名称変更…"
+          }
+        }
+      }
+    },
+    "Replace" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置き換える"
+          }
+        }
+      }
+    },
+    "Replace “%@”?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を置き換えますか？"
+          }
+        }
+      }
+    },
+    "Replace…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置き換える…"
           }
         }
       }
@@ -2998,12 +3636,12 @@
         }
       }
     },
-    "Page labels, attachments, layers and other information may be lost. To keep the original, save under another name." : {
+    "Page labels, attachments, layers and other information may be lost." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ページラベル、添付ファイル、レイヤーなどの情報が失われることがあります。元のファイルを残すには、別の名前で保存してください。"
+            "value" : "ページラベル、添付ファイル、レイヤーなどの情報が失われることがあります。"
           }
         }
       }
@@ -3064,6 +3702,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ページ番号と透かし…"
+          }
+        }
+      }
+    },
+    "Page Preview" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページのプレビュー"
           }
         }
       }
@@ -3975,12 +4623,12 @@
         }
       }
     },
-    "This PDF is encrypted with AES-256. When you save changes to anything but annotations and Document Info, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write." : {
+    "This PDF is encrypted with AES-256. When a change makes saving write the whole file anew, such as deleting a page, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この PDF は AES-256 で暗号化されています。注釈と文書情報以外の変更を保存すると、暗号化の方式が AES-128 に変わります。AES-256 より弱い方式ですが、Karuwaza PDF で書き込める中では最も強いものです。"
+            "value" : "このPDFはAES-256で暗号化されています。ページの削除など、ファイル全体が書き直される変更を保存すると、暗号化がAES-128に変わります。AES-128はAES-256より弱いものの、Karuwaza PDFで書き込める最も強い方式です。"
           }
         }
       }
@@ -5439,42 +6087,12 @@
         }
       }
     },
-    "Read From" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "読み取るもの"
-          }
-        }
-      }
-    },
-    "Choose…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "選択…"
-          }
-        }
-      }
-    },
     "Choose File…" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "ファイルを選択…"
-          }
-        }
-      }
-    },
-    "You can also drop a PDF or images here." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PDF や画像をここにドロップすることもできます。"
           }
         }
       }
@@ -5725,16 +6343,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ はパスワードでロックされています。開いてパスワードを入力してから、開いている書類としてここで選んでください。"
-          }
-        }
-      }
-    },
-    "Choose one PDF, or one or more images." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PDF は 1 つだけ、画像は 1 つ以上選んでください。"
           }
         }
       }
@@ -8131,26 +8739,6 @@
         }
       }
     },
-    "Open Documents" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開いている書類"
-          }
-        }
-      }
-    },
-    "Open Document, %lld Pages" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開いている書類・%lld ページ"
-          }
-        }
-      }
-    },
     "Add Files" : {
       "localizations" : {
         "ja" : {
@@ -8177,66 +8765,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "挿入したページ"
-          }
-        }
-      }
-    },
-    "Save as New PDF…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新しい PDF として保存…"
-          }
-        }
-      }
-    },
-    "Apply to Document" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書類に反映"
-          }
-        }
-      }
-    },
-    "Organize Pages" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ページの整理"
-          }
-        }
-      }
-    },
-    "Gives “%@” these pages. Undo in its window takes it back." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」のページをこのとおりにします。書類のウインドウの「取り消す」で戻せます。"
-          }
-        }
-      }
-    },
-    "Change and Apply" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切り替えて反映"
-          }
-        }
-      }
-    },
-    "Pages can be applied to the document only in Editing." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書類に反映できるのは、編集モードのときだけです。"
           }
         }
       }
@@ -8287,16 +8815,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 整理済み"
-          }
-        }
-      }
-    },
-    "The document was closed, or its pages were changed in its window. Save these pages as a new PDF instead." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書類が閉じられたか、書類のウインドウでページが変更されました。新しい PDF として保存してください。"
           }
         }
       }

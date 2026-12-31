@@ -2,8 +2,8 @@ import PDFKit
 import SwiftUI
 
 /// What is being done in Organize & Combine Pages: the files taken up and their pages, laid out in
-/// one order. Nothing here touches the files or the open document. At the end the pages are saved as
-/// a new PDF, or applied to the open document they came from.
+/// one order. Nothing here touches the files until the pages are saved at the end: as a new file, or
+/// in the place of one of the files.
 ///
 /// The pages are copies in a document of their own with a `ViewerModel` of its own, so that the
 /// thumbnails, their tools and every page edit with its Undo are the ones of the document window. Which file a
@@ -19,14 +19,14 @@ final class OrganizePagesSession {
     private var files: [TakenFile] = []
     /// The file each page came from. Pages inserted between two thumbnails came from none.
     @ObservationIgnored private var fileOfPage: [ObjectIdentifier: TakenFile.ID] = [:]
-    /// The edits counted when the pages were last as in the files, saved or applied.
+    /// The edits counted when the pages were last as in the files, or saved.
     private var revisionKept = 0
     /// Something the person has to be told, shown in an alert.
     var notice: String?
-    /// True while the person is asked whether to change to Editing to apply the pages.
-    var isAskingToEdit = false
     /// True while files of the Lounge are read.
     private(set) var isReading = false
+    /// True while the pages are written to a file.
+    private(set) var isSaving = false
 
     /// A file or open document whose pages were taken.
     private struct TakenFile: Identifiable {
@@ -39,14 +39,10 @@ final class OrganizePagesSession {
         let holder: PDFDocument
         var bookmarks: [KeptBookmark] = []
         var links: [KeptLink] = []
-        /// The open document they were copied from, which they can be applied to.
-        var original: Original?
-    }
-
-    /// The open document pages were copied from, and how its pages were then.
-    private struct Original {
-        let document: OpenDocument
-        let arrangement: PageArrangement
+        /// Where the file is, if that is known, which it is not of a picture dragged out of another app.
+        var url: URL?
+        /// The names of the form fields on each page, in the order of its annotations.
+        var fieldNames: [[String?]] = []
     }
 
     /// A bookmark of a file with the copy it leads to. It is not left to an outline, whose
@@ -80,20 +76,18 @@ final class OrganizePagesSession {
 
     /// Takes up a document open in a window.
     func add(_ open: OpenDocument) {
-        let document = open.model.document
-        add([taken(document, name: open.name,
-                   original: Original(document: open, arrangement: PageArrangement(of: document)))])
+        add([taken(open.model.document, name: open.name, url: open.model.fileURL)])
     }
 
-    /// Takes up PDFs and images after the pages there are, or into a gap between them. What is neither, or needs a password, is named
-    /// in an alert; the rest is taken.
-    func add(files contents: [(name: String, data: Data)], inGap gap: Int? = nil) {
+    /// Takes up PDFs and images after the pages there are, or into a gap between them. What is
+    /// neither, or needs a password, is named in an alert; the rest is taken.
+    func add(files contents: [AddedFile], inGap gap: Int? = nil) {
         var taken: [TakenFile] = [], unreadable: [String] = []
         for file in contents {
             let name = (file.name as NSString).deletingPathExtension
             // PDFs first: ImageIO would also open a PDF, as a picture of its first page alone.
             if let document = PDFDocument(data: file.data) {
-                if document.isLocked { unreadable.append(file.name) } else { taken.append(self.taken(document, name: name)) }
+                if document.isLocked { unreadable.append(file.name) } else { taken.append(self.taken(document, name: name, url: file.url)) }
             } else if let made = NewPages.pages(from: NewPages.pageImages(from: file.data)) {
                 taken.append(TakenFile(name: name, pages: made.pages, holder: made.holder))
             } else {
@@ -107,7 +101,7 @@ final class OrganizePagesSession {
     }
 
     func add(files urls: [URL]) {
-        add(files: urls.map(\.namedContents))
+        add(files: urls.map(AddedFile.init(at:)))
     }
 
     /// Takes up files of the Lounge, in their order.
@@ -120,14 +114,15 @@ final class OrganizePagesSession {
 
     /// Reads a file in turn with whoever else has it open, so that a document open here saves its
     /// changes first and they are in what is read. One that is not there has no data.
-    private nonisolated static func contents(of file: OpenedFile) -> (name: String, data: Data) {
+    private nonisolated static func contents(of file: OpenedFile) -> AddedFile {
         var data = Data()
-        if let url = OpenHistory.location(of: file) {
+        let url = OpenHistory.location(of: file)
+        if let url {
             url.withSecurityScopedAccess {
                 NSFileCoordinator().coordinate(readingItemAt: url, error: nil) { data = (try? Data(contentsOf: $0)) ?? Data() }
             }
         }
-        return (file.name, data)
+        return AddedFile(name: file.name, data: data, url: url)
     }
 
     private func add(_ taken: [TakenFile], inGap gap: Int? = nil) {
@@ -150,7 +145,7 @@ final class OrganizePagesSession {
     }
 
     /// Copies the pages of a document, and notes where its bookmarks and links lead among them.
-    private func taken(_ document: PDFDocument, name: String, original: Original? = nil) -> TakenFile {
+    private func taken(_ document: PDFDocument, name: String, url: URL?) -> TakenFile {
         let pages = document.pageCopies
         func copied(_ page: PDFPage?) -> PDFPage? {
             guard let page, page.document === document else { return nil }
@@ -171,7 +166,7 @@ final class OrganizePagesSession {
             }
         }
         return TakenFile(name: name, pages: pages, holder: document, bookmarks: document.outlineRoot.map(kept) ?? [],
-                         links: links, original: original)
+                         links: links, url: url, fieldNames: (0..<document.pageCount).compactMap(document.page).map { $0.annotations.map(\.fieldName) })
     }
 
     // MARK: - The list of files
@@ -183,8 +178,6 @@ final class OrganizePagesSession {
         let name: String
         var pageCount: Int
         let firstPageIndex: Int
-        /// Whether the pages can be applied to it.
-        let isTarget: Bool
     }
 
     /// Stands for the pages inserted from elsewhere, which are of no file.
@@ -201,10 +194,18 @@ final class OrganizePagesSession {
                 place[id] = listed.count
                 let file = files.first { $0.id == id }
                 listed.append(ListedFile(id: id, name: file?.name ?? String(localized: "Inserted Pages"), pageCount: 1,
-                                         firstPageIndex: index, isTarget: file != nil && file?.id == targetFile?.id))
+                                         firstPageIndex: index))
             }
         }
         return listed
+    }
+
+    /// Whether the list has this open document, taken up from its window or from its file.
+    func lists(_ open: OpenDocumentChoice) -> Bool {
+        let listed = Set(listedFiles.map(\.id))
+        return files.contains { file in
+            listed.contains(file.id) && open.isOf(file.holder, at: file.url)
+        }
     }
 
     private var laidOutPages: [PDFPage] {
@@ -239,23 +240,17 @@ final class OrganizePagesSession {
 
     func markKept() { revisionKept = model.revision }
 
-    /// The open document all this began with, as long as any of its pages is there.
-    private var targetFile: TakenFile? {
-        guard let first = files.first, first.original != nil,
-              laidOutPages.contains(where: { fileOfPage[ObjectIdentifier($0)] == first.id }) else { return nil }
-        return first
-    }
-
-    var targetName: String? { targetFile?.name }
-
     /// The pages as a PDF of its own, for the save panel. With several files each gets a bookmark
     /// with its name, and the bookmarks it had are nested in that.
-    func newPDF() -> ExportedFile? {
+    /// - Parameter info: The document info it gets.
+    func newPDF(info: [AnyHashable: Any]? = nil) -> ExportedFile? {
         let copies = zip(laidOutPages, model.document.pageCopies).map { ($0, $1) }
         let copyOf = Dictionary(uniqueKeysWithValues: copies.map { (ObjectIdentifier($0), $1) })
         let made = PDFDocument()
         for (_, copy) in copies { made.insert(copy, at: made.pageCount) }
         restoreLinks { copyOf[ObjectIdentifier($0)] }
+        restoreFieldNames { copyOf[ObjectIdentifier($0)] }
+        if let info { made.documentAttributes = info }
         let listed = listedFiles, root = PDFOutline()
         for listedFile in listed {
             guard let file = files.first(where: { $0.id == listedFile.id }) else { continue }
@@ -303,6 +298,18 @@ final class OrganizePagesSession {
         }
     }
 
+    /// Gives the form fields their names again, which PDFKit takes off as pages are put into a
+    /// document. With forms of several files they stay renamed: fields of one name would be one field.
+    private func restoreFieldNames(page: (PDFPage) -> PDFPage?) {
+        let used = Set(laidOutPages.compactMap { fileOfPage[ObjectIdentifier($0)] })
+        let forms = files.filter { used.contains($0.id) && $0.fieldNames.joined().contains { $0 != nil } }
+        guard forms.count == 1, let form = forms.first else { return }
+        for (original, names) in zip(form.pages, form.fieldNames) {
+            guard let annotations = page(original)?.annotations, annotations.count == names.count else { continue }
+            for (field, name) in zip(annotations, names) where field.type == "Widget" && field.fieldName != name { field.fieldName = name }
+        }
+    }
+
     /// Leads the links on the pages that stand for the copies kept here to one another again.
     private func restoreLinks(page: (PDFPage) -> PDFPage?) {
         for link in files.flatMap(\.links) {
@@ -314,56 +321,73 @@ final class OrganizePagesSession {
         }
     }
 
-    /// Gives the open document these pages, as one undo step. Its own pages are put in their new
-    /// places rather than swapped for copies, so what was done on them since stays, and bookmarks and links still
-    /// lead to them.
-    /// - Returns: Whether it was done; otherwise the person is told why not, or asked first.
-    func applyToDocument() -> Bool {
-        guard let file = targetFile, let original = file.original else { return false }
-        let target = original.document.model
-        guard original.document.isStillOpen(), original.arrangement.isThat(of: target.document) else {
-            notice = String(localized: "The document was closed, or its pages were changed in its window. Save these pages as a new PDF instead.")
-            return false
-        }
-        // Only Editing changes pages. A document opens in Viewing, so the person is asked.
-        if !target.canEditDocument, target.permits(.editing) {
-            isAskingToEdit = true
-            return false
-        }
-        guard target.canEditDocument, target.document.allowsDocumentAssembly else {
-            notice = PageEditError.pagesCannotBeChanged.localizedDescription
-            return false
-        }
-        guard !target.isRecognizingText else { return false }
+    // MARK: - Replacing a file
 
-        let ownPage = Dictionary(uniqueKeysWithValues: zip(file.pages, original.arrangement.places).map { (ObjectIdentifier($0), $1.page) })
-        // The other pages go in as copies, so that these can be applied or saved once more.
-        var newPages: [ObjectIdentifier: PDFPage] = [:]
-        for page in laidOutPages where ownPage[ObjectIdentifier(page)] == nil {
-            newPages[ObjectIdentifier(page)] = page.copy() as? PDFPage
+    /// The files of the list that can be replaced with the pages: PDFs of which the place is known,
+    /// and whose permissions let their pages be put in another order.
+    var replaceableFiles: [ReplaceableFile] {
+        // One file as it was read would only be written over with itself.
+        let listed = listedFiles
+        guard listed.count > 1 || hasUnkeptChanges else { return [] }
+        return listed.compactMap { listedFile in
+            guard let file = files.first(where: { $0.id == listedFile.id }), let url = file.url,
+                  file.holder.allowsDocumentAssembly else { return nil }
+            return ReplaceableFile(id: file.id, url: url, isProtected: file.holder.isEncrypted)
         }
-        restoreLinks { newPages[ObjectIdentifier($0)] }
-        let places = laidOutPages.compactMap { page in
-            (ownPage[ObjectIdentifier(page)] ?? newPages[ObjectIdentifier(page)]).map {
-                PageArrangement.Place(page: $0, rotation: page.rotation)
-            }
-        }
-        if !newPages.isEmpty {
-            // Holds what the pages inserted between two thumbnails were drawn in.
-            target.document.keepAlive(model.document)
-            let used = Set(laidOutPages.compactMap { fileOfPage[ObjectIdentifier($0)] })
-            for other in files where used.contains(other.id) && other.holder !== target.document {
-                target.document.keepAlive(other.holder)
-            }
-        }
-        target.apply(.arrange(PageArrangement(places: places)), actionName: String(localized: "Organize Pages"))
-        markKept()
-        return true
     }
 
-    /// Applies the pages after the person agreed to change to Editing.
-    func applyInEditing() -> Bool {
-        targetFile?.original?.document.model.choose(.editing)
-        return applyToDocument()
+    struct ReplaceableFile: Identifiable, Equatable {
+        let id: UUID
+        let url: URL
+        /// Whether the file asks for a password or has permissions, which the pages do not get.
+        let isProtected: Bool
+        var name: String { url.lastPathComponent }
+    }
+
+    /// Writes the pages over a file of the list, which keeps its document info.
+    /// - Returns: Whether it was done; otherwise the person is told why not.
+    func replace(_ file: ReplaceableFile) async -> Bool {
+        let info = files.first { $0.id == file.id }?.holder.documentAttributes
+        guard let made = newPDF(info: info) else { return false }
+        return await save(made.data, to: file.url)
+    }
+
+    /// Writes a PDF made here to a file, new or there already.
+    /// - Returns: Whether it was done; otherwise the person is told why not.
+    func save(_ data: Data, to url: URL) async -> Bool {
+        isSaving = true
+        defer { isSaving = false }
+        do {
+            try await url.writePDF(data)
+            markKept()
+            return true
+        } catch {
+            notice = error.localizedDescription
+            return false
+        }
+    }
+}
+
+extension URL {
+    /// Writes a file in turn with whoever has it open. Off the main thread, which an open document
+    /// may need meanwhile.
+    /// - Parameter presenter: The one who need not be told, as it knows.
+    func writeCoordinated(_ data: Data, for presenter: (any NSFilePresenter)? = nil) async throws {
+        let writer = Writer(presenter: presenter)
+        try await Task.detached {
+            try withSecurityScopedAccess {
+                let coordinator = NSFileCoordinator(filePresenter: writer.presenter)
+                var refusal: NSError?, failure: (any Error)?
+                coordinator.coordinate(writingItemAt: self, options: .forReplacing, error: &refusal) { url in
+                    do { try data.write(to: url, options: .atomic) } catch { failure = error }
+                }
+                if let error = refusal ?? failure { throw error }
+            }
+        }.value
+    }
+
+    /// Who is writing, only handed on to another thread to be named there.
+    private struct Writer: @unchecked Sendable {
+        let presenter: (any NSFilePresenter)?
     }
 }

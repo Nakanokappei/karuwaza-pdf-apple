@@ -28,7 +28,7 @@ enum BlackOut {
     /// A picture of the shown part (crop box) of the page as written in the file, with the
     /// areas (page space) painted black into its pixels, encoded as JPEG so the PDF stores it
     /// compressed. Annotations are not part of the file's page drawing, so none are in it.
-    static func picture(of drawing: CGPDFPage, crop: CGRect, blackingOut areas: [CGRect]) -> CGImage? {
+    static func picture(of source: PageRedraw.Source, crop: CGRect, blackingOut areas: [CGRect]) -> CGImage? {
         let scale = min(resolution / 72, maximumPixels / max(crop.width, crop.height, 1))
         let width = Int((crop.width * scale).rounded(.up)), height = Int((crop.height * scale).rounded(.up))
         // Paper is white where the page draws nothing.
@@ -36,7 +36,7 @@ enum BlackOut {
         // From here on, the bitmap is measured in the page's own space, crop box at its corner.
         bitmap.scaleBy(x: scale, y: scale)
         bitmap.translateBy(x: -crop.minX, y: -crop.minY)
-        bitmap.drawPDFPage(drawing)
+        source.draw(in: bitmap)
         // The black goes into the pixels themselves; nothing of what was under it is kept.
         bitmap.setFillColor(CGColor(gray: 0, alpha: 1))
         for area in areas { bitmap.fill(area) }
@@ -105,7 +105,7 @@ extension ViewerModel {
             let crop = source.page.bounds(for: .cropBox)
             let rects = areas.filter { $0.page === source.page }.map(\.rect)
             // Without the picture the page would come out blank, and the person would believe it blacked out.
-            guard let picture = BlackOut.picture(of: source.drawing, crop: crop, blackingOut: rects) else {
+            guard let picture = BlackOut.picture(of: source, crop: crop, blackingOut: rects) else {
                 isPainted = false
                 return
             }

@@ -17,6 +17,37 @@ enum PageRedraw {
         let page: PDFPage
         /// The page as written in the file; see fileDrawings(of:).
         let drawing: CGPDFPage
+        /// How far the drawing has to be moved to lie where the page has it. PDFKit puts the corner
+        /// of the media box at (0, 0) when it writes a page, and moves the content along.
+        let offset: CGVector
+
+        /// A page with its drawing in the bytes PDFKit wrote. Turning and cropping do not matter:
+        /// both are left to the page, and its drawing is the whole of it, unturned.
+        init(page: PDFPage, drawing: CGPDFPage) {
+            self.page = page
+            self.drawing = drawing
+            let corner = page.bounds(for: .mediaBox).origin, writtenCorner = drawing.getBoxRect(.mediaBox).origin
+            offset = CGVector(dx: corner.x - writtenCorner.x, dy: corner.y - writtenCorner.y)
+        }
+
+        /// A page drawn from PDFKit's own reading of it, for when the written bytes cannot be read.
+        /// Nothing was written, so nothing was moved, whatever box the page has been given since.
+        init?(asReadByPDFKit page: PDFPage) {
+            guard let drawing = page.pageRef else { return nil }
+            self.page = page
+            self.drawing = drawing
+            offset = .zero
+        }
+
+        /// Draws the page's content where it is in the page's own space. Draw it with this, never
+        /// with drawPDFPage(drawing): on a page whose media box does not start at (0, 0) the content
+        /// would be shifted against everything added to it, and Black Out would miss what it hides.
+        func draw(in context: CGContext) {
+            context.saveGState()
+            context.translateBy(x: offset.dx, y: offset.dy)
+            context.drawPDFPage(drawing)
+            context.restoreGState()
+        }
     }
 
     /// The pages swapped in by a redraw, with the document they come from.
@@ -57,6 +88,14 @@ enum PageRedraw {
     /// cancelled while the bytes are written.
     @MainActor
     static func sources(for pages: [PDFPage], in document: PDFDocument) async -> [Source] {
+        let data = await bytes(of: document)
+        guard !Task.isCancelled else { return [] }
+        return pair(pages, in: document, with: fileDrawings(from: data))
+    }
+
+    /// The document's bytes, written apart from the main thread. Nil when the task is cancelled meanwhile.
+    @MainActor
+    static func bytes(of document: PDFDocument) async -> Data? {
         // PDFDocument is not Sendable. Writing its bytes only reads it, as PDFView's own drawing
         // threads do, and the caller keeps the document from being changed meanwhile (the
         // progress covers the pages), so it is handed over unchecked.
@@ -65,7 +104,7 @@ enum PageRedraw {
         let writing = Task.detached(priority: .userInitiated) { unchecked.document.dataRepresentation() }
         // Writing cannot be stopped part way, so a cancel stops the wait instead: the window
         // gets its sheet back at once and the bytes, when done, are dropped.
-        let data = await withTaskCancellationHandler {
+        return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 waiting.start(continuation)
                 Task { waiting.finish(with: await writing.value) }
@@ -73,11 +112,9 @@ enum PageRedraw {
         } onCancel: {
             waiting.finish(with: nil)
         }
-        guard !Task.isCancelled else { return [] }
-        return pair(pages, in: document, with: fileDrawings(from: data))
     }
 
-    /// Hands the written bytes, or nothing on a cancel, to the wait in sources(for:in:) async,
+    /// Hands the written bytes, or nothing on a cancel, to the wait in bytes(of:),
     /// whichever comes first; the other is ignored.
     private final class BytesWait: @unchecked Sendable {
         private let lock = NSLock()
@@ -109,7 +146,7 @@ enum PageRedraw {
         }
     }
 
-    /// A document handed to another thread to have its bytes written; see sources(for:in:) async.
+    /// A document handed to another thread to have its bytes written; see bytes(of:).
     private struct UncheckedDocument: @unchecked Sendable {
         let document: PDFDocument
     }
@@ -120,7 +157,8 @@ enum PageRedraw {
         pages.compactMap { page in
             // The page as written in the file (pages there count from 1), or PDFKit's if that cannot be read.
             let index = document.index(for: page)
-            guard index != NSNotFound, let drawing = fileDrawings?.page(at: index + 1) ?? page.pageRef else { return nil }
+            guard index != NSNotFound else { return nil }
+            guard let drawing = fileDrawings?.page(at: index + 1) else { return Source(asReadByPDFKit: page) }
             return Source(page: page, drawing: drawing)
         }
     }
@@ -133,7 +171,7 @@ enum PageRedraw {
         // A copy, because a page belongs to one document at a time.
         let alone = PDFDocument()
         if let copy = page.copy() as? PDFPage { alone.insert(copy, at: 0) }
-        guard let drawing = fileDrawings(of: alone)?.page(at: 1) ?? page.pageRef else { return nil }
+        guard let drawing = fileDrawings(of: alone)?.page(at: 1) else { return Source(asReadByPDFKit: page) }
         return Source(page: page, drawing: drawing)
     }
 
@@ -290,6 +328,8 @@ struct PageProgress {
 struct PageProgressView: View {
     let title: LocalizedStringKey
     let progress: PageProgress
+    /// What is worked on, for work that does not go page by page.
+    var detail: String?
     let cancel: () -> Void
 
     var body: some View {
@@ -301,7 +341,11 @@ struct PageProgressView: View {
                     Text(title)
                 } currentValueLabel: {
                     // The page being worked on, counted from 1.
-                    Text("Page \(min(progress.finishedPages + 1, progress.totalPages)) of \(progress.totalPages)")
+                    if let detail {
+                        Text(verbatim: detail).lineLimit(1).truncationMode(.middle)
+                    } else {
+                        Text("Page \(min(progress.finishedPages + 1, progress.totalPages)) of \(progress.totalPages)")
+                    }
                 }
                 Button("Cancel", role: .cancel, action: cancel)
             }

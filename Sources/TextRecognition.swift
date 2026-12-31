@@ -161,7 +161,7 @@ enum TextRecognition {
         let linesFor = Dictionary(readPages.map { (ObjectIdentifier($0.page), $0.lines) }, uniquingKeysWith: { $1 })
         return PageRedraw.redraw(readPages.map(\.source)) { source, context in
             // The original content, untouched; annotations stay annotations and are copied over.
-            context.drawPDFPage(source.drawing)
+            source.draw(in: context)
             drawInvisibleText(linesFor[ObjectIdentifier(source.page)] ?? [], on: source.page, in: context)
         }
     }

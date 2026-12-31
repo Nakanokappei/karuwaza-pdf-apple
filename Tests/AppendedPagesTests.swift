@@ -133,8 +133,10 @@ final class AppendedPagesTests: XCTestCase {
         for order in orders {
             let (model, undoManager, file) = try Fixtures.open(Self.contents)
             model.documentMode = .editing
-            let places = order.compactMap { file.pdf.page(at: $0) }.map { PageArrangement.Place(page: $0, rotation: $0.rotation) }
-            Fixtures.asOneStep(undoManager) { model.apply(.arrange(PageArrangement(places: places)), actionName: "Organize") }
+            // Each page in turn goes to its place, from the front.
+            for (place, page) in order.compactMap({ file.pdf.page(at: $0) }).enumerated() where file.pdf.index(for: page) != place {
+                Fixtures.asOneStep(undoManager) { model.apply(.move(from: [file.pdf.index(for: page)], to: [place]), actionName: "Move") }
+            }
             let data = try saved(file)
             XCTAssertTrue(data.starts(with: Self.contents), "\(order)")
             let read = try pages(in: data)
@@ -181,12 +183,7 @@ final class AppendedPagesTests: XCTestCase {
         model.documentMode = .editing
         let originals = [0, 3].compactMap { file.pdf.page(at: $0) }
         let redrawn = try XCTUnwrap(PageRedraw.redraw(PageRedraw.sources(for: originals, in: file.pdf)) { source, context in
-            // PDFKit wrote the drawing with the corner of its page at zero.
-            let corner = source.page.bounds(for: .mediaBox).origin
-            context.saveGState()
-            context.translateBy(x: corner.x, y: corner.y)
-            context.drawPDFPage(source.drawing)
-            context.restoreGState()
+            source.draw(in: context)
             context.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
             context.fill(CGRect(x: 210, y: 205, width: 40, height: 40))
         })

@@ -51,18 +51,23 @@ extension LoungeView {
 /// Does something each time the person has the view before them: when it comes on screen, and when they come
 /// back to it from another app.
 struct ShownAction: ViewModifier {
+    /// Whether it also counts as shown while windows of other apps cover it (macOS).
+    var countsWhileCovered = false
     let action: () -> Void
 
     #if os(macOS)
     func body(content: Content) -> some View {
-        content.background { ShownActionView(action: action).accessibilityHidden(true) }
+        content.background { ShownActionView(countsWhileCovered: countsWhileCovered, action: action).accessibilityHidden(true) }
     }
 
     private struct ShownActionView: NSViewRepresentable {
+        let countsWhileCovered: Bool
         let action: () -> Void
 
         func makeNSView(context: Context) -> ShownObserver { ShownObserver() }
-        func updateNSView(_ view: ShownObserver, context: Context) { view.action = action }
+        func updateNSView(_ view: ShownObserver, context: Context) {
+            (view.countsWhileCovered, view.action) = (countsWhileCovered, action)
+        }
     }
     #else
     func body(content: Content) -> some View {
@@ -77,6 +82,7 @@ struct ShownAction: ViewModifier {
 /// Tells when it is shown. SwiftUI's `onAppear` is not enough on the Mac: every window has a Lounge from the
 /// start, hidden behind the tab of a document, and there it appears without anybody seeing it.
 final class ShownObserver: NSView {
+    var countsWhileCovered = false
     var action: () -> Void = {}
 
     override func viewDidMoveToWindow() {
@@ -86,6 +92,7 @@ final class ShownObserver: NSView {
         guard let window else { return }
         // Also comes as a window first shows, and as one is uncovered.
         center.addObserver(self, selector: #selector(mayBeShown), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        center.addObserver(self, selector: #selector(mayBeShown), name: NSWindow.didBecomeKeyNotification, object: window)
         center.addObserver(self, selector: #selector(mayBeShown), name: NSApplication.didBecomeActiveNotification, object: nil)
         mayBeShown()
     }
@@ -98,7 +105,8 @@ final class ShownObserver: NSView {
     /// On the next turn: a window made for a document has its Lounge's tab chosen for a moment before.
     @objc private func mayBeShown() {
         DispatchQueue.main.async { [weak self] in
-            guard let self, !isHiddenOrHasHiddenAncestor, window?.occlusionState.contains(.visible) == true else { return }
+            guard let self, !isHiddenOrHasHiddenAncestor, let window,
+                  countsWhileCovered ? window.isVisible : window.occlusionState.contains(.visible) else { return }
             action()
         }
     }

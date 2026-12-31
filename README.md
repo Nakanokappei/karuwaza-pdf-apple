@@ -23,7 +23,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 **Editing pages**
 
 - Rotate, delete, reorder, insert and extract pages, all with Undo
-- Organize & Combine Pages: the pages of an open document, other PDFs and images side by side, to put in order and save as a new PDF or apply to the document. On the Mac it is a window of its own
+- Organize & Combine Pages: the pages of open files, other PDFs and images side by side, with a large preview of the page chosen, to put in order and save as a new file or in the place of one of the files. On the Mac it is a window of its own
 - Pages from images, photos and other PDFs; Split File
 - Page numbers, headers, footers and watermarks
 - Black Out, which turns the marked pages into images so that the text under the black areas is not left on the page
@@ -38,7 +38,8 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 
 **Text and output**
 
-- Recognize Text, which adds a searchable text layer to scanned pages, and OCR to plain text or Markdown, both with Apple's Vision
+- Recognize Text, which adds a searchable text layer to scanned pages, and OCR of one or several files to plain text or Markdown, both with Apple's Vision
+- Compress PDF: lower the resolution of images, turn them into JPEGs, take out images chosen from a list, and discard what is not needed
 - Export as images or text, and Print
 - Password Protection and Document Info
 - Shortcuts actions: Rotate Pages, Insert Pages, Recognize Text and Export Text
@@ -46,8 +47,8 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 ## Limits
 
 - The app does not check digital signatures. Changes are saved by adding them to the end of the file where that is possible. Where it is not, PDFKit writes the whole file again, which makes the signature of a signed PDF invalid. The app says so when such a file is opened.
-- Password Protection writes AES-128, the strongest encryption Apple's Quartz can write. AES-256 files can be opened, and stay AES-256 when only annotations and Document Info are changed.
-- PDFKit writes the whole file again, and page labels, attachments, layers and other information may be lost, after a page is deleted, Black Out, a form field or a field of Document Info is emptied, pages with form fields are inserted, or the password protection is changed, and for files whose structure does not allow adding to them, or with an XFA form when it is filled in. The app says so beforehand where it can.
+- Password Protection writes AES-128, the strongest encryption Apple's Quartz can write. AES-256 files can be opened, and stay AES-256 as long as changes can be added to the file.
+- PDFKit writes the whole file again, and leaves out what it does not know, such as attached files, scripts, layers, page labels and accessibility tags, after a page is deleted, Black Out, a form field or a field of Document Info is emptied, pages with form fields are inserted, or the password protection is changed, and for files whose structure does not allow adding to them, or with an XFA form when it is filled in. The app then names what the file loses, beforehand where it can.
 - What an annotation, a bookmark or a form field was before it was changed, and annotations and bookmarks that were deleted, stay in the saved file, as changes are added to the end. So does the drawing of a page from before Recognize Text, Page Numbers & Watermark or Fill In drew it again. None of it is shown, but it can be recovered from the file.
 - Pages drawn again by Recognize Text, Page Numbers & Watermark or Fill In are added to the file as a whole, so it grows by about their size.
 - Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
@@ -56,7 +57,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 
 ## Internet connection
 
-The app connects to the internet for two things, both shown in the Lounge: this repository's releases, for Release Notes, and the list of its discussions. It reads each from `api.github.com` while the Lounge is on screen, at most once an hour, and keeps the answer on the device; if that fails, it may try again sooner. On the Mac the Lounge can be the first thing you see, and then the app connects at launch. It does not connect in the background. To stop it, turn off Release Notes and Discussions under List Options › Show in Lounge, which is there once you have opened a document. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages, and the discussions themselves, open in your browser.
+The app connects to the internet for two things, both shown in the Lounge: this repository's releases, for Release Notes, and the list of its discussions. It reads each from `api.github.com` while the Lounge is on screen, at most once an hour, and keeps the answer on the device; if that fails, it may try again sooner. On the Mac the Lounge can be the first thing you see, and then the app connects at launch. It does not connect in the background. To stop it, turn off Release Notes and Discussions under Show in Lounge, at the top of the Lounge. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages, and the discussions themselves, open in your browser.
 
 ## Building
 
@@ -96,8 +97,9 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
 | `PageRedraw`, `BlackOut`, `PageNumbersAndWatermark`, `TextRecognition` | Changes that become part of the page |
 | `OCR*`, `PageStraightening` | OCR |
-| `OrganizePages*`, `PageArrangement` | Organize & Combine Pages |
-| `OpenDocumentChoice` | Choosing an open document, and dropping files, in OCR and Organize & Combine Pages |
+| `OrganizePages*`, `PageDestinations` | Organize & Combine Pages |
+| `CompressPDF*`, `PDFCompression`, `DiscardableImages`, `ImagePlacement`, `PDFObjects` | Compress PDF |
+| `FilesDialog`, `FilesSession`, `FileListPane`, `OpenDocumentChoice` | The window or sheet, the list of files, open documents and dropped files of Compress PDF, OCR and Organize & Combine Pages |
 | `ShortcutsActions` | Shortcuts actions |
 | `Localizable.xcstrings` | Interface text in English and Japanese |
 
