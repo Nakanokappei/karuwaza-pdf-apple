@@ -102,7 +102,7 @@ struct ForbiddenFillingInButton: View {
     }
 }
 
-/// What a category lists: its tools, its text markups, and the sheets of Signature & Seal. The same
+/// What a category lists: its tools, its text markups, and the sheets of Signature & Stamp. The same
 /// in a submenu and in a panel, which differ in the styles they give the buttons and toggles.
 struct AnnotationCategoryItems: View {
     let model: ViewerModel

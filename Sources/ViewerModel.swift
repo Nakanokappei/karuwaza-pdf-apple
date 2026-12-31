@@ -980,7 +980,7 @@ final class ViewerModel {
     var isShowingPasswordProtection = false
     /// True while the Add Signature sheet is open; see Signature.swift.
     var isShowingSignature = false
-    /// True while the Add Seal sheet is open; see SealSheet.swift.
+    /// True while the Add Stamp sheet is open; see SealSheet.swift.
     var isShowingSeals = false
     /// Where the window's file is saved, or nil for a new document; Document Info reads its size.
     @ObservationIgnored var fileURL: URL?

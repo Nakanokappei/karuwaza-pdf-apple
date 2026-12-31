@@ -17,6 +17,8 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
     case proofreading = "Proofreading"
     case shapes = "Shapes"
     case fillIn = "Fill In"
+    /// Shown as Signature & Stamp (`title`). The raw value stays as it was: it is kept with where the
+    /// panels are, and another one would lose a person's panel.
     case signatureAndSeal = "Signature & Seal"
     /// The color of annotations added from now on, whatever their tool; it has no tools itself.
     case color = "Color"
@@ -29,7 +31,7 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
     var isFillingIn: Bool { self == .fillIn || self == .signatureAndSeal }
 
     var id: Self { self }
-    var title: LocalizedStringKey { LocalizedStringKey(rawValue) }
+    var title: LocalizedStringKey { self == .signatureAndSeal ? "Signature & Stamp" : LocalizedStringKey(rawValue) }
 
     var systemImage: String {
         switch self {
@@ -46,7 +48,7 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
 
     /// The text markups listed in it.
     var markups: [TextMarkup] { TextMarkup.allCases.filter { $0.category == self } }
-    /// The tools listed in it. The signature and seal tools are picked by their sheets instead.
+    /// The tools listed in it. The signature and stamp tools are picked by their sheets instead.
     var tools: [AnnotationTool] { AnnotationTool.allCases.filter { $0.category == self && !$0.placesPicture } }
 }
 
@@ -86,8 +88,8 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     case textInBoxes = "Fit Text in Boxes"
     /// Placing a signature that becomes part of the page; Add Signature picks it, not the menu.
     case signature = "Signature"
-    /// The same for a seal, which Add Seal picks.
-    case seal = "Seal"
+    /// The same for a stamp, which Add Stamp picks.
+    case seal = "Stamp"
 
     /// The tools that serve every category, listed before them.
     static let selecting = allCases.filter { $0.category == nil }

@@ -6,7 +6,7 @@ import SwiftUI
 //
 // - Viewing is for whoever the document is for: reading, selecting, copying and finding, filling
 //   in its form, Clear Form, marks (FillMark.swift), text on one line (OneLineText.swift) or
-//   in boxes (TextInBoxes.swift) and signing it with Add Signature or Add Seal. No other annotation or page changes.
+//   in boxes (TextInBoxes.swift) and signing it with Add Signature or Add Stamp. No other annotation or page changes.
 // - Reviewing is for marking it up: annotations (notes, markup, shapes, drawings) only.
 // - Editing is for changing the document itself: pages, Black Out, Page Numbers & Watermark,
 //   Recognize Text, the table of contents, Document Info, Password Protection, the shapes and texts of
@@ -50,7 +50,7 @@ enum DocumentMode: String, CaseIterable, Identifiable {
 
     /// Typing into form fields and Clear Form.
     var allowsFillingForms: Bool { self == .viewing }
-    /// Marks, text, Add Signature and Add Seal, and moving, resizing or deleting what they placed (FillIn.swift).
+    /// Marks, text, Add Signature and Add Stamp, and moving, resizing or deleting what they placed (FillIn.swift).
     var allowsFillingIn: Bool { self == .viewing }
     /// Adding, changing and deleting annotations.
     var allowsAnnotating: Bool { self != .viewing }

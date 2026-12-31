@@ -49,7 +49,7 @@ To raise the version, follow `docs/versioning.md`; `VersionNumberTests` checks t
 
 ## Conventions
 
-- Names follow the words of the interface. Strings go through `Sources/Localizable.xcstrings` with English as the key, plus a Japanese translation.
+- Names follow the words of the interface; `docs/glossary.md` lists where they differ, such as "Stamp", which is `Seal` in the code. Strings go through `Sources/Localizable.xcstrings` with English as the key, plus a Japanese translation.
 - Every edit is one undo step. Swap pages with `PageEdit.replace([PageReplacement])`, which also retargets bookmarks and link destinations, instead of calling `removePage`/`insert` directly.
 - Anything placed or drawn on a page stays inside `page.shownArea` (the crop box, or less while Hide Margins is on): reuse `ViewerModel.rect(_:keptInside:)` and `ViewerModel.point(_:keptInside:)`.
 - Show lengths and text sizes through `LengthUnit` and `TextSizeUnit` (`MeasurementUnits.swift`).
