@@ -266,10 +266,15 @@ struct ClipboardPages {
             || pasteboard.availableType(from: Self.pasteboardTypes) != nil
     }
 
+    /// The files copied, in order.
+    var fileURLs: [URL] {
+        pasteboard.readObjects(forClasses: [NSURL.self], options: Self.fileOptions) as? [URL] ?? []
+    }
+
     /// The name and bytes of each thing copied, in order.
     func contents() -> [(name: String, data: Data)] {
         // Files first: the Finder also puts a file's icon on the clipboard, as an image.
-        let files = pasteboard.readObjects(forClasses: [NSURL.self], options: Self.fileOptions) as? [URL] ?? []
+        let files = fileURLs
         guard files.isEmpty else {
             return files.map { ($0.lastPathComponent, (try? Data(contentsOf: $0)) ?? Data()) }
         }

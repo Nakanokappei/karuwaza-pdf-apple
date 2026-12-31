@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import os
 import SwiftUI
 
 // The Mac's windows of tabs: one window holds several PDFs, each a tab, and a Lounge as the tab at
@@ -59,6 +60,7 @@ class TabbedDocument: NSDocument {
             // ask whether to keep them, as it does for a file changed elsewhere (`DocumentView`).
             if !isFollowingChangeElsewhere { tab.file.unsavedChanges = UnsavedChanges() }
             tab.file = file
+            isFileReplaced = false
         }
     }
 
@@ -122,7 +124,8 @@ class TabbedDocument: NSDocument {
 
     /// Reads the file again if it is not the one last read or saved here.
     private func followChangeElsewhere() {
-        guard let url = fileURL, let fileType,
+        // One written by Organize & Combine Pages or Compress PDF is not read (see `isFileReplaced`).
+        guard !isBeingReplaced, let url = fileURL, let fileType,
               let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               let changed = attributes[.modificationDate] as? Date,
               changed != fileModificationDate else { return }
@@ -135,6 +138,147 @@ class TabbedDocument: NSDocument {
             // No PDF any more: the window keeps the version from before, and the person is told.
             presentError(error)
         }
+    }
+
+    // MARK: A file replaced in Organize & Combine Pages or Compress PDF
+
+    /// Whether one of these wrote other contents over the file. The window goes on showing
+    /// the version from before, which is then in no file: the document counts as edited until the
+    /// person saves it. Nothing but Save may write it, as saving by itself, after a few seconds or
+    /// on closing, would put the version from before over what was just saved. So the
+    /// person is asked on closing and on Quit, which documents saved in place otherwise never do.
+    private(set) var isFileReplaced = false {
+        didSet {
+            guard isFileReplaced != oldValue else { return }
+            let isReplaced = isFileReplaced
+            savesByItself.withLock { $0 = !isReplaced }
+            // Quit must come by here to ask.
+            if isReplaced { ProcessInfo.processInfo.disableSuddenTermination() } else { ProcessInfo.processInfo.enableSuddenTermination() }
+        }
+    }
+    /// The same for the threads that others read the file on.
+    private let savesByItself = OSAllocatedUnfairLock(initialState: true)
+    /// True while the file is written over.
+    private var isBeingReplaced = false
+    private var isAskingAboutReplacedFile = false
+
+    /// Writes a PDF to a file, which may be open in a tab.
+    static func write(_ data: Data, over url: URL) async throws {
+        guard let document = NSDocumentController.shared.document(for: url) as? TabbedDocument else {
+            return try await url.writeCoordinated(data)
+        }
+        let wasReplaced = document.isFileReplaced
+        // Before the writing, so that no save comes in between.
+        (document.isBeingReplaced, document.isFileReplaced) = (true, true)
+        defer { document.isBeingReplaced = false }
+        do {
+            // The document's own address, which has the access to the file.
+            try await (document.fileURL ?? url).writeCoordinated(data, for: document)
+        } catch {
+            document.isFileReplaced = wasReplaced
+            throw error
+        }
+        // Known already, so that Save does not warn of a change made elsewhere.
+        document.fileModificationDate = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        document.tab.file.unsavedChanges.wereMade()
+        document.updateChangeCount(.changeDone)
+    }
+
+    /// Undo may count the changes back to none, while the file is still another one.
+    override var isDocumentEdited: Bool { isFileReplaced || super.isDocumentEdited }
+
+    /// Nothing to save by itself. AppKit also asks on the thread it has written the file on.
+    nonisolated override var hasUnautosavedChanges: Bool {
+        guard savesByItself.withLock({ $0 }) else { return false }
+        return super.hasUnautosavedChanges
+    }
+
+    override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
+                       completionHandler: @escaping ((any Error)?) -> Void) {
+        let isAskedFor = saveOperation == .saveOperation || saveOperation == .saveAsOperation
+        guard !isFileReplaced || isAskedFor || saveOperation == .saveToOperation else {
+            return completionHandler(CocoaError(.userCancelled))
+        }
+        super.save(to: url, ofType: typeName, for: saveOperation) { error in
+            if error == nil, isAskedFor {
+                self.isFileReplaced = false
+                self.tab.isEdited = self.isDocumentEdited
+            }
+            completionHandler(error)
+        }
+    }
+
+    /// Before Quit closes the documents, and before it renames or duplicates one, AppKit has each saved
+    /// here: the person is asked instead. The savings it can do without are left out.
+    override func autosave(withImplicitCancellability isImplicitlyCancellable: Bool,
+                           completionHandler: @escaping ((any Error)?) -> Void) {
+        guard isFileReplaced else {
+            return super.autosave(withImplicitCancellability: isImplicitlyCancellable, completionHandler: completionHandler)
+        }
+        guard !isImplicitlyCancellable, !isAskingAboutReplacedFile else { return completionHandler(CocoaError(.userCancelled)) }
+        askAboutReplacedFile { mayGoOn in completionHandler(mayGoOn ? nil : CocoaError(.userCancelled)) }
+    }
+
+    /// Someone is about to read the file: they get the pages written over it.
+    nonisolated override func savePresentedItemChanges(completionHandler: @escaping @Sendable ((any Error)?) -> Void) {
+        guard savesByItself.withLock({ $0 }) else { return completionHandler(nil) }
+        super.savePresentedItemChanges(completionHandler: completionHandler)
+    }
+
+    override func canClose(withDelegate delegate: Any, shouldClose shouldCloseSelector: Selector?,
+                           contextInfo: UnsafeMutableRawPointer?) {
+        guard isFileReplaced else {
+            return super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
+        }
+        askAboutReplacedFile { mayClose in
+            guard let delegate = delegate as? NSObject, let shouldCloseSelector,
+                  let method = delegate.method(for: shouldCloseSelector) else { return }
+            // How AppKit has the answer given: document(_:shouldClose:contextInfo:) of the delegate.
+            typealias Answer = @convention(c) (NSObject, Selector, NSDocument, ObjCBool, UnsafeMutableRawPointer?) -> Void
+            unsafeBitCast(method, to: Answer.self)(delegate, shouldCloseSelector, self, ObjCBool(mayClose), contextInfo)
+        }
+    }
+
+    /// Asks whether to save the version in the window, over the pages that replaced it, and does so
+    /// or lets it go. `answer` is told whether the document may close, or false after Cancel.
+    private func askAboutReplacedFile(then answer: @escaping (Bool) -> Void) {
+        showWindows()
+        isAskingAboutReplacedFile = true
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = String(localized: "Save the version of “\(displayName ?? "")” in this window?")
+        alert.informativeText = String(localized: "The file was replaced in another window of the app. What this window shows is lost if you do not save it. If you save it, it replaces the file again.")
+        alert.addButton(withTitle: String(localized: "Save"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Don’t Save")).hasDestructiveAction = true
+        let use = { (response: NSApplication.ModalResponse) in
+            self.isAskingAboutReplacedFile = false
+            switch response {
+            case .alertFirstButtonReturn:
+                guard let url = self.fileURL, let type = self.fileType else { return answer(false) }
+                self.save(to: url, ofType: type, for: .saveOperation) { error in
+                    if let error { self.presentError(error) }
+                    answer(error == nil)
+                }
+            case .alertThirdButtonReturn:
+                self.loseVersionFromBefore()
+                answer(true)
+            default: answer(false)
+            }
+        }
+        if let window = tab.windowController?.window {
+            alert.beginSheetModal(for: window, completionHandler: use)
+        } else {
+            use(alert.runModal())
+        }
+    }
+
+    /// Lets the version in the window go. The window gets the pages of the file, so that a document
+    /// that stays open after all cannot write the version from before over them.
+    func loseVersionFromBefore() {
+        if let fileURL, let fileType { try? revert(toContentsOf: fileURL, ofType: fileType) }
+        isFileReplaced = false
+        updateChangeCount(.changeCleared)
     }
 
     // MARK: Windows
