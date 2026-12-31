@@ -52,6 +52,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - What an annotation, a bookmark or a form field was before it was changed, and annotations and bookmarks that were deleted, stay in the saved file, as changes are added to the end. So does the drawing of a page from before Recognize Text, Page Numbers & Watermark or Fill In drew it again. None of it is shown, but it can be recovered from the file.
 - Pages drawn again by Recognize Text, Page Numbers & Watermark or Fill In are added to the file as a whole, so it grows by about their size.
 - Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
+- On the Mac, the document as it was before each save is kept outside the file, on the same disk, for File > Revert To > Browse All Versions. After Black Out this still holds what was under the black areas. It is not in the PDF itself.
 - Existing text in a PDF cannot be edited. JavaScript in PDFs, XFA forms and PDF/A are not supported.
 - Links open only places in the document, web pages and email addresses.
 

@@ -89,11 +89,15 @@ extension ViewerModel {
     }
 
     /// What the person is told before anything is blacked out. Black Out redraws only the marked pages, so
-    /// it names what is left as it was: bookmark names, Document Info and other pages' comments. It also
+    /// it names what is left as it was: bookmark names, Document Info and other pages' comments, and on
+    /// the Mac the version from before, which Save keeps outside the file (`TabbedDocument.keepVersion`). It also
     /// says what is lost from the file, as saving then writes all of it anew. That is said here, as a notice
     /// of its own would come up while this one is still closing, and be gone before it can be read.
     var blackOutConsequences: String {
-        let consequences = String(localized: "Each page with a marked area becomes a picture. Its text can no longer be found, selected or copied, and its annotations and links are removed. Once the document is saved, what was under the areas cannot be recovered. Bookmark names, Document Info and comments on other pages are not changed: if they hold something to hide, change them too.")
+        var consequences = String(localized: "Each page with a marked area becomes a picture. Its text can no longer be found, selected or copied, and its annotations and links are removed. Once the document is saved, what was under the areas cannot be recovered from the file. Bookmark names, Document Info and comments on other pages are not changed: if they hold something to hide, change them too.")
+        #if os(macOS)
+        consequences += "\n\n" + String(localized: "macOS keeps the document as it was before each save on the same disk, for Browse All Versions, with what was under the areas. That is not in the file itself.")
+        #endif
         // An earlier change led to that already, and it was said then.
         guard let file = document.fileAsRead, !file.hasOtherChanges else { return consequences }
         return [consequences, String(localized: "Saving this change writes the whole file anew."), lossesOfWritingAnew,
