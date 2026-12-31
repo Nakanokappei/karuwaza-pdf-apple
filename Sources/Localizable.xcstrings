@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Saving Changes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更の保存"
+          }
+        }
+      }
+    },
     "Saving this change writes the whole file anew. Page labels, attachments, layers and other information may be lost." : {
       "localizations" : {
         "ja" : {
@@ -2958,6 +2968,16 @@
         }
       }
     },
+    "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew. Page labels, attachments, layers and other information may be lost. To keep the original, save under another name." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このPDFの構造では変更を元のファイルに足せないため、保存するとファイル全体を書き直します。ページラベル、添付ファイル、レイヤーなどの情報が失われることがあります。元のファイルを残すには、別の名前で保存してください。"
+          }
+        }
+      }
+    },
     "Page Edit Failed" : {
       "localizations" : {
         "ja" : {
@@ -3925,17 +3945,17 @@
         }
       }
     },
-    "This PDF is encrypted with AES-256. When you save it, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write." : {
+    "This PDF is encrypted with AES-256. When you save changes to anything but annotations and Document Info, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この PDF は AES-256 で暗号化されています。保存すると、暗号化の方式が AES-128 に変わります。AES-256 より弱い方式ですが、Karuwaza PDF で書き込める中では最も強いものです。"
+            "value" : "この PDF は AES-256 で暗号化されています。注釈と文書情報以外の変更を保存すると、暗号化の方式が AES-128 に変わります。AES-256 より弱い方式ですが、Karuwaza PDF で書き込める中では最も強いものです。"
           }
         }
       }
     },
-    "This PDF stays protected when you save, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save." : {
+    "This PDF then stays protected, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {

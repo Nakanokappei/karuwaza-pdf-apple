@@ -87,14 +87,107 @@ final class AppendedSaveTests: XCTestCase {
         XCTAssertEqual(PDFDocument(data: data)?.documentAttributes?[PDFDocumentAttribute.titleAttribute] as? String, "New")
     }
 
-    /// Adding to an encrypted file is not possible yet; unchanged, it is still saved as it was read.
-    func testAnEncryptedFileIsNotAddedTo() throws {
-        let settings = PasswordSettings(permissionsPassword: "owner", allowsPrinting: false)
-        let contents = try XCTUnwrap(PasswordProtection.protected(settings).savedData(of: Fixtures.document(pages: [{ _ in }])))
-        XCTAssertNil(AppendedSave.data(appending: ["Title": "x"], to: contents))
-        let (_, _, file) = try Fixtures.open(contents)
+    /// In every kind of protection, what is added is encrypted with the file's own key: the old entries and
+    /// the new ones read back with either password, and neither can be read in the bytes.
+    func testDocumentInfoIsAddedToEncryptedFiles() throws {
+        for fixture in EncryptedFixture.files {
+            let (kind, contents) = (fixture.kind, fixture.contents)
+            let (model, undoManager, file) = try Fixtures.open(contents)
+            if !fixture.openPassword.isEmpty {
+                XCTAssertTrue(model.isLocked, kind)
+                XCTAssertTrue(model.unlock(password: fixture.openPassword), kind)
+            }
+            let unchanged = try saved(file)
+            XCTAssertEqual(unchanged, contents, kind)
+
+            model.documentMode = .editing
+            var info = model.documentInfo
+            XCTAssertEqual(info.title, "Before", kind)
+            info.title = "Secret title"
+            info.subject = "秘密"
+            XCTAssertFalse(model.savingRewritesFile(with: info), kind)
+            Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
+            let data = try saved(file)
+            XCTAssertTrue(data.starts(with: contents), kind)
+            for text in ["Secret title", "79D85BC6", "kept"] { XCTAssertNil(data.range(of: Data(text.utf8)), "\(kind): \(text)") }
+
+            for password in [fixture.openPassword, EncryptedFixture.permissionsPassword] {
+                let reread = try XCTUnwrap(PDFDocument(data: data))
+                XCTAssertEqual(reread.isLocked, !fixture.openPassword.isEmpty, kind)
+                // PDFKit takes any password for a file that opens without one.
+                if reread.isLocked { XCTAssertFalse(reread.unlock(withPassword: "wrong"), kind) }
+                XCTAssertTrue(password.isEmpty || reread.unlock(withPassword: password), kind)
+                XCTAssertEqual(DocumentInfo(attributes: reread.documentAttributes ?? [:]), info, kind)
+                let ownEntry = try text("KZInfo", in: data, password: password)
+                XCTAssertEqual(ownEntry, "kept (one)", kind)
+            }
+        }
+    }
+
+    /// An entry of the information dictionary as Core Graphics reads it.
+    private func text(_ key: String, in file: Data, password: String) throws -> String? {
+        let document = try XCTUnwrap(CGPDFDocument(try XCTUnwrap(CGDataProvider(data: file as CFData))))
+        XCTAssertTrue(document.unlockWithPassword(password))
+        var string: CGPDFStringRef?
+        guard let info = document.info, CGPDFDictionaryGetString(info, key, &string), let string else { return nil }
+        return CGPDFStringCopyTextString(string) as String?
+    }
+
+    /// The permissions password of a file that does not allow changes lets its Document Info be changed. The
+    /// file keeps its restrictions, both passwords and AES-256, all of which PDFKit would not.
+    func testAddingKeepsTheProtection() throws {
+        let contents = EncryptedFixture.restricted.contents
+        let (model, undoManager, file) = try Fixtures.open(contents)
+        XCTAssertFalse(model.permits(.editing))
+        XCTAssertTrue(model.unlockPermissions(password: EncryptedFixture.permissionsPassword))
+        model.choose(.editing)
+        var info = model.documentInfo
+        info.title = "After"
+        Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
         let data = try saved(file)
-        XCTAssertEqual(data, contents)
+        XCTAssertTrue(data.starts(with: contents))
+        let reread = try XCTUnwrap(PDFDocument(data: data))
+        XCTAssertFalse(PasswordSettings(permissionsOf: reread).allowsEditing)
+        XCTAssertEqual(DocumentInfo(attributes: reread.documentAttributes ?? [:]).title, "After")
+        XCTAssertTrue(reread.unlock(withPassword: EncryptedFixture.permissionsPassword))
+        XCTAssertEqual(reread.permissionsStatus, .owner)
+    }
+
+    /// A file this app protected itself, which Quartz encrypts.
+    func testDocumentInfoIsAddedToFilesQuartzEncrypted() throws {
+        let document = Fixtures.document(pages: [{ _ in }])
+        document.documentAttributes = [PDFDocumentAttribute.titleAttribute: "Before"]
+        let settings = PasswordSettings(openPassword: "open", permissionsPassword: "owner")
+        let contents = try XCTUnwrap(PasswordProtection.protected(settings).savedData(of: document))
+        for password in ["open", "owner"] {
+            let (model, undoManager, file) = try Fixtures.open(contents)
+            XCTAssertTrue(model.unlock(password: password), password)
+            model.documentMode = .editing
+            var info = model.documentInfo
+            info.title = "After"
+            Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
+            let data = try saved(file)
+            XCTAssertTrue(data.starts(with: contents), password)
+            let reread = try XCTUnwrap(PDFDocument(data: data))
+            XCTAssertTrue(reread.unlock(withPassword: "open"))
+            XCTAssertEqual(DocumentInfo(attributes: reread.documentAttributes ?? [:]).title, "After", password)
+        }
+    }
+
+    func testAWrongPasswordAddsNothing() {
+        for fixture in EncryptedFixture.files {
+            XCTAssertNil(AppendedSave.data(appending: ["Title": "x"], to: fixture.contents, password: "wrong"), fixture.kind)
+        }
+    }
+
+    /// Strings are written in many ways, and all of them are encrypted anew.
+    func testStringsAreReadAsTheyAreWritten() throws {
+        let written = Data("<< /A (a\\(b\\)\\101\\n(c)\\\nd) /B [<41 4> 1 0 R] /C#28 /D % (no)\n /E () >>".utf8)
+        var strings: [Data] = []
+        let changed = try XCTUnwrap(PDFScanner.rewriting(written, string: { text, _ in strings.append(text); return Data("(x)".utf8) },
+                                                          reference: { reference, _ in Data("\(reference.number + 6) 0 R".utf8) }))
+        XCTAssertEqual(strings, [Data("a(b)A\n(c)d".utf8), Data([0x41, 0x40]), Data()])
+        XCTAssertEqual(String(decoding: changed, as: UTF8.self), "<< /A (x) /B [(x) 7 0 R] /C#28 /D % (no)\n /E (x) >>")
     }
 
     func testAnAppendedFileCanBeAppendedToAgain() throws {
@@ -155,14 +248,15 @@ final class AppendedSaveTests: XCTestCase {
 
     /// Bytes that do not hold together are refused rather than guessed at, and never crash.
     func testDamagedFilesAreRefused() {
-        for (_, contents) in fixtures {
+        let files = fixtures.map { ($1, "") } + EncryptedFixture.files.map { ($0.contents, $0.openPassword) }
+        for (contents, password) in files {
             for length in stride(from: 0, to: contents.count, by: 37) {
-                _ = AppendedSave.data(appending: ["Title": "x"], to: contents.prefix(length))
+                _ = AppendedSave.data(appending: ["Title": "x"], to: contents.prefix(length), password: password)
             }
             for place in stride(from: 9, to: contents.count, by: 11) {
                 var damaged = contents
                 damaged[place] = damaged[place] ^ 0x15
-                _ = AppendedSave.data(appending: ["Title": "x"], to: damaged)
+                _ = AppendedSave.data(appending: ["Title": "x"], to: damaged, password: password)
             }
         }
         XCTAssertNil(AppendedSave.data(appending: ["Title": "x"], to: Data("%PDF-1.7\nstartxref\n99999999999999999999\n%%EOF".utf8)))

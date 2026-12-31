@@ -15,9 +15,24 @@ struct PDFStructure {
     }
 
     /// A reference to an object: "4 0 R".
-    struct Reference: Equatable {
+    struct Reference: Hashable {
         let number: Int
         let generation: Int
+
+        init(number: Int, generation: Int) {
+            self.number = number
+            self.generation = generation
+        }
+
+        /// The reference a value is; nil for any other value.
+        init?(_ value: Data) {
+            var scanner = PDFScanner(value, at: 0)
+            guard let reference = scanner.reference() else { return nil }
+            self = reference
+        }
+
+        /// The reference as it is written in a file.
+        var written: Data { Data("\(number) \(generation) R".utf8) }
     }
 
     let bytes: Data
@@ -27,6 +42,8 @@ struct PDFStructure {
     private(set) var usesCrossReferenceStream = false
     /// Where the newest section starts.
     let newestSection: Int
+    /// How the file is encrypted; nil when it is not.
+    private(set) var encryption: PDFEncryption?
     /// The first number no object has.
     private(set) var firstUnusedNumber = 1
     private var places: [Int: Place] = [:]
@@ -34,7 +51,8 @@ struct PDFStructure {
     /// The largest number a file may give an object (ISO 32000, annex C).
     private static let largestObjectNumber = 8_388_607
 
-    init?(_ contents: Data) {
+    /// The password is one that opens the file: the open or the permissions password, or an empty one.
+    init?(_ contents: Data, password: String = "") {
         // Positions in the file are counted from zero, which a slice's are not.
         bytes = contents.startIndex == 0 ? contents : Data(contents)
         guard let start = Self.newestSection(in: bytes) else { return nil }
@@ -54,6 +72,19 @@ struct PDFStructure {
             }
             next = section.trailer.integer("Prev")
             if next == nil, section.trailer["Prev"] != nil { return nil }
+        }
+        // Known before any object is read, as an object stream may be encrypted.
+        if trailer["Encrypt"] != nil {
+            let dictionary = trailer.reference("Encrypt").flatMap { self.dictionary(of: $0) } ?? trailer.dictionary("Encrypt")
+            var identifier = Data()
+            if let written = trailer["ID"] {
+                var scanner = PDFScanner(written, at: 1)
+                guard written.first == UInt8(ascii: "["), let first = scanner.string() else { return nil }
+                identifier = first
+            }
+            guard let dictionary, let encryption = PDFEncryption(dictionary: dictionary, identifier: identifier,
+                                                                 password: password) else { return nil }
+            self.encryption = encryption
         }
         guard let size = trailer.integer("Size"), size <= Self.largestObjectNumber,
               let root = trailer.reference("Root"), dictionary(of: root) != nil else { return nil }
@@ -138,10 +169,50 @@ struct PDFStructure {
 
     // MARK: Objects
 
+    /// An object's value, and its content when it is a stream (as it was encoded, by a filter or not). In an
+    /// encrypted file both come decrypted.
+    func object(_ reference: Reference) -> (value: Data, stream: Data?)? {
+        guard var scanner = scanner(at: reference), let value = scanner.value() else { return nil }
+        // What is packed into an object stream is no stream, and was decrypted with it.
+        guard case let .inFile(offset, _) = places[reference.number] else { return (value, nil) }
+        var content: Data?
+        if value.starts(with: Data("<<".utf8)), scanner.keyword("stream") {
+            guard let stream = stream(at: offset, numbered: reference.number) else { return nil }
+            content = stream.content
+        }
+        guard let encryption else { return (value, content) }
+        return PDFScanner.rewriting(value, string: { text, _ in encryption.decrypted(string: text, of: reference).map(PDFScanner.literal) })
+            .map { ($0, content) }
+    }
+
     /// The dictionary an object is, or nil when it is missing or something else.
     func dictionary(of reference: Reference) -> PDFRawDictionary? {
-        guard var scanner = scanner(at: reference) else { return nil }
-        return scanner.dictionary()
+        guard let value = object(reference)?.value else { return nil }
+        return PDFRawDictionary(value)
+    }
+
+    /// A value, or what it refers to.
+    func resolved(_ value: Data?) -> Data? {
+        guard let value else { return nil }
+        return Reference(value).map { object($0)?.value } ?? value
+    }
+
+    /// The pages in their order, or nil when the page tree does not hold together.
+    func pages() -> [Reference]? {
+        guard let root = trailer.reference("Root"), let first = dictionary(of: root)?.reference("Pages") else { return nil }
+        var pages: [Reference] = []
+        var visited: Set<Int> = []
+        // What is still to look at, the next one last.
+        var pending = [first]
+        while let reference = pending.popLast() {
+            guard visited.insert(reference.number).inserted, let node = dictionary(of: reference) else { return nil }
+            guard node["Kids"] != nil else { pages.append(reference); continue }
+            guard let kids = resolved(node["Kids"]).flatMap(PDFScanner.elements) else { return nil }
+            let references = kids.compactMap(Reference.init)
+            guard references.count == kids.count else { return nil }
+            pending += references.reversed()
+        }
+        return pages
     }
 
     /// A scanner at the object's value.
@@ -153,10 +224,7 @@ struct PDFStructure {
             var scanner = PDFScanner(bytes, at: offset)
             return scanner.objectNumber() == reference ? scanner : nil
         case let .inStream(container, index):
-            guard reference.generation == 0, case let .inFile(offset, _) = places[container],
-                  let stream = stream(at: offset, numbered: container), stream.dictionary.name("Type") == "ObjStm",
-                  let first = stream.dictionary.integer("First"), let count = stream.dictionary.integer("N"),
-                  index < count, let content = decoded(stream) else { return nil }
+            guard reference.generation == 0, let (content, first, count) = unpacked(container), index < count else { return nil }
             // Pairs of number and position come before the objects.
             var pairs = PDFScanner(content, at: 0)
             for _ in 0..<index { guard pairs.integer() != nil, pairs.integer() != nil else { return nil } }
@@ -166,6 +234,21 @@ struct PDFStructure {
         case .free, nil:
             return nil
         }
+    }
+
+    /// The object streams decoded so far, as many objects are read out of each.
+    private final class Unpacked { var streams: [Int: (content: Data, first: Int, count: Int)] = [:] }
+    private let unpackedSoFar = Unpacked()
+
+    /// The content of an object stream, where its objects begin in it and how many there are.
+    private func unpacked(_ container: Int) -> (content: Data, first: Int, count: Int)? {
+        if let known = unpackedSoFar.streams[container] { return known }
+        guard case let .inFile(offset, _) = places[container],
+              let stream = stream(at: offset, numbered: container), stream.dictionary.name("Type") == "ObjStm",
+              let first = stream.dictionary.integer("First"), let count = stream.dictionary.integer("N"),
+              let content = decoded(stream) else { return nil }
+        unpackedSoFar.streams[container] = (content, first, count)
+        return (content, first, count)
     }
 
     private typealias Stream = (dictionary: PDFRawDictionary, content: Data)
@@ -182,7 +265,11 @@ struct PDFStructure {
         let start = scanner.position + 1
         guard let length = length(of: dictionary), length >= 0, length <= bytes.count - start else { return nil }
         var end = PDFScanner(bytes, at: start + length)
-        return end.keyword("endstream") ? (dictionary, bytes.subdata(in: start..<start + length)) : nil
+        guard end.keyword("endstream") else { return nil }
+        let content = bytes.subdata(in: start..<start + length)
+        // A cross-reference stream is never encrypted: it leads to what tells of the encryption.
+        guard let encryption, dictionary.name("Type") != "XRef" else { return (dictionary, content) }
+        return encryption.decrypted(stream: content, of: found).map { (dictionary, $0) }
     }
 
     /// A stream's /Length, which may be an object of its own.
@@ -276,11 +363,20 @@ struct PDFRawDictionary {
     /// The key without its slash and with its #xx read, the key as written, and the value as written.
     private(set) var entries: [(key: String, writtenKey: Data, value: Data)] = []
 
+    init() {}
+
+    /// The dictionary a value is; nil for any other value.
+    init?(_ value: Data) {
+        var scanner = PDFScanner(value, at: 0)
+        guard let dictionary = scanner.dictionary() else { return nil }
+        self = dictionary
+    }
+
     subscript(key: String) -> Data? { entries.last { $0.key == key }?.value }
 
-    /// Sets an entry, in the place it had. The key is one that needs no escaping.
-    mutating func set(_ key: String, to value: Data) {
-        let entry = (key, Data("/\(key)".utf8), value)
+    /// Sets an entry, in the place it had. `writtenKey` is needed for a key with characters to escape.
+    mutating func set(_ key: String, writtenKey: Data? = nil, to value: Data) {
+        let entry = (key, writtenKey ?? Data("/\(key)".utf8), value)
         let place = entries.firstIndex { $0.key == key }
         entries.removeAll { $0.key == key }
         entries.insert(entry, at: min(place ?? entries.count, entries.count))
@@ -306,6 +402,19 @@ struct PDFRawDictionary {
         return scanner.isAtEnd ? number : nil
     }
 
+    /// A whole number that may be negative.
+    func signedInteger(_ key: String) -> Int? { self[key].flatMap { Int(String(decoding: $0, as: UTF8.self)) } }
+
+    func string(_ key: String) -> Data? {
+        guard let value = self[key] else { return nil }
+        var scanner = PDFScanner(value, at: 0)
+        return scanner.string()
+    }
+
+    func dictionary(_ key: String) -> PDFRawDictionary? {
+        self[key].flatMap(PDFRawDictionary.init)
+    }
+
     func integers(_ key: String) -> [Int]? {
         guard let value = self[key], value.first == UInt8(ascii: "["), value.last == UInt8(ascii: "]") else { return nil }
         var scanner = PDFScanner(Data(value.dropFirst().dropLast()), at: 0)
@@ -319,10 +428,7 @@ struct PDFRawDictionary {
     }
 
     func reference(_ key: String) -> PDFStructure.Reference? {
-        guard let value = self[key] else { return nil }
-        var scanner = PDFScanner(value, at: 0)
-        guard let number = scanner.integer(), let generation = scanner.integer(), scanner.keyword("R") else { return nil }
-        return .init(number: number, generation: generation)
+        self[key].flatMap(PDFStructure.Reference.init)
     }
 
     /// A name, also one that is alone in an array, as a single filter may be written.
@@ -405,6 +511,13 @@ struct PDFScanner {
         return .init(number: number, generation: generation)
     }
 
+    /// A reference: "4 0 R".
+    mutating func reference() -> PDFStructure.Reference? {
+        let start = position
+        guard let number = integer(), let generation = integer(), keyword("R") else { position = start; return nil }
+        return .init(number: number, generation: generation)
+    }
+
     /// A name: with its #xx read, and as written.
     mutating func name() -> (key: String, written: Data)? {
         skipSpace()
@@ -479,15 +592,141 @@ struct PDFScanner {
             }
         default:
             // Two whole numbers and an R are one value, a reference.
-            if integer() != nil {
-                let afterNumber = position
-                if integer() == nil || !keyword("R") { position = afterNumber }
-            } else {
+            if reference() == nil, integer() == nil {
                 while !isAtBoundary { position += 1 }
                 guard position > start else { return nil }
             }
         }
         return bytes.subdata(in: start..<position)
+    }
+
+    /// The bytes a string stands for, written in parentheses or as hexadecimal digits.
+    mutating func string() -> Data? {
+        skipSpace()
+        let start = position
+        if byte == UInt8(ascii: "("), skipString() {
+            return Self.unescaped([UInt8](bytes[start + 1..<position - 1]))
+        }
+        position = start
+        guard byte == UInt8(ascii: "<"), !isNext("<<"),
+              let end = bytes[start...].firstIndex(of: UInt8(ascii: ">")) else { return nil }
+        position = end + 1
+        var digits = bytes[start + 1..<end].filter { !Self.space.contains($0) }.map(Self.hexDigit)
+        // A last digit that is missing counts as zero.
+        if !digits.count.isMultiple(of: 2) { digits.append(0) }
+        var result = Data()
+        for index in stride(from: 0, to: digits.count, by: 2) {
+            guard let high = digits[index], let low = digits[index + 1] else { return nil }
+            result.append(high << 4 | low)
+        }
+        return result
+    }
+
+    /// The characters between the parentheses, with what is written after a backslash read.
+    private static func unescaped(_ written: [UInt8]) -> Data {
+        var result = Data()
+        var index = 0
+        /// Passes over a line's end, which may be two characters.
+        func lineEnd() { index += written[index] == 0x0D && index + 1 < written.count && written[index + 1] == 0x0A ? 2 : 1 }
+        while index < written.count {
+            guard written[index] == UInt8(ascii: "\\") else {
+                // However a line ends in the string, it stands for a line feed.
+                if written[index] == 0x0D { result.append(0x0A); lineEnd() } else { result.append(written[index]); index += 1 }
+                continue
+            }
+            index += 1
+            guard index < written.count else { break }
+            switch written[index] {
+            case UInt8(ascii: "n"): result.append(0x0A)
+            case UInt8(ascii: "r"): result.append(0x0D)
+            case UInt8(ascii: "t"): result.append(0x09)
+            case UInt8(ascii: "b"): result.append(0x08)
+            case UInt8(ascii: "f"): result.append(0x0C)
+            case 0x0A, 0x0D:
+                // The string goes on in the next line.
+                lineEnd()
+                continue
+            case 0x30...0x37:
+                // Up to three octal digits.
+                var value = 0
+                let first = index
+                while index < written.count, index < first + 3, (0x30...0x37).contains(written[index]) {
+                    value = value * 8 + Int(written[index] - 0x30)
+                    index += 1
+                }
+                result.append(UInt8(truncatingIfNeeded: value))
+                continue
+            default: result.append(written[index])
+            }
+            index += 1
+        }
+        return result
+    }
+
+    /// The values in an array; nil for any other value.
+    static func elements(of array: Data) -> [Data]? {
+        var scanner = PDFScanner(array, at: 0)
+        guard scanner.byte == UInt8(ascii: "[") else { return nil }
+        scanner.position += 1
+        var elements: [Data] = []
+        while true {
+            scanner.skipSpace()
+            if scanner.byte == UInt8(ascii: "]") { return elements }
+            guard let value = scanner.value() else { return nil }
+            elements.append(value)
+        }
+    }
+
+    /// The value with every string in it, and every reference, also in arrays and dictionaries, replaced by
+    /// what the closures give for it, from what it says and how it is written. Nil when one of them gives nil.
+    static func rewriting(_ written: Data, string: (Data, _ written: Data) -> Data? = { $1 },
+                          reference: (PDFStructure.Reference, _ written: Data) -> Data? = { $1 }) -> Data? {
+        var scanner = PDFScanner(written, at: 0)
+        var result = Data()
+        while let byte = scanner.byte {
+            let start = scanner.position
+            /// The piece just read, as it is written.
+            var piece: Data { scanner.bytes.subdata(in: start..<min(scanner.position, scanner.bytes.count)) }
+            var replacement: Data?
+            switch byte {
+            case UInt8(ascii: "%"):
+                scanner.skipSpace()
+            case UInt8(ascii: "/"):
+                // Digits in a name are no number.
+                guard scanner.name() != nil else { return nil }
+            case UInt8(ascii: "<") where scanner.isNext("<<"):
+                scanner.position += 2
+            case UInt8(ascii: "("), UInt8(ascii: "<"):
+                guard let found = scanner.string(), let changed = string(found, piece) else { return nil }
+                replacement = changed
+            case _ where scanner.isAtBoundary:
+                scanner.position += 1
+            default:
+                // A number, a reference or a word.
+                if let found = scanner.reference() {
+                    guard let changed = reference(found, piece) else { return nil }
+                    replacement = changed
+                } else {
+                    while !scanner.isAtBoundary { scanner.position += 1 }
+                }
+            }
+            result += replacement ?? piece
+        }
+        return result
+    }
+
+    /// A PDF string of these bytes: readable where it is plain text, otherwise in hexadecimal digits.
+    static func literal(_ string: Data) -> Data {
+        guard string.allSatisfy({ (0x20...0x7E).contains($0) }) else {
+            return Data("<\(string.map(hexadecimal).joined())>".utf8)
+        }
+        let escaped = String(decoding: string, as: UTF8.self)
+            .replacing("\\", with: "\\\\").replacing("(", with: "\\(").replacing(")", with: "\\)")
+        return Data("(\(escaped))".utf8)
+    }
+
+    static func hexadecimal(_ byte: UInt8) -> String {
+        (byte < 16 ? "0" : "") + String(byte, radix: 16, uppercase: true)
     }
 
     /// Passes over a string in parentheses, which may hold others in pairs, and any after a backslash.

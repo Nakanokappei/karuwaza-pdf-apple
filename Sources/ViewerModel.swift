@@ -18,6 +18,9 @@ final class ViewerModel {
     @ObservationIgnored private(set) var permissionsAsOpened: PasswordSettings?
     /// A notice about how Save will keep the document's protection; see showProtectionNoticeIfNeeded.
     var protectionNotice: String?
+    /// A notice that Save will write the whole file anew; see showSavingNoticeIfNeeded.
+    var savingNotice: String?
+    private var savingNoticeWasShown = false
     /// A notice that the PDF is digitally signed; see showDigitalSignatureNoticeIfNeeded.
     var digitalSignatureNotice: String?
     /// What Save does about passwords; the window's file holds the same object.
@@ -367,6 +370,7 @@ final class ViewerModel {
         isLocked = false
         permissionsAsOpened = PasswordSettings(permissionsOf: document)
         rememberProtectionAsOpened(openPassword: password)
+        document.fileAsRead?.wasUnlocked(with: password)
         showOpeningNotices()
         loadBookmarks()
         return true
@@ -396,20 +400,28 @@ final class ViewerModel {
         showDigitalSignatureNoticeIfNeeded()
     }
 
-    /// Tells the person, once the window shows the pages, that Save will encrypt an AES-256
-    /// document with AES-128, the strongest kind Quartz can write, and when its protection will be
-    /// kept under a new permissions password. Called as the window appears and after the open
+    /// Tells the person, once the window shows the pages, that saving anything but
+    /// annotations and Document Info will encrypt an AES-256 document with AES-128, the strongest
+    /// kind Quartz can write, and when its protection will be kept under a new permissions password. Called as the window appears and after the open
     /// password: an alert asked for before the window is on screen never shows.
     func showProtectionNoticeIfNeeded() {
         // While the document is locked there is nothing to save yet; it is told after the password.
         guard passwordProtectionSetting.isAES256, !isLocked else { return }
-        let weakerEncryption = String(localized: "This PDF is encrypted with AES-256. When you save it, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write.")
+        let weakerEncryption = String(localized: "This PDF is encrypted with AES-256. When you save changes to anything but annotations and Document Info, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write.")
         protectionNotice = weakerEncryption
         // A new permissions password matters only when the file restricts something, and not
         // once the original was entered.
         guard let asOpened = passwordProtectionSetting.asOpened, asOpened.permissionsPassword == nil,
               asOpened.restrictsAnything else { return }
-        protectionNotice = weakerEncryption + "\n\n" + String(localized: "This PDF stays protected when you save, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save.")
+        protectionNotice = weakerEncryption + "\n\n" + String(localized: "This PDF then stays protected, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save.")
+    }
+
+    /// Tells the person, with the first change to annotations, when it cannot be added to this file: PDFKit
+    /// then writes the whole file anew. Said once, and not when another edit already leads to that.
+    func showSavingNoticeIfNeeded() {
+        guard !savingNoticeWasShown, let file = document.fileAsRead, !file.hasOtherChanges, !file.takesAnnotations else { return }
+        savingNoticeWasShown = true
+        savingNotice = String(localized: "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew. Page labels, attachments, layers and other information may be lost. To keep the original, save under another name.")
     }
 
     // MARK: - Bookmarks
@@ -1082,15 +1094,15 @@ final class ViewerModel {
     /// annotations, bookmarks, Document Info, Password Protection, Clear Form) comes through
     /// here. The undo usually makes the opposite edit through the same function, which
     /// registers its own undo in turn, so Redo walks forward again. Save takes every edit for one
-    /// that PDFKit has to write, except one that says it changes only Document Info.
-    func registerUndo(actionName: String, changesOnlyDocumentInfo: Bool = false,
+    /// that PDFKit has to write, except one that says Save adds it to the file (FileAsRead.swift).
+    func registerUndo(actionName: String, isAddedToFile: Bool = false,
                       _ undo: @escaping @MainActor (ViewerModel) -> Void) {
         undoManager?.registerUndo(withTarget: self) { model in
             // The undo manager runs undos on the main thread, where the window's edits are made.
             MainActor.assumeIsolated { undo(model) }
         }
         undoManager?.setActionName(actionName)
-        if !changesOnlyDocumentInfo { document.fileAsRead?.otherChangeWasMade() }
+        if !isAddedToFile { document.fileAsRead?.otherChangeWasMade() }
         revision += 1
     }
 

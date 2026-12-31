@@ -460,6 +460,7 @@ struct DocumentView: View {
             .noticeAlert("Digital Signature", message: Bindable(model).digitalSignatureNotice,
                          isOnTop: model.protectionNotice == nil)
             .noticeAlert("Page Edit Failed", message: Bindable(model).editFailure)
+            .noticeAlert("Saving Changes", message: Bindable(model).savingNotice)
             .noticeAlert("Link Not Opened", message: Bindable(model).linkNotice)
     }
 

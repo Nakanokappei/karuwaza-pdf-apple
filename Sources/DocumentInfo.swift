@@ -70,7 +70,7 @@ extension ViewerModel {
         guard !isLocked, modePermitsEditingDocument(), info != previous else { return }
         document.documentAttributes = info.applied(to: document.documentAttributes ?? [:])
         // Undo writes the previous fields back, and its own undo (Redo) writes these again.
-        registerUndo(actionName: String(localized: "Document Info"), changesOnlyDocumentInfo: true) {
+        registerUndo(actionName: String(localized: "Document Info"), isAddedToFile: true) {
             $0.setDocumentInfo(previous)
         }
     }
