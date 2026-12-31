@@ -20,6 +20,8 @@ struct AppendedSave {
     private var trailer: PDFRawDictionary
     /// The objects as they will be in the file, encrypted where it is.
     private var objects: [PDFStructure.Reference: Data] = [:]
+    /// The dictionaries added, as they are read: one object may be changed for several reasons.
+    private var dictionaries: [PDFStructure.Reference: PDFRawDictionary] = [:]
     private var nextNumber: Int
 
     init(to file: PDFStructure) {
@@ -39,6 +41,11 @@ struct AppendedSave {
         return save.setInformation(entries, at: time) ? save.data() : nil
     }
 
+    /// The dictionary an object is, as it will be in the file.
+    func dictionary(of reference: PDFStructure.Reference) -> PDFRawDictionary? {
+        dictionaries[reference] ?? file.dictionary(of: reference)
+    }
+
     /// A reference for an object the file does not have yet.
     mutating func newReference() -> PDFStructure.Reference {
         defer { nextNumber += 1 }
@@ -48,6 +55,7 @@ struct AppendedSave {
     /// Adds an object, or a new version of one. `stream` is its content, encoded as its dictionary says.
     /// False when it cannot be encrypted.
     mutating func set(_ reference: PDFStructure.Reference, to value: Data, stream: Data? = nil) -> Bool {
+        dictionaries[reference] = PDFRawDictionary(value)
         var (value, stream) = (value, stream)
         if let encryption = file.encryption {
             guard let encrypted = PDFScanner.rewriting(value, string: { text, _ in encryption.encrypted(string: text, of: reference).map(PDFScanner.literal) })
@@ -82,7 +90,7 @@ struct AppendedSave {
             trailer.set("Info", to: reference.written)
         }
         for (key, text) in entries.merging(["ModDate": Self.date(time)], uniquingKeysWith: { $1 }).sorted(by: { $0.key < $1.key }) {
-            information.set(key, to: PDFScanner.literal(Self.encoded(text)))
+            information.set(key, to: Self.text(text))
         }
         return set(reference, to: information.written)
     }
@@ -138,10 +146,21 @@ struct AppendedSave {
         return String(repeating: "0", count: max(0, width - digits.count)) + digits
     }
 
+    /// A text as it is written in a file.
+    static func text(_ text: String) -> Data { PDFScanner.literal(encoded(text)) }
+
     /// The bytes of a text: plain where every reader takes the characters alike, otherwise UTF-16.
     private static func encoded(_ text: String) -> Data {
         if text.utf8.allSatisfy({ (0x20...0x7E).contains($0) }) { return Data(text.utf8) }
         return Data(([0xFEFF] + Array(text.utf16)).flatMap { bigEndian(Int($0), count: 2) })
+    }
+
+    /// The text of a string in a file: UTF-16 or UTF-8 where it says so, and otherwise read as PDFKit and most
+    /// files have it, one byte for a character.
+    static func decoded(_ bytes: Data) -> String {
+        if bytes.starts(with: [0xFE, 0xFF]) || bytes.starts(with: [0xFF, 0xFE]) { return String(data: bytes, encoding: .utf16) ?? "" }
+        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) { return String(decoding: bytes.dropFirst(3), as: UTF8.self) }
+        return String(data: bytes, encoding: .windowsCP1252) ?? String(data: bytes, encoding: .isoLatin1) ?? ""
     }
 
     private static func date(_ time: Date) -> String {

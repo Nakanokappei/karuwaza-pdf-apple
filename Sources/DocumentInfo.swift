@@ -80,7 +80,7 @@ extension ViewerModel {
     /// file to lose anything from.
     func savingRewritesFile(with info: DocumentInfo) -> Bool {
         guard info != documentInfo, let file = document.fileAsRead else { return false }
-        return passwordProtection != .unchanged || !file.isKept(with: info)
+        return passwordProtection != .unchanged || !file.isKept(document, with: info)
     }
 
     /// A read-only attribute as text, or nil when the document does not say.

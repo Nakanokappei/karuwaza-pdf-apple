@@ -137,6 +137,11 @@ final class ViewerModel {
             permissionsAsOpened = PasswordSettings(permissionsOf: document)
             rememberProtectionAsOpened(openPassword: "")
         }
+        // Most is said with the edit already. Whatever was not foreseen is said once it has happened.
+        document.fileAsRead?.wasWrittenAnew = { [weak self] in
+            guard let self, !isTypingInFormField else { return }
+            showSavingNoticeIfNeeded { $0.obstacle(toSaving: self.document) }
+        }
     }
 
     /// Reads `revision` so views listing pages refresh after a page edit.
@@ -416,12 +421,17 @@ final class ViewerModel {
         protectionNotice = weakerEncryption + "\n\n" + String(localized: "This PDF then stays protected, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save.")
     }
 
-    /// Tells the person, with the first change to annotations, when it cannot be added to this file: PDFKit
+    /// Tells the person, with the first change that cannot be added to this file, that this is so: PDFKit
     /// then writes the whole file anew. Said once, and not when another edit already leads to that.
-    func showSavingNoticeIfNeeded() {
-        guard !savingNoticeWasShown, let file = document.fileAsRead, !file.hasOtherChanges, !file.takesAnnotations else { return }
+    func showSavingNoticeIfNeeded(_ obstacle: (FileAsRead) -> FileAsRead.Obstacle?) {
+        guard !savingNoticeWasShown, let file = document.fileAsRead, !file.hasOtherChanges, let obstacle = obstacle(file) else { return }
         savingNoticeWasShown = true
-        savingNotice = String(localized: "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew. Page labels, attachments, layers and other information may be lost. To keep the original, save under another name.")
+        let reason = switch obstacle {
+        case .structure: String(localized: "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew.")
+        case .removal: String(localized: "So that nothing you removed stays readable in the file, saving writes the whole file anew.")
+        case .insertedFields: String(localized: "The inserted pages have form fields, which cannot be added to this PDF, so saving writes the whole file anew.")
+        }
+        savingNotice = reason + "\n\n" + String(localized: "Page labels, attachments, layers and other information may be lost. To keep the original, save under another name.")
     }
 
     // MARK: - Bookmarks
@@ -1133,8 +1143,11 @@ final class ViewerModel {
         let scrolledTo: CGPoint? = if case .replace = edit { pageScrollOffset } else { nil }
         let findBefore = findResultsKept(through: edit)
         let pickedPages = selectedPageIndices.compactMap { document.page(at: $0) }
+        let replaced: [PageReplacement] = if case let .replace(replacements) = edit { replacements } else { [] }
+        document.fileAsRead?.pagesWillChange(in: document, replaced: replaced)
         let inverse = edit.apply(to: document)
-        registerUndo(actionName: actionName) { $0.apply(inverse, actionName: actionName) }
+        showSavingNoticeIfNeeded { $0.obstacle(toPagesOf: document) }
+        registerUndo(actionName: actionName, isAddedToFile: true) { $0.apply(inverse, actionName: actionName) }
         // Picked pages stay picked under their new numbers; those removed are no longer picked.
         switch edit {
         case .rotate, .replace: break

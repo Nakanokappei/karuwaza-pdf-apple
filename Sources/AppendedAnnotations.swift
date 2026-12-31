@@ -4,7 +4,9 @@ import PDFKit
 
 /// What was done to the annotations of one page since the file was read.
 struct PageAnnotationChanges {
+    /// The number of the page in the document as it is now, and in the file.
     let pageIndex: Int
+    let placeInFile: Int
     /// The corner of the page's media box in the file.
     let corner: CGPoint
     /// The annotations the page has now: the place each had in the file, or nil for one that was added.
@@ -60,20 +62,18 @@ enum AppendedAnnotations {
     }
 
     /// Adds the changes. `now` is what PDFKit writes for the document as it is; `before`, by page index, what it
-    /// writes for the pages as they were read where annotations were changed in place. False when an annotation
-    /// cannot be found again in one of the files.
+    /// writes for the pages as they were read where annotations were changed in place. `pages` are the pages in the
+    /// file, in the order of the document. False when an annotation cannot be found again in one of the files.
     static func add(_ changes: [PageAnnotationChanges], from now: (structure: PDFStructure, document: PDFDocument),
-                    before: [Int: WrittenPage], to save: inout AppendedSave) -> Bool {
-        guard let pages = save.file.pages(), let nowPages = now.structure.pages(), pages.count == nowPages.count,
+                    before: [Int: WrittenPage], pages: [PDFStructure.Reference], with copier: inout ObjectCopier, to save: inout AppendedSave) -> Bool {
+        guard let nowPages = now.structure.pages(), pages.count == nowPages.count,
               pages.count == now.document.pageCount else { return false }
-        var copier = ObjectCopier(source: now.structure)
-        for (nowPage, page) in zip(nowPages, pages) { copier.copies[nowPage] = page }
 
         // First every annotation of these pages gets its reference, as they may lead to each other.
         var pagesToWrite: [(change: PageAnnotationChanges, page: PDFRawDictionary, inFile: [Data], now: [Data], references: [Int: PDFStructure.Reference])] = []
         for change in changes {
             let index = change.pageIndex
-            guard let page = save.file.dictionary(of: pages[index]), let inFile = annotations(of: page, in: save.file),
+            guard let page = save.dictionary(of: pages[index]), let inFile = annotations(of: page, in: save.file),
                   let nowPage = now.structure.dictionary(of: nowPages[index]),
                   let nowAnnotations = annotations(of: nowPage, in: now.structure), nowAnnotations.count == change.now.count,
                   change.now.compactMap({ $0 }).allSatisfy({ $0 < inFile.count }),
@@ -185,7 +185,7 @@ enum AppendedAnnotations {
             result.set("Annots", to: Data("[".utf8) + Data(list.joined(separator: Data(" ".utf8))) + Data("]".utf8))
             guard save.set(pages[index], to: result.written) else { return false }
         }
-        return copier.finish(&save)
+        return true
     }
 
     /// Whether every annotation PDFKit read from the file has its place there, so that changes can be added.
@@ -209,8 +209,8 @@ enum AppendedAnnotations {
         guard let numbers = PDFScanner.elements(of: coordinates)?.map({ Double(String(decoding: $0, as: UTF8.self)) }),
               !numbers.contains(nil) else { return nil }
         let moved = numbers.enumerated().map { index, number in
-            // Rounded to what PDFKit itself writes, and never as an exponent, which PDF does not have.
-            String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), number! + (index.isMultiple(of: 2) ? offset.x : offset.y))
+            // Rounded to what PDFKit itself writes.
+            PDFScanner.number(number! + (index.isMultiple(of: 2) ? offset.x : offset.y))
         }
         return Data("[\(moved.joined(separator: " "))]".utf8)
     }
@@ -278,7 +278,7 @@ private final class Spelling {
 }
 
 /// Copies values of one PDF into another together with all the objects they refer to.
-private struct ObjectCopier {
+struct ObjectCopier {
     let source: PDFStructure
     /// The references that stand in the file for those of the source. An object is copied once.
     var copies: [PDFStructure.Reference: PDFStructure.Reference] = [:]
@@ -299,7 +299,7 @@ private struct ObjectCopier {
     }
 
     /// Copies the objects referred to, and those that they refer to. False when one leads out of the
-    /// annotations into the document as a whole.
+    /// pages into the document as a whole.
     mutating func finish(_ save: inout AppendedSave) -> Bool {
         while let reference = pending.popLast() {
             guard let object = source.object(reference), let new = copies[reference] else { return false }

@@ -194,6 +194,8 @@ struct DocumentView: View {
     /// The person changed the document, which Save then has to write.
     private func documentChanged() {
         shownFile.unsavedChanges.wereMade()
+        // PDFKit puts what is filled into a form into the document by itself, so it is looked at here.
+        model.showSavingNoticeForForm()
         // A change that cannot be saved must not go without a word, also after Not Now.
         if file.isUnreadable { fileChangedElsewhere() }
     }

@@ -222,9 +222,8 @@ final class AppendedSaveTests: XCTestCase {
         let reread = try XCTUnwrap(PDFDocument(data: data))
         XCTAssertEqual(reread.page(at: 0)?.rotation, 90)
         XCTAssertEqual(DocumentInfo(attributes: reread.documentAttributes ?? [:]).title, "After")
-        // What this save loses today. Once page edits are appended too, this has to go.
         let missing = try InformationFixture.missing(in: data)
-        XCTAssertFalse(missing.isEmpty, "Page edits keep the information now: check that it is all there instead")
+        XCTAssertEqual(missing, [])
     }
 
     /// PDFKit puts typing in a form field into the document by itself, without the app's edits.

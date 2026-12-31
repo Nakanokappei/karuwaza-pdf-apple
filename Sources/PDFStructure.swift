@@ -518,6 +518,9 @@ struct PDFScanner {
         return .init(number: number, generation: generation)
     }
 
+    /// A number as it is written in a file: never with an exponent, which PDF does not have.
+    static func number(_ value: CGFloat) -> String { String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), value) }
+
     /// A name: with its #xx read, and as written.
     mutating func name() -> (key: String, written: Data)? {
         skipSpace()

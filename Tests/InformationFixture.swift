@@ -50,6 +50,11 @@ enum InformationFixture {
             + "/ID [<11111111111111111111111111111111> <22222222222222222222222222222222>]")
     }
 
+    /// The file with its form field on no page.
+    static var withoutForm: Data {
+        Fixtures.handWrittenPDF(objects: objects.map { $0.replacingOccurrences(of: "8 0 R 15 0 R]", with: "8 0 R]") }, trailer: "/Info 4 0 R")
+    }
+
     /// The same file with a compressed cross-reference stream, and the information dictionary inside
     /// an object stream, as most apps write files today.
     static var withStreams: Data {

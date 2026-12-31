@@ -115,7 +115,7 @@ extension ViewerModel {
             editFailure = String(localized: "The areas could not be blacked out.")
             return
         }
-        replacePages(redrawn, for: sources.map(\.page), actionName: String(localized: "Black Out"))
+        replacePages(redrawn, for: sources.map(\.page), removesContent: true, actionName: String(localized: "Black Out"))
     }
 }
 

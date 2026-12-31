@@ -2968,12 +2968,42 @@
         }
       }
     },
-    "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew. Page labels, attachments, layers and other information may be lost. To keep the original, save under another name." : {
+    "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このPDFの構造では変更を元のファイルに足せないため、保存するとファイル全体を書き直します。ページラベル、添付ファイル、レイヤーなどの情報が失われることがあります。元のファイルを残すには、別の名前で保存してください。"
+            "value" : "このPDFの構造では変更を元のファイルに足せないため、保存するとファイル全体を書き直します。"
+          }
+        }
+      }
+    },
+    "So that nothing you removed stays readable in the file, saving writes the whole file anew." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り除いたものがファイルの中に読める形で残らないよう、保存するとファイル全体を書き直します。"
+          }
+        }
+      }
+    },
+    "The inserted pages have form fields, which cannot be added to this PDF, so saving writes the whole file anew." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挿入したページにフォームの入力欄があり、このPDFには足せないため、保存するとファイル全体を書き直します。"
+          }
+        }
+      }
+    },
+    "Page labels, attachments, layers and other information may be lost. To keep the original, save under another name." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページラベル、添付ファイル、レイヤーなどの情報が失われることがあります。元のファイルを残すには、別の名前で保存してください。"
           }
         }
       }
