@@ -53,6 +53,9 @@ targets:
             CFBundleTypeRole: Editor
             LSHandlerRank: Alternate
             LSItemContentTypes: [com.adobe.pdf]
+            # The icon of PDFs in the Finder while this app is their default (Sources/DocumentIcon.icns): the fan
+            # of the app icon on a page. iOS ignores it.
+            CFBundleTypeIconFile: DocumentIcon
             # The Mac's document class (TabbedWindow.swift); iOS ignores it.
             NSDocumentClass: TabbedDocument
         # Pages dragged into another order in the sidebar's thumbnails (ThumbnailList.swift), and files dragged
