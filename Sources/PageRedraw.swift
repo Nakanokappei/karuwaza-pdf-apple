@@ -17,6 +17,37 @@ enum PageRedraw {
         let page: PDFPage
         /// The page as written in the file; see fileDrawings(of:).
         let drawing: CGPDFPage
+        /// How far the drawing has to be moved to lie where the page has it. PDFKit puts the corner
+        /// of the media box at (0, 0) when it writes a page, and moves the content along.
+        let offset: CGVector
+
+        /// A page with its drawing in the bytes PDFKit wrote. Turning and cropping do not matter:
+        /// both are left to the page, and its drawing is the whole of it, unturned.
+        init(page: PDFPage, drawing: CGPDFPage) {
+            self.page = page
+            self.drawing = drawing
+            let corner = page.bounds(for: .mediaBox).origin, writtenCorner = drawing.getBoxRect(.mediaBox).origin
+            offset = CGVector(dx: corner.x - writtenCorner.x, dy: corner.y - writtenCorner.y)
+        }
+
+        /// A page drawn from PDFKit's own reading of it, for when the written bytes cannot be read.
+        /// Nothing was written, so nothing was moved, whatever box the page has been given since.
+        init?(asReadByPDFKit page: PDFPage) {
+            guard let drawing = page.pageRef else { return nil }
+            self.page = page
+            self.drawing = drawing
+            offset = .zero
+        }
+
+        /// Draws the page's content where it is in the page's own space. Draw it with this, never
+        /// with drawPDFPage(drawing): on a page whose media box does not start at (0, 0) the content
+        /// would be shifted against everything added to it, and Black Out would miss what it hides.
+        func draw(in context: CGContext) {
+            context.saveGState()
+            context.translateBy(x: offset.dx, y: offset.dy)
+            context.drawPDFPage(drawing)
+            context.restoreGState()
+        }
     }
 
     /// The pages swapped in by a redraw, with the document they come from.
@@ -126,7 +157,8 @@ enum PageRedraw {
         pages.compactMap { page in
             // The page as written in the file (pages there count from 1), or PDFKit's if that cannot be read.
             let index = document.index(for: page)
-            guard index != NSNotFound, let drawing = fileDrawings?.page(at: index + 1) ?? page.pageRef else { return nil }
+            guard index != NSNotFound else { return nil }
+            guard let drawing = fileDrawings?.page(at: index + 1) else { return Source(asReadByPDFKit: page) }
             return Source(page: page, drawing: drawing)
         }
     }
@@ -139,7 +171,7 @@ enum PageRedraw {
         // A copy, because a page belongs to one document at a time.
         let alone = PDFDocument()
         if let copy = page.copy() as? PDFPage { alone.insert(copy, at: 0) }
-        guard let drawing = fileDrawings(of: alone)?.page(at: 1) ?? page.pageRef else { return nil }
+        guard let drawing = fileDrawings(of: alone)?.page(at: 1) else { return Source(asReadByPDFKit: page) }
         return Source(page: page, drawing: drawing)
     }
 
@@ -250,8 +282,13 @@ extension PDFDocument {
 
 extension ViewerModel {
     /// Swaps redrawn pages in where their originals are, as one undo step. Bookmarks and links
-    /// that led to an original lead to its copy.
-    func replacePages(_ redrawn: PageRedraw.Result, for originals: [PDFPage], actionName: String) {
+    /// that led to an original lead to its copy. `removesContent` says that something of the originals
+    /// must be gone from the saved file, as Black Out needs.
+    func replacePages(_ redrawn: PageRedraw.Result, for originals: [PDFPage], removesContent: Bool = false, actionName: String) {
+        if removesContent, permitsChangingPages() {
+            showSavingNoticeIfNeeded { _ in .removal }
+            document.fileAsRead?.otherChangeWasMade()
+        }
         document.keepAlive(redrawn.holder)
         apply(.replace(zip(originals, redrawn.pages).map { PageReplacement(old: $0, new: $1) }), actionName: actionName)
     }

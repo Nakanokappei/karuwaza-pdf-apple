@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Saving Changes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "変更の保存"
+          }
+        }
+      }
+    },
+    "Saving this change writes the whole file anew." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この変更を保存すると、ファイル全体が書き直されます。"
+          }
+        }
+      }
+    },
     "There are no other PDFs in this folder." : {
       "localizations" : {
         "ja" : {
@@ -763,7 +783,6 @@
         }
       }
     },
-
     "%lld Chosen…" : {
       "localizations" : {
         "ja" : {
@@ -1004,32 +1023,22 @@
         }
       }
     },
-    "If you save this PDF here, it loses the following, which Karuwaza PDF cannot keep:" : {
+    "The saved file loses the following, which Karuwaza PDF cannot keep:" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このPDFをここで保存すると、Karuwaza PDFでは残せない次のデータが失われます。"
+            "value" : "保存したファイルからは、Karuwaza PDFでは残せない次のデータが失われます。"
           }
         }
       }
     },
-    "Keep a copy of the original file if you need them." : {
+    "To keep the original, save under another name." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "必要な場合は、元のファイルのコピーを残しておいてください。"
-          }
-        }
-      }
-    },
-    "Some Data Is Lost by Saving" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存すると失われるデータがあります"
+            "value" : "元のファイルを残すには、別の名前で保存してください。"
           }
         }
       }
@@ -3597,6 +3606,46 @@
         }
       }
     },
+    "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このPDFの構造では変更を元のファイルに足せないため、保存するとファイル全体を書き直します。"
+          }
+        }
+      }
+    },
+    "So that nothing you removed stays readable in the file, saving writes the whole file anew." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取り除いたものがファイルの中に読める形で残らないよう、保存するとファイル全体を書き直します。"
+          }
+        }
+      }
+    },
+    "The inserted pages have form fields, which cannot be added to this PDF, so saving writes the whole file anew." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挿入したページにフォームの入力欄があり、このPDFには足せないため、保存するとファイル全体を書き直します。"
+          }
+        }
+      }
+    },
+    "Page labels, attachments, layers and other information may be lost." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページラベル、添付ファイル、レイヤーなどの情報が失われることがあります。"
+          }
+        }
+      }
+    },
     "Page Edit Failed" : {
       "localizations" : {
         "ja" : {
@@ -4574,17 +4623,17 @@
         }
       }
     },
-    "This PDF is encrypted with AES-256. When you save it, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write." : {
+    "This PDF is encrypted with AES-256. When a change makes saving write the whole file anew, such as deleting a page, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この PDF は AES-256 で暗号化されています。保存すると、暗号化の方式が AES-128 に変わります。AES-256 より弱い方式ですが、Karuwaza PDF で書き込める中では最も強いものです。"
+            "value" : "このPDFはAES-256で暗号化されています。ページの削除など、ファイル全体が書き直される変更を保存すると、暗号化がAES-128に変わります。AES-128はAES-256より弱いものの、Karuwaza PDFで書き込める最も強い方式です。"
           }
         }
       }
     },
-    "This PDF stays protected when you save, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save." : {
+    "This PDF then stays protected, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {

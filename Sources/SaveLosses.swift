@@ -1,10 +1,11 @@
 import PDFKit
 
-// What a save leaves out. PDFKit writes the whole file again on every save, with only what it knows of; the
-// rest is gone without a word (tried on macOS and iOS with a file that has all of these). The window says so
-// as it opens such a file, while the file is still whole.
+// What is left out when the whole file is written anew. Most changes are added to the file, which keeps all of it
+// (FileAsRead.swift). Where that cannot be done PDFKit writes it with only what it knows of, and the rest is gone
+// without a word (tried on macOS and iOS with a file that has all of these). So the notice that a change leads to
+// that names what this file has.
 
-/// Something in a PDF that is not in it any more once it is saved here.
+/// Something in a PDF that is not in it any more once PDFKit has written it.
 enum SaveLoss: CaseIterable {
     case attachedFiles, scripts, layers, multimedia, xfaForm, pageLabels, readingDirection, accessibilityTags, conformance, otherAppsData
 
@@ -103,13 +104,11 @@ enum SaveLoss: CaseIterable {
 }
 
 extension ViewerModel {
-    /// Tells the person, once the window shows the pages, what of this PDF would be lost by saving it here.
-    /// Called with the other notices about the file as it was opened.
-    func showSaveLossNoticeIfNeeded() {
-        let losses = SaveLoss.all(in: document)
-        guard !losses.isEmpty else { return }
-        saveLossNotice = String(localized: "If you save this PDF here, it loses the following, which Karuwaza PDF cannot keep:")
-            + "\n\n" + losses.map { "• \($0.name)" }.joined(separator: "\n") + "\n\n"
-            + String(localized: "Keep a copy of the original file if you need them.")
+    /// Says what the file loses when it is written anew. For a file with nothing that is looked for, it stays with
+    /// what may be lost, as there is more that PDFKit does not know.
+    var lossesOfWritingAnew: String {
+        guard !saveLosses.isEmpty else { return String(localized: "Page labels, attachments, layers and other information may be lost.") }
+        return String(localized: "The saved file loses the following, which Karuwaza PDF cannot keep:")
+            + "\n\n" + saveLosses.map { "• \($0.name)" }.joined(separator: "\n")
     }
 }

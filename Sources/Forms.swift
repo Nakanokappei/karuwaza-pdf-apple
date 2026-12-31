@@ -55,7 +55,8 @@ extension ViewerModel {
     /// Registers the undo that restores the given values, whose own undo clears the form again.
     /// The pages are redrawn here too, so both the clearing and every undo or redo show at once.
     private func registerUndoOfClearForm(restoring values: [FieldValue]) {
-        registerUndo(actionName: String(localized: "Clear Form")) { model in
+        showSavingNoticeForForm()
+        registerUndo(actionName: String(localized: "Clear Form"), isAddedToFile: true) { model in
             let clearedValues = values.map { FieldValue(of: $0.widget) }
             // Radio buttons share one field value, so turning one off after its sibling went
             // on would switch the sibling off too: put back every off state first.
@@ -65,6 +66,13 @@ extension ViewerModel {
             model.registerUndoOfClearForm(restoring: clearedValues)
         }
         redrawPages(of: values.map(\.widget))
+    }
+
+    /// Tells the person when Save cannot add what is in the form to the file. Not while they type: the
+    /// notice would take them out of the field, and an emptied field is often about to be filled again.
+    func showSavingNoticeForForm() {
+        guard canFillForms, !isTypingInFormField, hasFormFields else { return }
+        showSavingNoticeIfNeeded { $0.obstacle(toFormOf: document) }
     }
 
     /// Text, check box, radio button and choice widgets the person can fill, on every page.

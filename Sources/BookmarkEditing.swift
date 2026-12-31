@@ -254,8 +254,11 @@ extension ViewerModel {
     /// Applies a bookmark edit and registers its inverse, so Undo and Redo walk back and forth,
     /// then reads the bookmarks again for the list.
     func applyBookmarkEdit(_ edit: BookmarkEdit, actionName: String) {
-        guard modePermits(edit), let inverse = edit.apply(to: self) else { return }
-        registerUndo(actionName: actionName) { $0.applyBookmarkEdit(inverse, actionName: actionName) }
+        guard modePermits(edit) else { return }
+        document.fileAsRead?.bookmarksWillChange(in: document)
+        guard let inverse = edit.apply(to: self) else { return }
+        showSavingNoticeIfNeeded { $0.takesBookmarks ? nil : .structure }
+        registerUndo(actionName: actionName, isAddedToFile: true) { $0.applyBookmarkEdit(inverse, actionName: actionName) }
         loadBookmarks()
     }
 }

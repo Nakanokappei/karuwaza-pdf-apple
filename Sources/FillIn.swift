@@ -297,9 +297,7 @@ extension ViewerModel {
         // Quartz writes the page's drawing out flat, so many marks on one page, each drawing it
         // again, do not end up inside one another.
         guard let source = PageRedraw.source(of: page), let redrawn = PageRedraw.redraw([source], drawing: { source, context in
-            context.saveGState()
-            context.drawPDFPage(source.drawing)
-            context.restoreGState()
+            source.draw(in: context)
             drawing(context)
         }) else {
             editFailure = failure

@@ -383,6 +383,13 @@ struct PasswordProtectionSheet: View {
                             }
                         }
                     }
+                    // Said before it is set, while the protection can still be left as it is.
+                    if model.document.fileAsRead != nil {
+                        Section {
+                            Text(String(localized: "Saving this change writes the whole file anew.") + "\n\n" + model.lossesOfWritingAnew)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
             .formStyle(.grouped)
