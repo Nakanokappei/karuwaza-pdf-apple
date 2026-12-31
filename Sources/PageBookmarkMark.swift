@@ -61,27 +61,50 @@ struct PageBookmarkMarks: View {
         // Scrolling, zooming and page edits move the pages under the view; read their places again.
         let _ = model.revision
         let _ = model.scrollPosition
+        let pagesArea = model.areaBesideScrollBars ?? .zero
         GeometryReader { geometry in
             ForEach(Array(model.pageIndicesInView), id: \.self) { index in
-                if let area = clickArea(onPageAt: index) {
+                if let area = clickArea(onPageAt: index, besideBarsIn: pagesArea, viewWidth: geometry.size.width) {
                     PageBookmarkMark(model: model, pageIndex: index, symbolSize: 22)
                         // A mark partly scrolled out must not take clicks meant for the bar beside
                         // the pages; the layout rounds, so a point or two over still counts as in.
-                        .allowsHitTesting(CGRect(origin: .zero, size: geometry.size).insetBy(dx: -2, dy: -2).contains(area))
+                        .allowsHitTesting(pagesArea.insetBy(dx: -2, dy: -2).contains(area))
                         .position(x: area.midX, y: area.midY)
                 }
             }
         }
-        // SwiftUI draws past a view's edges; keep marks scrolled out of sight off the bars.
-        .clipped()
+        // SwiftUI draws past a view's edges; keep marks scrolled out of sight off the bars, the
+        // scroll bars included.
+        .clipShape(Path(pagesArea))
     }
 
     /// The mark's area in view coordinates, in the page's top right corner as it is shown, which
-    /// for a turned page is another corner of its own space.
-    private func clickArea(onPageAt index: Int) -> CGRect? {
+    /// for a turned page is another corner of its own space. Where that corner lies under the
+    /// scroll bar, as on a page a little wider than the view, the mark hangs beside the bar. It
+    /// moves in by the bar's width at most: a corner scrolled further out takes its mark along.
+    private func clickArea(onPageAt index: Int, besideBarsIn pagesArea: CGRect, viewWidth: CGFloat) -> CGRect? {
         guard let page = model.document.page(at: index),
               let frame = model.viewRect(of: page.shownArea, on: page) else { return nil }
         let side = PageBookmarkMark.clickArea
-        return CGRect(x: frame.maxX - side, y: frame.minY, width: side, height: side)
+        let barWidth = max(0, viewWidth - pagesArea.maxX)
+        let widthUnderBar = min(max(0, frame.maxX - pagesArea.maxX), barWidth)
+        return CGRect(x: frame.maxX - widthUnderBar - side, y: frame.minY, width: side, height: side)
+    }
+}
+
+extension ViewerModel {
+    /// The part of the page view that shows pages, in the view's coordinates (top-left origin):
+    /// all of it but the scroll bars that take up room of their own. Bars that only appear over
+    /// the pages while scrolling take none. Nil while there is no page view.
+    fileprivate var areaBesideScrollBars: CGRect? {
+        guard let view = pdfView else { return nil }
+        #if os(macOS)
+        guard let clipView = view.documentView?.enclosingScrollView?.contentView else { return view.bounds }
+        let area = view.convert(clipView.bounds, from: clipView).intersection(view.bounds)
+        return view.isFlipped ? area : CGRect(x: area.minX, y: view.bounds.height - area.maxY,
+                                              width: area.width, height: area.height)
+        #else
+        return CGRect(origin: .zero, size: view.bounds.size)
+        #endif
     }
 }
