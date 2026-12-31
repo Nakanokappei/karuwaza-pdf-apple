@@ -6639,6 +6639,76 @@
         }
       }
     },
+    "Ink and Pressure" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朱肉と押し方"
+          }
+        }
+      }
+    },
+    "Ink Amount" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朱肉の量"
+          }
+        }
+      }
+    },
+    "Pressure" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押す強さ"
+          }
+        }
+      }
+    },
+    "Lean: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押しの偏り: %@"
+          }
+        }
+      }
+    },
+    "Direction: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向き: %@"
+          }
+        }
+      }
+    },
+    "Use the Texture’s Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質感の設定に戻す"
+          }
+        }
+      }
+    },
+    "Drag toward the side that is pressed harder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "強く押す側へドラッグします。"
+          }
+        }
+      }
+    },
     "Add Stamp" : {
       "localizations" : {
         "ja" : {

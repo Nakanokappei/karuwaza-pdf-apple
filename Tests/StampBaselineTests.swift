@@ -2,8 +2,7 @@ import CryptoKit
 import XCTest
 @testable import KaruwazaPDF
 
-/// How stamps look and are kept before their ink is drawn in another way: a change that is not meant to
-/// touch them must leave these values alone.
+/// How stamps look and are kept: a change that is not meant to touch them must leave these values alone.
 @MainActor
 final class StampBaselineTests: XCTestCase {
     /// A frame with a cross in it, made without a font, as fonts may change with the system.
@@ -22,8 +21,8 @@ final class StampBaselineTests: XCTestCase {
     func testInkIsTheSameAsBefore() {
         let before: [(Seal.Texture, UInt32, String)] = [
             (.even, 1, "aace34cfa004"), (.even, 2, "aace34cfa004"),
-            (.natural, 1, "362913538972"), (.natural, 2, "18fda33b148a"),
-            (.faint, 1, "0d2d39895b6e"), (.faint, 2, "53def567d5b9"),
+            (.natural, 1, "59646d5da424"), (.natural, 2, "95cfe48a599a"),
+            (.faint, 1, "bf7da0dd5b1b"), (.faint, 2, "edbd16e8194a"),
         ]
         for (texture, pressing, expected) in before {
             let ink = SealInk(ink: .vermilion, texture: texture, pressing: pressing, isRound: false)

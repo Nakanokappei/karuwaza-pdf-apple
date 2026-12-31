@@ -346,12 +346,17 @@ struct SealSheet: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Texture").font(.subheadline)
-                Picker("Texture", selection: seal.texture) {
+                // Another texture brings its own ink and pressure along.
+                Picker("Texture", selection: Binding(get: { seal.wrappedValue.texture }, set: {
+                    seal.wrappedValue.texture = $0
+                    seal.wrappedValue.inkPress = nil
+                })) {
                     ForEach(Seal.Texture.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
             }
+            InkPressSettings(seal: seal)
         }
         // In steps of a millimeter, or a twentieth of an inch.
         UnitStepper(title: "Size: \(lengthUnit.description(ofMillimeters: seal.wrappedValue.size))", value: seal.size,
