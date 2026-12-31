@@ -75,7 +75,8 @@ class LinkCheckingPDFView: PDFView {
     #if os(macOS)
     /// A click on a form field outside Viewing does nothing: the form is filled in Viewing only
     /// (DocumentMode.swift), and PDFKit has no switch to stop it, so the click never reaches it.
-    /// A click on the tab of an arrow sticky note goes to its arrow.
+    /// A click on the tab of an arrow sticky note goes to its arrow, and one on an annotation that
+    /// can be changed selects it.
     override func mouseDown(with event: NSEvent) {
         if let model, let tab = model.pressableTab(at: convert(event.locationInWindow, from: nil), in: self) {
             window?.makeFirstResponder(self)
@@ -86,7 +87,29 @@ class LinkCheckingPDFView: PDFView {
             window?.makeFirstResponder(self)
             return
         }
+        let point = convert(event.locationInWindow, from: nil)
+        if let model, let placed = model.annotationToSelectWithClick(
+            atView: CGPoint(x: point.x, y: isFlipped ? point.y : bounds.height - point.y)), isClick(event) {
+            clearSelection()
+            window?.makeFirstResponder(self)
+            model.selectWithClick(placed)
+            return
+        }
         super.mouseDown(with: event)
+    }
+
+    /// Whether the button pressed goes up again on the spot. Otherwise the drag is given back to
+    /// AppKit: text inside a shape or under a mark is selected by dragging over it, as elsewhere.
+    private func isClick(_ press: NSEvent) -> Bool {
+        while let next = window?.nextEvent(matching: [.leftMouseUp, .leftMouseDragged]) {
+            if next.type == .leftMouseUp { return true }
+            let start = press.locationInWindow, now = next.locationInWindow
+            if hypot(now.x - start.x, now.y - start.y) > 3 {
+                NSApp.postEvent(next, atStart: true)
+                return false
+            }
+        }
+        return false
     }
     #endif
 

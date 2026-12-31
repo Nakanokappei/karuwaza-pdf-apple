@@ -613,8 +613,8 @@ extension ViewerModel {
     func addDrawing(from viewPoints: [CGPoint]) {
         // Drawing on the pages takes the keyboard there, as a click on the page view does. The
         // drawing layer over the pages moves no first responder, so the Delete key went on to the
-        // thumbnails clicked before and deleted the page drawn on. Nothing is selected after
-        // drawing, so the key now deletes nothing.
+        // thumbnails clicked before and deleted the page drawn on. Now it deletes what was drawn,
+        // which stays selected (`selectPlaced`).
         returnKeysToPages()
         guard let first = viewPoints.first, let (page, start) = pagePoint(fromView: first) else { return }
         let points = viewPoints.compactMap { pagePoint(fromView: $0, on: page) }
@@ -666,8 +666,9 @@ extension ViewerModel {
         }
         annotation.modificationDate = Date()
         // A refused note has nothing to write into, so its text is not asked for.
-        guard apply(.add([PlacedAnnotation(annotation: annotation, page: page)]),
-                    actionName: annotationTool.localizedName) else { return }
+        let placed = PlacedAnnotation(annotation: annotation, page: page)
+        guard apply(.add([placed]), actionName: annotationTool.localizedName) else { return }
+        selectPlaced(placed)
         // A new note asks for its text right away; then the person is back to reading.
         if annotationTool == .note {
             annotationTool = .selectText
@@ -718,6 +719,7 @@ extension ViewerModel {
             placed.append(PlacedAnnotation(annotation: popup, page: page))
         }
         apply(.remove(placed), actionName: String(localized: "Delete Comment"))
+        returnToSelectText()
     }
 
     /// The pop-up on the page that belongs to a comment, if any.
@@ -883,6 +885,36 @@ extension ViewerModel {
         })
         else { return nil }
         return PlacedAnnotation(annotation: InsertionMark.mark(ofStruck: annotation) ?? annotation, page: page)
+    }
+
+    /// What a click with Select Text at a point of the page view selects: what Select Annotation
+    /// would, so that something placed can be deleted without looking for that tool first. A form
+    /// field drawn over it, or under a mark, is still the page view's.
+    func annotationToSelectWithClick(atView point: CGPoint) -> PlacedAnnotation? {
+        guard annotationTool == .selectText, !isMarkingBlackOut, let placed = selectableAnnotation(atView: point),
+              let (page, pagePoint) = pagePoint(fromView: point),
+              !page.annotations.contains(where: { $0.type == "Widget" && $0.bounds.contains(pagePoint) }) else { return nil }
+        return placed
+    }
+
+    /// Selects what was clicked with Select Text, which Select Annotation takes over from until
+    /// nothing is selected any more.
+    func selectWithClick(_ placed: PlacedAnnotation) {
+        annotationTool = .selectAnnotation
+        selectedAnnotation = placed
+        returnsToSelectText = true
+    }
+
+    /// Goes back to Select Text when a click had left it and nothing is selected any more.
+    func returnToSelectText() {
+        if returnsToSelectText, selectedAnnotation == nil { annotationTool = .selectText }
+    }
+
+    /// Selects what a drawing tool has just placed, so that the Delete key and the bar over the
+    /// pages act on it. The tool stays picked, and the next drag places another.
+    func selectPlaced(_ placed: PlacedAnnotation) {
+        guard annotationTool.category != nil else { return }
+        selectedAnnotation = placed
     }
 
     /// How far from a corner of the selection a drag may start and still resize, generous

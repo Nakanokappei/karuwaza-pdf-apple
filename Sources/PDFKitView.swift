@@ -125,7 +125,7 @@ final class ScrollWheelForwarder {
 /// Takes the taps on the pages that are not for PDFKit. One on a form field outside Viewing does
 /// nothing, before PDFKit would open the field for typing: the form is filled in Viewing only
 /// (DocumentMode.swift), and PDFKit has no switch for it. One on the tab of an arrow sticky note
-/// goes to its arrow. Every other tap reaches PDFKit as before; PDFKit's own taps wait for this one
+/// goes to its arrow, and one on an annotation that can be changed selects it. Every other tap reaches PDFKit as before; PDFKit's own taps wait for this one
 /// to give up. It is a delegate of
 /// its own: the PDFView is already the delegate of PDFKit's gestures.
 @MainActor
@@ -137,21 +137,27 @@ final class PageTapTaker: NSObject, UIGestureRecognizerDelegate {
         guard tap.view == nil else { return }
         pdfView = view
         tap.delegate = self
-        tap.addTarget(self, action: #selector(goToArrowOfTappedTab))
+        tap.addTarget(self, action: #selector(takeTap))
         view.addGestureRecognizer(tap)
     }
 
     /// Does nothing for a tap on a form field.
-    @objc private func goToArrowOfTappedTab() {
-        guard let pdfView, let model = pdfView.model,
-              let tab = model.pressableTab(at: tap.location(in: pdfView), in: pdfView) else { return }
-        model.goToArrow(ofTab: tab)
+    @objc private func takeTap() {
+        guard let pdfView, let model = pdfView.model else { return }
+        let point = tap.location(in: pdfView)
+        if let tab = model.pressableTab(at: point, in: pdfView) {
+            model.goToArrow(ofTab: tab)
+        } else if let placed = model.annotationToSelectWithClick(atView: point) {
+            pdfView.clearSelection()
+            model.selectWithClick(placed)
+        }
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         guard let pdfView, let model = pdfView.model else { return false }
         let point = touch.location(in: pdfView)
-        return model.pressableTab(at: point, in: pdfView) != nil || (!model.canFillForms && pdfView.isFormField(at: point))
+        return model.pressableTab(at: point, in: pdfView) != nil
+            || model.annotationToSelectWithClick(atView: point) != nil || (!model.canFillForms && pdfView.isFormField(at: point))
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
