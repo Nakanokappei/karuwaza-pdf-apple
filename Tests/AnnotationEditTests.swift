@@ -182,6 +182,75 @@ final class AnnotationEditTests: XCTestCase {
         XCTAssertEqual(movedLine.minX, lineRect.minX, accuracy: 0.5, "the line stays where it already reached")
     }
 
+    /// What a drawing tool has just placed is selected and can be deleted at once, with the tool
+    /// still picked; later a click with Select Text selects it, and deleting it or a click beside it
+    /// goes back to Select Text.
+    func testWhatWasPlacedCanBeDeleted() throws {
+        for (mode, tool) in [(DocumentMode.viewing, AnnotationTool.circleAround), (.reviewing, .rectangle), (.editing, .freehand)] {
+            let document = Fixtures.document(pages: [{ _ in }])
+            let page = try XCTUnwrap(document.page(at: 0))
+            let (model, undoManager) = Fixtures.model(for: document, mode: mode)
+            let view = PDFView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+            view.document = document
+            view.layoutDocumentView()
+            model.attach(view)
+            let area = CGRect(x: 60, y: 60, width: 80, height: 50)
+            let rect = try XCTUnwrap(model.viewRect(of: area, on: page))
+            let place = { model.addDrawing(from: [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.maxY)]) }
+
+            model.annotationTool = tool
+            Fixtures.asOneStep(undoManager) { place() }
+            let first = try XCTUnwrap(model.selectedAnnotation, tool.rawValue)
+            XCTAssertTrue(page.annotations.contains { $0 === first.annotation })
+            XCTAssertEqual(model.annotationTool, tool, "the next one can be placed")
+            Fixtures.asOneStep(undoManager) { model.deleteComment(first.annotation) }
+            XCTAssertTrue(page.annotations.isEmpty)
+            XCTAssertNil(model.selectedAnnotation)
+            XCTAssertEqual(model.annotationTool, tool)
+            undoManager.undo()
+            XCTAssertEqual(page.annotations.count, 1)
+
+            // Later, with no tool picked.
+            model.annotationTool = .selectText
+            XCTAssertNil(model.selectedAnnotation)
+            let middle = CGPoint(x: rect.midX, y: rect.midY), beside = CGPoint(x: rect.maxX + 30, y: rect.midY)
+            XCTAssertNil(model.annotationToSelectWithClick(atView: beside))
+            model.selectWithClick(try XCTUnwrap(model.annotationToSelectWithClick(atView: middle)))
+            XCTAssertEqual(model.annotationTool, .selectAnnotation)
+            XCTAssertNil(model.startAnnotationDrag(at: beside))
+            model.returnToSelectText()
+            XCTAssertEqual(model.annotationTool, .selectText)
+            model.selectWithClick(try XCTUnwrap(model.annotationToSelectWithClick(atView: middle)))
+            Fixtures.asOneStep(undoManager) { model.deleteComment(first.annotation) }
+            XCTAssertTrue(page.annotations.isEmpty)
+            XCTAssertEqual(model.annotationTool, .selectText)
+
+            // Select Annotation picked by hand stays.
+            undoManager.undo()
+            model.annotationTool = .selectAnnotation
+            Fixtures.asOneStep(undoManager) { model.deleteComment(first.annotation) }
+            XCTAssertEqual(model.annotationTool, .selectAnnotation)
+        }
+    }
+
+    /// Viewing selects only what fills in: a click on another annotation stays the page view's.
+    func testClickInViewingLeavesOtherAnnotations() throws {
+        let document = Fixtures.document(pages: [{ _ in }])
+        let page = try XCTUnwrap(document.page(at: 0))
+        let square = PDFAnnotation(bounds: CGRect(x: 60, y: 60, width: 80, height: 50), forType: .square, withProperties: nil)
+        page.addAnnotation(square)
+        let (model, _) = Fixtures.model(for: document, mode: .viewing)
+        let view = PDFView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
+        view.document = document
+        view.layoutDocumentView()
+        model.attach(view)
+        let rect = try XCTUnwrap(model.viewRect(of: square.bounds, on: page))
+        let middle = CGPoint(x: rect.midX, y: rect.midY)
+        XCTAssertNil(model.annotationToSelectWithClick(atView: middle))
+        model.documentMode = .reviewing
+        XCTAssertNotNil(model.annotationToSelectWithClick(atView: middle))
+    }
+
     func testTappingAnotherAnnotationStartsFromItsOwnPlace() throws {
         let document = Fixtures.document(pages: [{ _ in }])
         let page = try XCTUnwrap(document.page(at: 0))

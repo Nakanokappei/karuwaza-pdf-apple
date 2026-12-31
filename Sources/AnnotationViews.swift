@@ -299,6 +299,8 @@ struct AnnotationCanvas: View {
                     FillInNotice(model: model, isRead: $isNoticeRead).padding(.top, 8)
                 }
             }
+            // Away during a drag, whose own outline shows then.
+            .overlay { if points.isEmpty { PlacedAnnotationSelection(model: model) } }
             // Each picture and text have words of their own, which must not stay hidden after a mark's.
             .onChange(of: model.annotationTool.placesPicture ? model.annotationTool : nil) { isNoticeRead = false }
             .onChange(of: model.annotationTool.asksForText) { isNoticeRead = false }
@@ -341,6 +343,39 @@ struct AnnotationCanvas: View {
     }
 }
 
+/// The outline and the bar of what a drawing tool has just placed: it can be deleted at once, also
+/// with the Delete key, while a tap or drag beside the bar places the next one.
+private struct PlacedAnnotationSelection: View {
+    let model: ViewerModel
+
+    var body: some View {
+        // Read for the same reason as in `AnnotationSelectionCanvas`.
+        let _ = model.revision
+        let _ = model.scrollPosition
+        if let selected = model.selectedAnnotation, let rect = model.viewRect(of: selected), model.isInView(rect) {
+            // No handles, as a drag from there draws.
+            SelectionOutline(rect: rect)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .allowsHitTesting(false)
+                .overlay(alignment: .top) {
+                    SelectedAnnotationBar(model: model, annotation: selected.annotation).padding(.top, 8)
+                }
+        }
+    }
+}
+
+/// The dashed outline of the selected annotation, in the page view's coordinates.
+private struct SelectionOutline: View {
+    let rect: CGRect
+
+    var body: some View {
+        Rectangle()
+            .path(in: rect)
+            .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+    }
+}
+
 /// Lies over the page view while Select Annotation is picked. A tap selects the annotation under
 /// it; dragging the annotation moves it and dragging a corner handle resizes it. The change is
 /// made, as one undoable step, when the finger or pointer lifts; until then an outline shows it.
@@ -369,9 +404,7 @@ struct AnnotationSelectionCanvas: View {
             Color.clear
             // Show the selection where it is, or where the drag would put it.
             if let rect = draggedRect ?? selectedRect {
-                Rectangle()
-                    .path(in: rect)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                SelectionOutline(rect: rect)
                 if let selected = model.selectedAnnotation, ViewerModel.canResize(selected.annotation) {
                     ForEach(Array(ViewerModel.corners(of: rect).enumerated()), id: \.offset) { _, corner in
                         Rectangle()
@@ -440,6 +473,9 @@ struct AnnotationSelectionCanvas: View {
             selectionBeforeDrag = nil
             dragStart = nil
             draggedRect = nil
+            // A tap beside everything ends a selection made with Select Text. Only now, as this
+            // layer goes with its tool.
+            model.returnToSelectText()
             #if os(iOS)
             // A selection partly under a bar, tapped or moved there, comes out from under it,
             // so all its handles can be reached.

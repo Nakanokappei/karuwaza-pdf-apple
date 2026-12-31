@@ -233,7 +233,8 @@ extension ViewerModel {
                 return
             }
             document.keepAlive(holder)
-            apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: actionName)
+            let placed = PlacedAnnotation(annotation: annotation, page: page)
+            if apply(.add([placed]), actionName: actionName) { selectPlaced(placed) }
         case .page:
             let ink = markColor.cgColor
             drawIntoPage(page, actionName: actionName, failure: failure) { drawing.draw(in: bounds, color: ink, context: $0) }

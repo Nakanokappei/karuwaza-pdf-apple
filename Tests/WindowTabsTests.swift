@@ -66,6 +66,26 @@ final class WindowTabsTests: XCTestCase {
         return restored
     }
 
+    /// A change stays out of the file until Save, so that closing has something to ask about.
+    func testOnlySaveWritesTheFile() async throws {
+        let url = try makeFile("a.pdf"), before = try Data(contentsOf: url)
+        let document = try open(url, in: makeWindow())
+        document.updateChangeCount(.changeDone)
+        XCTAssertTrue(document.isDocumentEdited && document.tab.isEdited)
+        XCTAssertFalse(TabbedDocument.autosavesInPlace)
+        XCTAssertTrue(TabbedDocument.preservesVersions)
+        // AppKit saved in place some seconds after a change.
+        try await Task.sleep(for: .seconds(8))
+        XCTAssertTrue(document.isDocumentEdited)
+        let after = try Data(contentsOf: url)
+        XCTAssertEqual(after, before)
+        let failure: (any Error)? = await withCheckedContinuation { done in
+            document.save(to: url, ofType: "com.adobe.pdf", for: .saveOperation) { done.resume(returning: $0) }
+        }
+        XCTAssertNil(failure)
+        XCTAssertFalse(document.isDocumentEdited || document.tab.isEdited)
+    }
+
     func testTabsMoveWithinTheWindow() throws {
         let window = makeWindow()
         let a = try open(makeFile("a.pdf"), in: window).tab

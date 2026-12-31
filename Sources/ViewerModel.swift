@@ -54,9 +54,12 @@ final class ViewerModel {
     /// The tool picked in the Annotate menu; anything but Select Text turns the page into a drawing area.
     var annotationTool: AnnotationTool = .selectText {
         didSet {
-            // Only Select Annotation keeps an annotation selected, and only a picture's own
-            // tool the picture waiting for its place.
-            if annotationTool != .selectAnnotation { selectedAnnotation = nil }
+            // Another tool than Select Annotation starts with nothing selected (what it then places
+            // is, see `selectPlaced`), and only a picture's own tool keeps the picture waiting for its place.
+            if annotationTool != .selectAnnotation {
+                selectedAnnotation = nil
+                returnsToSelectText = false
+            }
             if annotationTool != pictureToPlace?.kind.tool { pictureToPlace = nil }
         }
     }
@@ -82,8 +85,12 @@ final class ViewerModel {
     /// The arrow a press on its tab went to, while a ring shows which it is.
     var arrowGoneTo: PlacedAnnotation?
     @ObservationIgnored var hidingArrowGoneTo: Task<Void, Never>?
-    /// The annotation picked with Select Annotation, to move, resize, recolor or delete.
+    /// The annotation picked with Select Annotation, to move, resize, recolor or delete, or the one
+    /// a drawing tool has just placed, to recolor or delete.
     var selectedAnnotation: PlacedAnnotation?
+    /// Whether Select Annotation came from a click with Select Text (`selectWithClick`), which
+    /// comes back once nothing is selected any more.
+    @ObservationIgnored var returnsToSelectText = false
     /// True while text is selected in the page view, so Highlight, Underline, Replace Text and Delete Text apply.
     private(set) var hasTextSelection = false
     /// The comment open in the comment editor, or nil when it is closed.

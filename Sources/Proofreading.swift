@@ -276,8 +276,10 @@ extension ViewerModel {
             return
         }
         document.keepAlive(holder)
-        apply(.add(entry.struckText + [PlacedAnnotation(annotation: annotation, page: entry.page)]),
-              actionName: String(localized: String.LocalizationValue(entry.name)))
+        let placed = PlacedAnnotation(annotation: annotation, page: entry.page)
+        if apply(.add(entry.struckText + [placed]), actionName: String(localized: String.LocalizationValue(entry.name))) {
+            selectPlaced(placed)
+        }
         if mark.replacement != nil { pdfView?.clearSelection() }
     }
 

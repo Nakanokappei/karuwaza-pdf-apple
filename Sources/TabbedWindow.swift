@@ -6,7 +6,7 @@ import SwiftUI
 // The Mac's windows of tabs: one window holds several PDFs, each a tab, and a Lounge as the tab at
 // the right end of the tabs. SwiftUI's `DocumentGroup` makes one window per document and has no way to put
 // several into one, so on the Mac the documents are AppKit's own (`NSDocument`, opened, saved,
-// autosaved, versioned and closed by `NSDocumentController` as before), and the window is AppKit's,
+// versioned and closed by `NSDocumentController`), and the window is AppKit's,
 // with SwiftUI views in it. iOS keeps its `DocumentGroup` (KaruwazaPDFApp).
 //
 // The tab bar is drawn in the title bar row (TabBar.swift) and each file tab has its toolbar row
@@ -37,8 +37,13 @@ class TabbedDocument: NSDocument {
         tab.document = self
     }
 
-    /// Saved in place as the person goes, with versions, as SwiftUI's documents were.
-    override class var autosavesInPlace: Bool { true }
+    /// Only Save writes the file. Closing a document with changes, or Quit, then has AppKit ask whether
+    /// to save them, and says that they are lost otherwise. Saved in place as the person goes, the
+    /// changes went into the file without a word, also those not meant to be kept.
+    nonisolated override class var autosavesInPlace: Bool { false }
+    /// Each Save still keeps the version before, for Browse All Versions. By itself AppKit keeps
+    /// versions only of documents saved in place. It asks on the thread it has written the file on.
+    nonisolated override class var preservesVersions: Bool { true }
 
     // MARK: Reading and writing
 
@@ -144,9 +149,9 @@ class TabbedDocument: NSDocument {
 
     /// Whether one of these wrote other contents over the file. The window goes on showing
     /// the version from before, which is then in no file: the document counts as edited until the
-    /// person saves it. Nothing but Save may write it, as saving by itself, after a few seconds or
-    /// on closing, would put the version from before over what was just saved. So the
-    /// person is asked on closing and on Quit, which documents saved in place otherwise never do.
+    /// person saves it. Nothing but Save may write it, as any other saving would put the version
+    /// from before over what was just saved. So the person is asked on closing and on Quit, also
+    /// after undoing every change, and in words of its own: here saving replaces the new contents.
     private(set) var isFileReplaced = false {
         didSet {
             guard isFileReplaced != oldValue else { return }
