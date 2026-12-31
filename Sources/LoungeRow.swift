@@ -9,7 +9,7 @@ struct LoungeRow: View {
     let isMissing: Bool
     /// Whether the row names the folder the file is in. Right below that folder it need not.
     var showsFolder = true
-    /// The opening shown: the last one, or in the activity history the last one on the day chosen.
+    /// The opening shown: the last one, or while the list has the files of one day, the last one on it.
     var shownTime: Date? = nil
     /// Where the text searched for is in the document, when that is why the row is there.
     var textMatch: SearchableText.Match? = nil
@@ -209,7 +209,7 @@ struct LoungeRow: View {
         file.lastPageIndex.flatMap { $0 > 0 ? $0 + 1 : nil }
     }
 
-    /// When the file was opened, in the list or on the day chosen in the activity history.
+    /// When the file was opened, the last time or on the day the list is narrowed down to.
     private var openedTime: some View {
         openedTimeWords(shownTime ?? file.lastOpened, now: now)
             .foregroundStyle(.secondary)

@@ -1063,12 +1063,143 @@
         }
       }
     },
-    "Open the documents you opened before again: find them in the list, or choose a day in the activity history." : {
+    "Good morning, %@." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "これまでに開いた書類を、一覧から探すか、活動履歴で日を選んで、もう一度開けます。"
+            "value" : "%@さん、おはようございます。"
+          }
+        }
+      }
+    },
+    "Good morning." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "おはようございます。"
+          }
+        }
+      }
+    },
+    "Hello, %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@さん、こんにちは。"
+          }
+        }
+      }
+    },
+    "Hello." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "こんにちは。"
+          }
+        }
+      }
+    },
+    "Good evening, %@." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@さん、こんばんは。"
+          }
+        }
+      }
+    },
+    "Good evening." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "こんばんは。"
+          }
+        }
+      }
+    },
+    "You are up late." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遅くまでお疲れさまです。"
+          }
+        }
+      }
+    },
+    "A new week starts tomorrow." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明日からまた新しい一週間です。"
+          }
+        }
+      }
+    },
+    "Have a nice Sunday." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "よい日曜日を。"
+          }
+        }
+      }
+    },
+    "Have a good week." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今週もよろしくお願いします。"
+          }
+        }
+      }
+    },
+    "Have a nice weekend." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "よい週末を。"
+          }
+        }
+      }
+    },
+    "It’s Friday." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日は金曜日です。"
+          }
+        }
+      }
+    },
+    "That was a good day’s work." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日もお疲れさまでした。"
+          }
+        }
+      }
+    },
+    "%@ %@" : {
+      "comment" : "A greeting, then a sentence for the weekday",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@%2$@"
           }
         }
       }
@@ -1083,12 +1214,12 @@
         }
       }
     },
-    "Choose a day to see the documents opened on it." : {
+    "Choose a date to narrow down the files shown in the list." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "日を選ぶと、その日に開いた書類が出ます。"
+            "value" : "日付を選ぶと一覧に表示されるファイルを絞れます"
           }
         }
       }
@@ -6515,16 +6646,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "昨日 %@"
-          }
-        }
-      }
-    },
-    "Open the documents you opened before again: find them in the list." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "これまでに開いた書類を、一覧から探して、もう一度開けます。"
           }
         }
       }

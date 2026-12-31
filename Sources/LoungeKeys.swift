@@ -7,10 +7,10 @@ import SwiftUI
 extension LoungeView {
     /// Goes from picture to picture with the arrow keys, which the list knows only from row to row.
     func goToPicture(_ key: KeyEquivalent, _ modifiers: EventModifiers, _ scroll: ScrollViewProxy) -> KeyPress.Result {
-        // The rows of a chosen day and of the folders are above the pictures, and those of more folders can be
+        // The rows of the folders are above the pictures, and those of more folders can be
         // below them. They are gone through as in the list of rows; from the nearest the way goes on to the pictures.
         let folders = folderRows
-        let rowAbove = folders.above.last?.id ?? shownRows.last { $0.id.place == Self.activityHistoryPlace }?.id
+        let rowAbove = folders.above.last?.id
         let rowBelow = folders.below.first?.id
         if modifiers.isDisjoint(with: [.shift, .command, .option]), let row = keyRows.first, keyRows.count == 1,
            let line = key == .downArrow && row == rowAbove ? pictureLines.first
@@ -20,8 +20,7 @@ extension LoungeView {
             scroll.scrollTo(line.id)
             return .handled
         }
-        guard keyRows.isEmpty,
-              !pictureSelection.files.isEmpty || !showsActivityHistory || chosenDay == nil else { return .ignored }
+        guard keyRows.isEmpty else { return .ignored }
         let step: PictureSelection.Step = switch key {
         case .leftArrow: .left
         case .rightArrow: .right
@@ -93,11 +92,10 @@ extension LoungeView {
     /// Goes to the next row of a file or a folder, from none to the first.
     private func goToRow(down: Bool, _ scroll: ScrollViewProxy) {
         let folders = folderRows
-        let ofDay = shownRows.map(\.id).filter { $0.place == Self.activityHistoryPlace }
         // The pictures are none, and are gone through on their own.
-        let listed = showsPictures ? [] : shownRows.map(\.id).filter { $0.place != Self.activityHistoryPlace }
+        let listed = showsPictures ? [] : shownRows.map(\.id)
         // From top to bottom.
-        let rows = ofDay + folders.above.map(\.id) + listed + folders.below.map(\.id)
+        let rows = folders.above.map(\.id) + listed + folders.below.map(\.id)
         let index = rows.firstIndex(where: keyRows.contains).map { $0 + (down ? 1 : -1) } ?? 0
         guard rows.indices.contains(index) else { return }
         keyRows = [rows[index]]

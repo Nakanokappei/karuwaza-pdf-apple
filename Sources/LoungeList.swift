@@ -14,8 +14,8 @@ extension LoungeView {
     }
 
     /// The list's name with its filter beside it, then the shelves and the list. The filter is here
-    /// and not in a bar of the window because it is the list's alone: the activity history and the
-    /// documents of its day show everything that was opened. What has a heading of its own comes after
+    /// and not in a bar of the window because it is the list's alone: the activity history
+    /// shows everything that was opened. What has a heading of its own comes after
     /// it, in `sectionsUnderList`.
     @ViewBuilder
     func listOfFiles(now: Date) -> some View {
@@ -53,7 +53,7 @@ extension LoungeView {
             rows(now: now)
         } else if listedFiles.isEmpty && searchedWords.areInDocuments && textSearch.foundWords != searchedWords {
             // For a moment the documents are not looked into yet, and it is too soon to say anything.
-        } else if listedFiles.isEmpty && (hasConditions || isSearching && showsStarredOnly) {
+        } else if listedFiles.isEmpty && (hasConditions || (isSearching || listedDay != nil) && showsStarredOnly) {
             ContentUnavailableView {
                 Label("No Files Match the Conditions", systemImage: "line.3.horizontal.decrease.circle")
             } actions: {
@@ -71,12 +71,15 @@ extension LoungeView {
         } else if listedFiles.isEmpty && isSearching {
             ContentUnavailableView.search(text: searchText)
                 .frame(maxWidth: .infinity)
+        } else if listedFiles.isEmpty && listedDay != nil {
+            ContentUnavailableView("No documents were opened on this day.", systemImage: "calendar")
+                .frame(maxWidth: .infinity)
         } else if listedFiles.isEmpty {
             // Only the filter can have emptied the list.
             ContentUnavailableView("No Starred Documents", systemImage: "star",
                                    description: Text("Documents you star are listed here."))
                 .frame(maxWidth: .infinity)
-        } else if showsStarredOnly || isSearching {
+        } else if isNarrowedDown || isSearching {
             // The shelves stand aside, and what is left needs no heading.
             rows(now: now)
         } else {
@@ -117,8 +120,15 @@ extension LoungeView {
         }
     }
 
-    /// Whether the list has the folders, and not only what a search or the filter left of the files.
-    var showsFolders: Bool { !isSearching && !listedFiles.isEmpty && !showsStarredOnly }
+    /// The day that the list is narrowed down to: the one chosen in the activity history, while that is there
+    /// to show it. A search looks through the files of every day.
+    var listedDay: Date? { showsActivityHistory && !isSearching ? chosenDay : nil }
+
+    /// Whether the list has only the starred files or those of a day. The shelves and the folders stand aside then.
+    var isNarrowedDown: Bool { showsStarredOnly || listedDay != nil }
+
+    /// Whether the list has the folders, and not only what a search or a filter left of the files.
+    var showsFolders: Bool { !isSearching && !listedFiles.isEmpty && !isNarrowedDown }
 
     private var showsFoundByText: Bool { isSearching && (!filesFoundByText.isEmpty || isReadingDocuments) }
 
@@ -192,12 +202,13 @@ extension LoungeView {
     func files(includingMissing: Bool? = nil, words: [String], in folder: OpenedFolder?) -> [OpenedFile] {
         history.listedFiles(starredOnly: showsStarredOnly, includingMissing: includingMissing ?? showsFilesNotFound,
                             words: words, wordsToLeaveOut: searchedWords.toLeaveOut, folder: folder,
-                            openedSince: searchedPeriod.start(now: .now, calendar: .current), order: listOrder)
+                            openedSince: searchedPeriod.start(now: .now, calendar: .current), openedOn: listedDay, order: listOrder)
             .filter { textSearch.found[$0.id]?.hasWordToLeaveOut != true }
     }
 
     /// The files listed. By the date opened they are parted by headings, as the dates on the rows are
-    /// hard to go through; what a search found is short and goes without.
+    /// hard to go through; what a search found is short and goes without, and so do the files of one day,
+    /// whose rows show when they were opened on it.
     @ViewBuilder
     func rows(now: Date) -> some View {
         if isSearching {
@@ -210,7 +221,7 @@ extension LoungeView {
                     "Places in the Text: \($0)"
                 }
             }
-        } else if listOrder == .lastOpened {
+        } else if listOrder == .lastOpened && listedDay == nil {
             ForEach(OpenHistory.periods(of: listedFiles, now: now, calendar: weekStart.calendar), id: \.period) { period, files in
                 Text(period.name)
                     .font(.subheadline.bold())
@@ -228,7 +239,10 @@ extension LoungeView {
         } else if showsPictures {
             pictures(of: listedFiles, namingFolders: OpenHistory.filesSharingAName(listedFiles))
         } else {
-            ForEach(listedFiles, id: \.[rowIn: Self.listPlace]) { row(of: $0, in: Self.listPlace) }
+            ForEach(listedFiles, id: \.[rowIn: Self.listPlace]) { file in
+                let timeThatDay = listedDay.flatMap { day in file.openedTimes.last { Calendar.current.isDate($0, inSameDayAs: day) } }
+                row(of: file, in: Self.listPlace, shownTime: timeThatDay)
+            }
         }
     }
 
@@ -271,9 +285,9 @@ extension OpenHistory.ListPeriod {
 }
 
 extension OpenedFile {
-    /// Names the file's row in one place of the Lounge. A file can be in the list, below its folder
-    /// and below a day at once, and a list on macOS shows rows of the same ID as one and the same row,
-    /// with the time and the indent of whichever it made first.
+    /// Names the file's row in one place of the Lounge. A file found by its name can also be
+    /// among those found by their text, and a list on macOS shows rows of the same ID as one and the same row,
+    /// with the looks of whichever it made first.
     subscript(rowIn place: String) -> LoungeRowID { LoungeRowID(place: place, file: id) }
 }
 

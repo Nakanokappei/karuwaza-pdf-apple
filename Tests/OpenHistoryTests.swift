@@ -756,6 +756,28 @@ final class OpenHistoryTests: XCTestCase {
         XCTAssertEqual(opened.map(\.name), ["Evening", "Morning"])
     }
 
+    /// Choosing a day leaves its files in the list. By the date opened they go by their last opening on that
+    /// day, whatever was opened again since; pins, stars and the other orders work as ever.
+    func testListIsNarrowedDownToADay() throws {
+        let hour: TimeInterval = 60 * 60, day = 24 * hour
+        let history = OpenHistory(fileURL: historyFile)
+        for (name, opened) in [("C.pdf", 9 * hour), ("A.pdf", 12 * hour), ("B.pdf", 18 * hour), ("Other.pdf", day + hour), ("C.pdf", 2 * day)] {
+            history.fileOpened(try makeFile(name), at: time + opened)
+        }
+        func listed(_ dayStart: Date, starredOnly: Bool = false, _ order: ListOrder = .lastOpened) -> [String] {
+            history.listedFiles(starredOnly: starredOnly, includingMissing: true, openedOn: dayStart, calendar: greenwich, order: order).map(\.name)
+        }
+        XCTAssertEqual(listed(time), ["B", "A", "C"])
+        XCTAssertEqual(listed(time, .name), ["A", "B", "C"])
+        XCTAssertEqual(listed(time + 2 * day), ["C"])
+        XCTAssertEqual(listed(time + 3 * day), [])
+        let a = try XCTUnwrap(history.files.first { $0.name == "A" })
+        history.togglePin(a)
+        history.toggleStar(a)
+        XCTAssertEqual(listed(time), ["A", "B", "C"])
+        XCTAssertEqual(listed(time, starredOnly: true), ["A"])
+    }
+
     /// The activity history holds the weeks asked for, whole but for the days after today, each day in the
     /// place of its weekday, also across the day in March that has 23 hours in New York.
     func testActivityHistoryHoldsWholeWeeksUpToToday() throws {
