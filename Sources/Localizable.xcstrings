@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "macOS keeps the document as it was before each save on the same disk, for Browse All Versions, with what was under the areas. That is not in the file itself." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS は、保存する前の書類を、塗った範囲の下にあったものも含めて同じディスクに残します（「すべてのバージョンをブラウズ」で見られます）。ファイルそのものには入りません。"
+          }
+        }
+      }
+    },
     "Saving Changes" : {
       "localizations" : {
         "ja" : {
@@ -2655,12 +2665,12 @@
         }
       }
     },
-    "Each page with a marked area becomes a picture. Its text can no longer be found, selected or copied, and its annotations and links are removed. Once the document is saved, what was under the areas cannot be recovered. Bookmark names, Document Info and comments on other pages are not changed: if they hold something to hide, change them too." : {
+    "Each page with a marked area becomes a picture. Its text can no longer be found, selected or copied, and its annotations and links are removed. Once the document is saved, what was under the areas cannot be recovered from the file. Bookmark names, Document Info and comments on other pages are not changed: if they hold something to hide, change them too." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "範囲に印を付けたページは画像になります。そのページの文字は検索・選択・コピーできなくなり、注釈とリンクも消えます。書類を保存すると、塗った範囲の下にあったものは元に戻せません。しおりの名前、文書情報、ほかのページのコメントは変わりません。隠したいことが書かれていれば、それも直してください。"
+            "value" : "範囲に印を付けたページは画像になります。そのページの文字は検索・選択・コピーできなくなり、注釈とリンクも消えます。書類を保存すると、塗った範囲の下にあったものをファイルから取り出すことはできなくなります。しおりの名前、文書情報、ほかのページのコメントは変わりません。隠したいことが書かれていれば、それも直してください。"
           }
         }
       }
