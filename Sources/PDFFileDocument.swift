@@ -4,7 +4,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// The file a window edits: the PDF as PDFKit parsed it. Page edits change `pdf` in place,
-/// and saving writes it out again.
+/// and saving writes it out again, or keeps the file as read where it can (FileAsRead.swift).
 /// Unchecked Sendable: `pdf` is touched only on the main thread, where the views edit it and
 /// SwiftUI takes the snapshot; the background write sees only the snapshot's bytes.
 final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
@@ -72,6 +72,7 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
             throw CocoaError(.fileReadCorruptFile)
         }
         self.init(pdf: parsed, contents: contents)
+        parsed.fileAsRead = FileAsRead(contents: contents)
         if let name = filename,
            let changedSince = Self.changedSince.withLock({ $0.removeValue(forKey: name) }) {
             changedAt = changedSince
@@ -162,6 +163,8 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
         // A document with no pages is saved as an empty page tree, which PDFKit cannot write.
         // A password set on it is not applied: there is nothing in the file for it to protect.
         if pdf.pageCount == 0 { return Self.emptyPDFData }
+        // The file as it was read is kept where it can be, with changed annotations and Document Info added to it.
+        if passwordProtection.protection == .unchanged, let kept = pdf.fileAsRead?.savedData(of: pdf) { return kept }
         guard let data = passwordProtection.savedData(of: pdf) else {
             throw CocoaError(.fileWriteUnknown)
         }

@@ -405,6 +405,15 @@ enum AnnotationEdit {
         }
     }
 
+    /// The annotations that stay on their page and change there.
+    var changedInPlace: [PDFAnnotation] {
+        switch self {
+        case .add, .remove, .swap: []
+        case let .setContents(texts): texts.map(\.annotation)
+        case let .setBounds(annotation, _), let .setColor(annotation, _): [annotation]
+        }
+    }
+
     /// The pages whose drawing changes.
     var pages: [PDFPage] {
         switch self {
@@ -1032,6 +1041,8 @@ extension ViewerModel {
             editFailure = String(localized: "This document's permissions do not allow annotations to be added or changed. To change them, enter the permissions password in Password Protection.")
             return false
         }
+        showSavingNoticeIfNeeded { $0.takesAnnotations ? nil : .structure }
+        document.fileAsRead?.annotationsWillChange(on: edit.pages, changed: edit.changedInPlace)
         let inverse = edit.apply()
         // A selected annotation that left the page (deleted, or its adding undone) is no longer selected.
         if let selected = selectedAnnotation, edit.removed.contains(where: { $0 === selected.annotation }) {
@@ -1042,7 +1053,7 @@ extension ViewerModel {
            let change = changes.first(where: { $0.old.annotation === selectedAnnotation?.annotation }) {
             selectedAnnotation = change.new
         }
-        registerUndo(actionName: actionName) { $0.apply(inverse, actionName: actionName) }
+        registerUndo(actionName: actionName, isAddedToFile: true) { $0.apply(inverse, actionName: actionName) }
         for page in edit.pages { pdfView?.annotationsChanged(on: page) }
         showAnnotationsInHiddenMargins(of: edit.pages)
         // Undo and Redo may change an annotation on a page scrolled out of sight, where the

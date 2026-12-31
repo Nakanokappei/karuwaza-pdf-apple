@@ -45,7 +45,8 @@ targets:
       path: Sources/Info.plist
       properties:
         # The answer to App Store Connect's question about encryption, given with every upload. The app uses
-        # only the encryption in Apple's systems: PDFKit's password protection, CryptoKit's SHA-256 and HTTPS.
+        # only the encryption in Apple's systems: PDFKit's password protection, HTTPS, and the hashes and
+        # ciphers of CryptoKit and CommonCrypto, with which Document Info is added to a protected PDF.
         # Ask again before adding encryption of any other kind.
         ITSAppUsesNonExemptEncryption: false
         CFBundleDocumentTypes:

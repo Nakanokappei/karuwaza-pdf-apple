@@ -46,9 +46,11 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 
 ## Limits
 
-- PDFKit also leaves out what it does not know, such as attached files, scripts, layers, page labels and accessibility tags. The app names what a file would lose when it is opened.
-- The app does not check digital signatures. PDFKit writes the whole file again on every save, so editing or saving a signed PDF makes its signature invalid. The app says so when such a file is opened.
-- Password Protection writes AES-128, the strongest encryption Apple's Quartz can write. AES-256 files can be opened.
+- The app does not check digital signatures. Changes are saved by adding them to the end of the file where that is possible. Where it is not, PDFKit writes the whole file again, which makes the signature of a signed PDF invalid. The app says so when such a file is opened.
+- Password Protection writes AES-128, the strongest encryption Apple's Quartz can write. AES-256 files can be opened, and stay AES-256 as long as changes can be added to the file.
+- PDFKit writes the whole file again, and leaves out what it does not know, such as attached files, scripts, layers, page labels and accessibility tags, after a page is deleted, Black Out, a form field or a field of Document Info is emptied, pages with form fields are inserted, or the password protection is changed, and for files whose structure does not allow adding to them, or with an XFA form when it is filled in. The app then names what the file loses, beforehand where it can.
+- What an annotation, a bookmark or a form field was before it was changed, and annotations and bookmarks that were deleted, stay in the saved file, as changes are added to the end. So does the drawing of a page from before Recognize Text, Page Numbers & Watermark or Fill In drew it again. None of it is shown, but it can be recovered from the file.
+- Pages drawn again by Recognize Text, Page Numbers & Watermark or Fill In are added to the file as a whole, so it grows by about their size.
 - Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
 - Existing text in a PDF cannot be edited. JavaScript in PDFs, XFA forms and PDF/A are not supported.
 - Links open only places in the document, web pages and email addresses.
@@ -89,6 +91,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `TabbedWindow`, `TabBar`, `TabsMenu`, `TabDragging`, `TabbedWindowRestoration`, `OpenFileLimit` | Windows and tabs on the Mac |
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
 | `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
+| `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AppendedBookmarks`, `AppendedPages`, `AppendedForms`, `PDFStructure`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |

@@ -195,6 +195,8 @@ struct DocumentView: View {
     /// The person changed the document, which Save then has to write.
     private func documentChanged() {
         shownFile.unsavedChanges.wereMade()
+        // PDFKit puts what is filled into a form into the document by itself, so it is looked at here.
+        model.showSavingNoticeForForm()
         // A change that cannot be saved must not go without a word, also after Not Now.
         if file.isUnreadable { fileChangedElsewhere() }
     }
@@ -471,9 +473,8 @@ struct DocumentView: View {
             // Shown after the Password Protection notice, if both apply: one alert at a time.
             .noticeAlert("Digital Signature", message: Bindable(model).digitalSignatureNotice,
                          isOnTop: model.protectionNotice == nil)
-            .noticeAlert("Some Data Is Lost by Saving", message: Bindable(model).saveLossNotice,
-                         isOnTop: model.protectionNotice == nil && model.digitalSignatureNotice == nil)
             .noticeAlert("Page Edit Failed", message: Bindable(model).editFailure)
+            .noticeAlert("Saving Changes", message: Bindable(model).savingNotice)
             .noticeAlert("Link Not Opened", message: Bindable(model).linkNotice)
     }
 

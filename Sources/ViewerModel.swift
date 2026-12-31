@@ -18,10 +18,13 @@ final class ViewerModel {
     @ObservationIgnored private(set) var permissionsAsOpened: PasswordSettings?
     /// A notice about how Save will keep the document's protection; see showProtectionNoticeIfNeeded.
     var protectionNotice: String?
+    /// A notice that Save will write the whole file anew; see showSavingNoticeIfNeeded.
+    var savingNotice: String?
+    private var savingNoticeWasShown = false
     /// A notice that the PDF is digitally signed; see showDigitalSignatureNoticeIfNeeded.
     var digitalSignatureNotice: String?
-    /// A notice of what a save leaves out of this PDF; see showSaveLossNoticeIfNeeded.
-    var saveLossNotice: String?
+    /// What this PDF has that would be lost if the whole file were written anew, as it was when it opened.
+    private(set) var saveLosses: [SaveLoss] = []
     #if os(macOS)
     /// True once the notices about the file were asked for, as its tab was first shown.
     @ObservationIgnored var hasShownOpeningNotices = false
@@ -139,6 +142,11 @@ final class ViewerModel {
             loadBookmarks()
             permissionsAsOpened = PasswordSettings(permissionsOf: document)
             rememberProtectionAsOpened(openPassword: "")
+        }
+        // Most is said with the edit already. Whatever was not foreseen is said once it has happened.
+        document.fileAsRead?.wasWrittenAnew = { [weak self] in
+            guard let self, !isTypingInFormField else { return }
+            showSavingNoticeIfNeeded { $0.obstacle(toSaving: self.document) }
         }
     }
 
@@ -373,6 +381,7 @@ final class ViewerModel {
         isLocked = false
         permissionsAsOpened = PasswordSettings(permissionsOf: document)
         rememberProtectionAsOpened(openPassword: password)
+        document.fileAsRead?.wasUnlocked(with: password)
         showOpeningNotices()
         loadBookmarks()
         return true
@@ -394,29 +403,42 @@ final class ViewerModel {
             openPassword: openPassword, accessPermissions: document.accessPermissions.rawValue)
     }
 
-    /// The notices about the file as it was opened: how Save keeps its protection, that it is
-    /// digitally signed, and what Save leaves out. Called as the window appears and after the open password, the two places
-    /// where the pages first show.
+    /// The notices about the file as it was opened: how Save keeps its protection, and that it is
+    /// digitally signed. Called as the window appears and after the open password, the two places
+    /// where the pages first show. What the file could lose is looked up here too, before it is changed.
     func showOpeningNotices() {
         showProtectionNoticeIfNeeded()
         showDigitalSignatureNoticeIfNeeded()
-        showSaveLossNoticeIfNeeded()
+        saveLosses = SaveLoss.all(in: document)
     }
 
-    /// Tells the person, once the window shows the pages, that Save will encrypt an AES-256
-    /// document with AES-128, the strongest kind Quartz can write, and when its protection will be
-    /// kept under a new permissions password. Called as the window appears and after the open
+    /// Tells the person, once the window shows the pages, that a save that
+    /// writes the whole file anew will encrypt an AES-256 document with AES-128, the strongest
+    /// kind Quartz can write, and when its protection will be kept under a new permissions password. Called as the window appears and after the open
     /// password: an alert asked for before the window is on screen never shows.
     func showProtectionNoticeIfNeeded() {
         // While the document is locked there is nothing to save yet; it is told after the password.
         guard passwordProtectionSetting.isAES256, !isLocked else { return }
-        let weakerEncryption = String(localized: "This PDF is encrypted with AES-256. When you save it, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write.")
+        let weakerEncryption = String(localized: "This PDF is encrypted with AES-256. When a change makes saving write the whole file anew, such as deleting a page, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write.")
         protectionNotice = weakerEncryption
         // A new permissions password matters only when the file restricts something, and not
         // once the original was entered.
         guard let asOpened = passwordProtectionSetting.asOpened, asOpened.permissionsPassword == nil,
               asOpened.restrictsAnything else { return }
-        protectionNotice = weakerEncryption + "\n\n" + String(localized: "This PDF stays protected when you save, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save.")
+        protectionNotice = weakerEncryption + "\n\n" + String(localized: "This PDF then stays protected, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save.")
+    }
+
+    /// Tells the person, with the first change that cannot be added to this file, that this is so: PDFKit
+    /// then writes the whole file anew. Said once, and not when another edit already leads to that.
+    func showSavingNoticeIfNeeded(_ obstacle: (FileAsRead) -> FileAsRead.Obstacle?) {
+        guard !savingNoticeWasShown, let file = document.fileAsRead, !file.hasOtherChanges, let obstacle = obstacle(file) else { return }
+        savingNoticeWasShown = true
+        let reason = switch obstacle {
+        case .structure: String(localized: "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew.")
+        case .removal: String(localized: "So that nothing you removed stays readable in the file, saving writes the whole file anew.")
+        case .insertedFields: String(localized: "The inserted pages have form fields, which cannot be added to this PDF, so saving writes the whole file anew.")
+        }
+        savingNotice = [reason, lossesOfWritingAnew, String(localized: "To keep the original, save under another name.")].joined(separator: "\n\n")
     }
 
     // MARK: - Bookmarks
@@ -1089,13 +1111,16 @@ final class ViewerModel {
     /// counts the edit so views that list or draw pages refresh. Every undoable edit (pages,
     /// annotations, bookmarks, Document Info, Password Protection, Clear Form) comes through
     /// here. The undo usually makes the opposite edit through the same function, which
-    /// registers its own undo in turn, so Redo walks forward again.
-    func registerUndo(actionName: String, _ undo: @escaping @MainActor (ViewerModel) -> Void) {
+    /// registers its own undo in turn, so Redo walks forward again. Save takes every edit for one
+    /// that PDFKit has to write, except one that says Save adds it to the file (FileAsRead.swift).
+    func registerUndo(actionName: String, isAddedToFile: Bool = false,
+                      _ undo: @escaping @MainActor (ViewerModel) -> Void) {
         undoManager?.registerUndo(withTarget: self) { model in
             // The undo manager runs undos on the main thread, where the window's edits are made.
             MainActor.assumeIsolated { undo(model) }
         }
         undoManager?.setActionName(actionName)
+        if !isAddedToFile { document.fileAsRead?.otherChangeWasMade() }
         revision += 1
     }
 
@@ -1126,8 +1151,11 @@ final class ViewerModel {
         let scrolledTo: CGPoint? = if case .replace = edit { pageScrollOffset } else { nil }
         let findBefore = findResultsKept(through: edit)
         let pickedPages = selectedPageIndices.compactMap { document.page(at: $0) }
+        let replaced: [PageReplacement] = if case let .replace(replacements) = edit { replacements } else { [] }
+        document.fileAsRead?.pagesWillChange(in: document, replaced: replaced)
         let inverse = edit.apply(to: document)
-        registerUndo(actionName: actionName) { $0.apply(inverse, actionName: actionName) }
+        showSavingNoticeIfNeeded { $0.obstacle(toPagesOf: document) }
+        registerUndo(actionName: actionName, isAddedToFile: true) { $0.apply(inverse, actionName: actionName) }
         // Picked pages stay picked under their new numbers; those removed are no longer picked.
         switch edit {
         case .rotate, .replace: break

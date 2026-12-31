@@ -2,7 +2,7 @@ import PDFKit
 import XCTest
 @testable import KaruwazaPDF
 
-/// The warning about what a save leaves out of a PDF, and that it really does.
+/// What is lost when a file is written anew, that it really is, and the notice that says so.
 @MainActor
 final class SaveLossesTests: XCTestCase {
     /// A page with entries of its own, and more in the catalog.
@@ -46,20 +46,33 @@ final class SaveLossesTests: XCTestCase {
         }
     }
 
-    func testTheWindowNamesThemAsItOpens() throws {
-        let (model, _) = Fixtures.model(for: try document(catalog: "/ViewerPreferences << /Direction /R2L >> /OpenAction \(script)"))
+    /// The person is told with the change that makes Save write the whole file anew, and not before.
+    private func notice(afterDeletingAPageOf file: PDFFileDocument) throws -> String {
+        let (model, undoManager) = Fixtures.model(for: file.pdf)
         model.showOpeningNotices()
-        let notice = try XCTUnwrap(model.saveLossNotice)
+        Fixtures.asOneStep(undoManager) { model.apply(.rotate(pageIndices: [0], degrees: 90), actionName: "Rotate") }
+        XCTAssertNil(model.savingNotice, "a change that is added to the file loses nothing")
+        Fixtures.asOneStep(undoManager) { model.apply(.remove(pageIndices: [0]), actionName: "Delete") }
+        return try XCTUnwrap(model.savingNotice)
+    }
+
+    private func file(catalog: String) throws -> PDFFileDocument {
+        try PDFFileDocument(contents: Fixtures.handWrittenPDF(objects: [
+            "<< /Type /Catalog /Pages 2 0 R \(catalog) >>", "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] >>"]), filename: nil)
+    }
+
+    func testTheNoticeNamesWhatIsLost() throws {
+        let notice = try notice(afterDeletingAPageOf: file(catalog: "/ViewerPreferences << /Direction /R2L >> /OpenAction \(script)"))
         XCTAssertTrue(notice.contains(SaveLoss.scripts.name) && notice.contains(SaveLoss.readingDirection.name))
         XCTAssertFalse(notice.contains(SaveLoss.layers.name))
     }
 
-    /// Nothing is said of a plain file, nor of labels that only count the pages.
-    func testAPlainFileSaysNothing() throws {
-        for document in [Fixtures.document(pages: [{ Fixtures.drawText("a", in: $0) }]), try document(catalog: "/PageLabels << /Nums [0 << /S /D >>] >>")] {
-            let (model, _) = Fixtures.model(for: document)
-            model.showOpeningNotices()
-            XCTAssertNil(model.saveLossNotice)
+    /// Nothing is named of a plain file, nor of labels that only count the pages.
+    func testAPlainFileNamesNothing() throws {
+        for catalog in ["", "/PageLabels << /Nums [0 << /S /D >>] >>"] {
+            let notice = try notice(afterDeletingAPageOf: file(catalog: catalog))
+            XCTAssertFalse(SaveLoss.allCases.contains { notice.contains("• \($0.name)") })
         }
     }
 }
