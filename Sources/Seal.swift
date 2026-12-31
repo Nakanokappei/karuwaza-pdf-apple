@@ -4,8 +4,8 @@ import Foundation
 // A stamp (スタンプ), called a seal in the code (docs/glossary.md): a company's square one with its
 // name, its round one with the name around
 // a title, a date stamp as an office receives papers with (DateStamp.swift), or a wax seal
-// (WaxSeal.swift). A seal is kept as what it is made from (SealStore), and its picture is drawn here
-// from that. It is only how a stamped seal looks; nothing here signs a file, and the sheet
+// (WaxSeal.swift). A seal is kept as what it is made from (SealStore), and its face is drawn here
+// from that; pressing it is in StampImpression.swift. It is only how a stamped seal looks; nothing here signs a file, and the sheet
 // (SealSheet.swift) says so. How it goes on a page is in FillInPicture.swift.
 
 /// A seal with all it takes to draw it, but for the date of a date stamp, which is given each time it
@@ -241,9 +241,16 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// The picture's width in pixels: 720 dpi at 18 mm, 430 dpi at 30 mm and 260 dpi at 50 mm.
     static let pictureSide = 512
 
-    /// The seal as a picture with a transparent background, a date stamp's with `date`. It takes a
-    /// moment; the sheet draws it off the main thread.
-    func picture(on date: Date = .now) -> CGImage? {
+    /// The seal pressed as its settings say, a date stamp with `date`.
+    func pressed(on date: Date = .now) -> StampImpression {
+        StampImpression(seal: self, date: date, seed: pressing)
+    }
+
+    /// The picture of that.
+    func picture(on date: Date = .now) -> CGImage? { pressed(on: date).picture() }
+
+    /// What is cut into the seal, a date stamp's with `date`; nil without the memory to draw it.
+    func face(on date: Date = .now) -> SealFace? {
         let side = Self.pictureSide
         guard let shapes = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
@@ -254,21 +261,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         shapes.setStrokeColor(gray: 1, alpha: 1)
         draw(in: shapes, on: date)
         guard let data = shapes.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        let covered = UnsafeBufferPointer(start: data, count: side * side)
-        var pixels = shape == .waxSeal
-            ? Wax(color: waxColor, pressing: pressing).press(covered, side: side)
-            : SealInk(ink: ink, texture: texture, pressing: pressing, isRound: shape == .round || shape == .roundDateStamp,
-                      aspect: Float(shape.aspect)).press(covered, side: side)
-        // A shape less high than wide is in the middle of the square; the empty rows are left out.
-        let height = Int((CGFloat(side) * shape.aspect).rounded())
-        let above = (side - height) / 2
-        pixels = Array(pixels[above * side * 4..<(above + height) * side * 4])
-        // The color is not multiplied by the alpha, which no bitmap context can hold but an image can:
-        // it then stays the same over large areas and takes little room in the PDF.
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
-        return CGImage(width: side, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        return SealFace(side: side, covered: Array(UnsafeBufferPointer(start: data, count: side * side)))
     }
 
     /// Draws the frame and the characters, evenly, into a square of side 1. Of a wax seal, what
