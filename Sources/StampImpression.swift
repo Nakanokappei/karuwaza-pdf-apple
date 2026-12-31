@@ -35,7 +35,8 @@ struct StampImpression: Sendable {
             shape == .waxSeal
                 ? Wax(color: seal.waxColor, pressing: seed).press(covered, side: side)
                 : SealInk(ink: seal.ink, texture: seal.texture, pressing: seed, isRound: shape == .round || shape == .roundDateStamp,
-                          aspect: Float(shape.aspect), press: seal.inkPress, width: seal.size).press(covered, side: side)
+                          aspect: Float(shape.aspect), press: seal.inkPress, paper: seal.paper,
+                          width: seal.size).press(covered, side: side)
         }
         // A shape less high than wide is in the middle of the square; the empty rows are left out.
         let height = Int((CGFloat(side) * shape.aspect).rounded())

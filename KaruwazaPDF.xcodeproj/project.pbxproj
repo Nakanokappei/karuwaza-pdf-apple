@@ -231,6 +231,7 @@
 		FB10A1306199F6F56FB5240A /* FillInText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 499A777D35E89AC1FE5CF963 /* FillInText.swift */; };
 		FB566AC60C022F8162800388 /* EmptyDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30A05A647C97C01B1E6CFF43 /* EmptyDocumentTests.swift */; };
 		FB7FCC3B9D23DDF71754A16E /* AppendedSave.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BC11A0D84CB3D9A8F34967F /* AppendedSave.swift */; };
+		FB859A392F7BE2547FE06C03 /* StampPaperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2978EEF1C2A5E867D7F9A50B /* StampPaperTests.swift */; };
 		FC0ACF741FF800DBE1F264EE /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 44CAF477A47B75C389273C87 /* PrivacyInfo.xcprivacy */; };
 		FC938FA895A64AEF4211C8A9 /* DocumentIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = C73778A92B65080A644B33FC /* DocumentIcon.icns */; };
 		FE7ACC38143F018881A4C949 /* TabsMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FDC807E8C09726A6C8371A6 /* TabsMenu.swift */; };
@@ -280,6 +281,7 @@
 		25DF06D4A4F92037AFB4E011 /* StampBaselineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampBaselineTests.swift; sourceTree = "<group>"; };
 		2715E6919FBF52DE73C8B614 /* LoungeOnePDF.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeOnePDF.swift; sourceTree = "<group>"; };
 		2716E5C4C1F58642D02414C2 /* PageObjectTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageObjectTests.swift; sourceTree = "<group>"; };
+		2978EEF1C2A5E867D7F9A50B /* StampPaperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StampPaperTests.swift; sourceTree = "<group>"; };
 		2A19606321AE6C9657B0CE27 /* LoungePictures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungePictures.swift; sourceTree = "<group>"; };
 		2A1A226EDAC58CF18D8F2143 /* LoungeRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeRow.swift; sourceTree = "<group>"; };
 		2A2673981925E4410E938389 /* LoungeList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeList.swift; sourceTree = "<group>"; };
@@ -565,6 +567,7 @@
 				89F0A71FA5A3D14F17DFE6A8 /* SignatureTests.swift */,
 				982FC6776A3CA8C4A88BADA6 /* SplitFileTests.swift */,
 				25DF06D4A4F92037AFB4E011 /* StampBaselineTests.swift */,
+				2978EEF1C2A5E867D7F9A50B /* StampPaperTests.swift */,
 				3C34856A48926B0DC697E81D /* StickyNoteColorTests.swift */,
 				44080BCEEB66CB48FD6F1F2D /* TextExportTests.swift */,
 				E170C0D6A1E0D1ABD24DBA97 /* TextInBoxesTests.swift */,
@@ -1074,6 +1077,7 @@
 				9D4C7D622559F0ABF6DB6555 /* SignatureTests.swift in Sources */,
 				224CB43563677A3F4CD1F78D /* SplitFileTests.swift in Sources */,
 				6E27A77C742274F1D98640A9 /* StampBaselineTests.swift in Sources */,
+				FB859A392F7BE2547FE06C03 /* StampPaperTests.swift in Sources */,
 				052B5A2C085412A7BDD83BF9 /* StickyNoteColorTests.swift in Sources */,
 				06382A27B28A56C4601A4117 /* TextExportTests.swift in Sources */,
 				B53C4BE6323EA77A12E3AF61 /* TextInBoxesTests.swift in Sources */,

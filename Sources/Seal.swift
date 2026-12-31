@@ -90,6 +90,8 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var texture = Texture.natural
     /// How it is inked and pressed, when that was set by hand; nil is as usual for its texture.
     var inkPress: InkPress?
+    /// The paper it is made for, when that was set by hand; nil is as usual for its texture.
+    var paper: StampPaper?
     /// The name in the upper band of a date stamp.
     var organization = ""
     /// The word in the lower band of a date stamp, such as 受領 or RECEIVED.
@@ -108,6 +110,13 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
 
     /// How it is inked and pressed: as set by hand, or as usual for its texture.
     var usedInkPress: InkPress { inkPress ?? .usual(for: texture, pressing: pressing) }
+
+    /// The paper it is pressed on: as set by hand, or as usual for its texture.
+    var usedPaper: StampPaper { paper ?? .usual(for: texture) }
+    /// Whether it looks a little different each time it is pressed.
+    var isLeftToChance: Bool {
+        shape == .waxSeal || texture != .even || usedPaper != .usual(for: .even)
+    }
 
     /// The size in points, 72 to an inch.
     var sizeInPoints: CGSize { CGSize(widthMm: size, heightMm: size * shape.aspect) }
@@ -246,13 +255,14 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// The picture's width in pixels: 720 dpi at 18 mm, 430 dpi at 30 mm and 260 dpi at 50 mm.
     static let pictureSide = 512
 
-    /// The seal pressed as its settings say, a date stamp with `date`.
-    func pressed(on date: Date = .now) -> StampImpression {
-        StampImpression(seal: self, date: date, seed: pressing)
+    /// The seal pressed once, a date stamp with `date`. `seed` picks what is left to chance; without one it
+    /// is pressed as it was seen when it was made.
+    func pressed(on date: Date = .now, seed: UInt32? = nil) -> StampImpression {
+        StampImpression(seal: self, date: date, seed: seed ?? pressing)
     }
 
     /// The picture of that.
-    func picture(on date: Date = .now) -> CGImage? { pressed(on: date).picture() }
+    func picture(on date: Date = .now, seed: UInt32? = nil) -> CGImage? { pressed(on: date, seed: seed).picture() }
 
     /// What is cut into the seal, a date stamp's with `date`; nil without the memory to draw it.
     func face(on date: Date = .now) -> SealFace? {
@@ -399,5 +409,6 @@ extension Seal {
         waxDesign = try kept.decodeIfPresent(WaxDesign.self, forKey: .waxDesign) ?? waxDesign
         waxColor = try kept.decodeIfPresent(WaxColor.self, forKey: .waxColor) ?? waxColor
         inkPress = try kept.decodeIfPresent(InkPress.self, forKey: .inkPress)
+        paper = try kept.decodeIfPresent(StampPaper.self, forKey: .paper)
     }
 }

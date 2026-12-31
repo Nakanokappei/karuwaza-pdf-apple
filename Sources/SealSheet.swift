@@ -114,6 +114,8 @@ private extension Seal.Texture {
 private struct SealPicture: View {
     let seal: Seal
     let date: Date
+    /// Picks what is left to chance; nil shows it as it was when it was made.
+    var seed: UInt32?
     @State private var image: CGImage?
 
     var body: some View {
@@ -126,12 +128,12 @@ private struct SealPicture: View {
                     .padding(8)
             }
         }
-        .task(id: Shown(seal: seal, date: seal.shape.isDateStamp ? seal.dateStyle.text(for: date) : "")) {
+        .task(id: Shown(seal: seal, date: seal.shape.isDateStamp ? seal.dateStyle.text(for: date) : "", seed: seed)) {
             // While someone types, only the last of the changes is worth drawing.
             if image != nil { try? await Task.sleep(for: .milliseconds(100)) }
             guard !Task.isCancelled else { return }
-            let seal = seal, date = date
-            let drawn = await Task.detached(priority: .userInitiated) { seal.picture(on: date) }.value
+            let seal = seal, date = date, seed = seed
+            let drawn = await Task.detached(priority: .userInitiated) { seal.picture(on: date, seed: seed) }.value
             if !Task.isCancelled { image = drawn }
         }
     }
@@ -140,6 +142,7 @@ private struct SealPicture: View {
     private struct Shown: Equatable {
         let seal: Seal
         let date: String
+        let seed: UInt32?
     }
 }
 
@@ -157,6 +160,9 @@ struct SealSheet: View {
     @State private var chosenDate: Date?
     /// Now, renewed when a day ends while the sheet is open.
     @State private var today = Date.now
+    /// Picks what is left to chance the next time a kept seal is pressed. Another one each time the sheet
+    /// opens, so no two are alike; the pictures show it, so what is seen is what is placed.
+    @State private var nextPressing = UInt32.random(in: 1 ... .max)
     @State private var saveFailure: String?
     @Environment(\.dismiss) private var dismiss
     #if os(iOS)
@@ -212,6 +218,8 @@ struct SealSheet: View {
             HStack {
                 Button("New Stamp", systemImage: "plus") { draft = Seal() }
                 Spacer()
+                Button("Press Again", systemImage: "arrow.clockwise") { nextPressing = .random(in: 1 ... .max) }
+                    .disabled(selected?.isLeftToChance != true)
                 Button("Edit Stamp", systemImage: "pencil") { draft = selected }
                     .disabled(selected == nil)
                 Button("Delete Stamp", systemImage: "trash", role: .destructive, action: deleteSelected)
@@ -241,7 +249,7 @@ struct SealSheet: View {
 
     private func cell(for seal: Seal) -> some View {
         VStack(spacing: 4) {
-            SealPicture(seal: seal, date: date)
+            SealPicture(seal: seal, date: date, seed: nextPressing)
                 .aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .overlay {
@@ -292,7 +300,7 @@ struct SealSheet: View {
                 Button("Press Again", systemImage: "arrow.clockwise") {
                     seal.wrappedValue.pressing = .random(in: 1 ... .max)
                 }
-                .disabled(seal.wrappedValue.shape != .waxSeal && seal.wrappedValue.texture == .even)
+                .disabled(!seal.wrappedValue.isLeftToChance)
                 .help(seal.wrappedValue.shape == .waxSeal ? Text("Changes how the wax ran.") : Text("Changes where the ink is thin."))
             }
             ScrollView {
@@ -346,10 +354,10 @@ struct SealSheet: View {
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Texture").font(.subheadline)
-                // Another texture brings its own ink and pressure along.
+                // Another texture brings its own ink, pressure and paper along.
                 Picker("Texture", selection: Binding(get: { seal.wrappedValue.texture }, set: {
                     seal.wrappedValue.texture = $0
-                    seal.wrappedValue.inkPress = nil
+                    (seal.wrappedValue.inkPress, seal.wrappedValue.paper) = (nil, nil)
                 })) {
                     ForEach(Seal.Texture.allCases) { Text($0.title).tag($0) }
                 }
@@ -454,6 +462,8 @@ struct SealSheet: View {
         }
         seals = store.load()
         selectedID = seal.id
+        // It is pressed next as it was seen while it was made.
+        nextPressing = seal.pressing
         draft = nil
     }
 
@@ -467,7 +477,7 @@ struct SealSheet: View {
 
     private func place() {
         // With no date chosen it is the day of this very moment, whatever the sheet still shows.
-        guard let selected, let picture = FillInPicture.seal(selected, on: chosenDate ?? .now) else { return }
+        guard let selected, let picture = FillInPicture.seal(selected, on: chosenDate ?? .now, seed: nextPressing) else { return }
         model.placePictureOnCurrentPage(picture)
         dismiss()
     }

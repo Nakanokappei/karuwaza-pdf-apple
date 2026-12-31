@@ -1,9 +1,10 @@
 import SwiftUI
 
-// Setting by hand how a stamp is inked and pressed (InkPress in SealInk.swift), in the sheet a stamp is
-// made in. Whoever leaves this alone gets what is usual for the texture.
+// Setting by hand how a stamp is inked and pressed, and on what paper (InkPress and StampPaper in
+// SealInk.swift), in the sheet a stamp is made in. Whoever leaves this alone gets what is usual for the
+// texture.
 
-/// The sliders for the ink and the pressure, and where it is pressed harder.
+/// The sliders for the ink, the pressure and the paper, and where it is pressed harder.
 struct InkPressSettings: View {
     @Binding var seal: Seal
 
@@ -12,8 +13,12 @@ struct InkPressSettings: View {
         Binding(get: { seal.usedInkPress }, set: { seal.inkPress = $0 })
     }
 
+    private var paper: Binding<StampPaper> {
+        Binding(get: { seal.usedPaper }, set: { seal.paper = $0 })
+    }
+
     var body: some View {
-        DisclosureGroup("Ink and Pressure") {
+        DisclosureGroup("Ink, Pressure and Paper") {
             VStack(alignment: .leading, spacing: 12) {
                 slider("Ink Amount", value: press.inkAmount, in: InkPress.inkAmounts)
                 slider("Pressure", value: press.pressure, in: InkPress.pressures)
@@ -28,8 +33,10 @@ struct InkPressSettings: View {
                             .disabled(press.wrappedValue.leanStrength == 0)
                     }
                 }
-                Button("Use the Texture’s Settings") { seal.inkPress = nil }
-                    .disabled(seal.inkPress == nil)
+                slider("Paper Roughness", value: paper.roughness, in: StampPaper.roughnesses)
+                slider("Bleeding", value: paper.bleeding, in: StampPaper.bleedings)
+                Button("Use the Texture’s Settings") { (seal.inkPress, seal.paper) = (nil, nil) }
+                    .disabled(seal.inkPress == nil && seal.paper == nil)
             }
             .padding(.top, 8)
         }

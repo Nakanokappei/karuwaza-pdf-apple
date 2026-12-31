@@ -6639,12 +6639,12 @@
         }
       }
     },
-    "Ink and Pressure" : {
+    "Ink, Pressure and Paper" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "朱肉と押し方"
+            "value" : "朱肉・押し方・紙"
           }
         }
       }
@@ -6705,6 +6705,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "強く押す側へドラッグします。"
+          }
+        }
+      }
+    },
+    "Paper Roughness" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紙の粗さ"
+          }
+        }
+      }
+    },
+    "Bleeding" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "にじみ"
           }
         }
       }
