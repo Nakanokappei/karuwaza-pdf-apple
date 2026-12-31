@@ -60,7 +60,7 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
     /// Whatever the defaults hold, every panel is there once.
     func testArrangementReadsAnyText() {
         let read = Arrangement(rawValue: "Shapes,Unknown@1 2,Shapes@5 5,Color@10 20,Markers@nan 3,Fill In@7,,@,Proofreading@a b")
-        XCTAssertEqual(read.order, [.shapes, .color, .markers, .fillIn, .proofreading, .stickyNotes, .signatureAndSeal])
+        XCTAssertEqual(read.order, [.shapes, .color, .markers, .fillIn, .proofreading, .stickyNotes, .signatureAndSeal, .layers])
         XCTAssertEqual(read.floating, [.color: CGPoint(x: 10, y: 20)])
         XCTAssertEqual(Arrangement(rawValue: ""), Arrangement())
     }
@@ -69,7 +69,7 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         var arrangement = Arrangement()
         arrangement.dock(.markers, at: 2)
         XCTAssertEqual(arrangement.docked.prefix(3), [.stickyNotes, .proofreading, .markers])
-        arrangement.dock(.markers, at: 6)
+        arrangement.dock(.markers, at: 7)
         XCTAssertEqual(arrangement.docked.last, .markers)
         // Returned with the button, a panel goes to where it was.
         let before = arrangement

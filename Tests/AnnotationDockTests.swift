@@ -117,8 +117,8 @@ final class AnnotationDockTests: AnnotationPanelTestCase {
 
             setScreenReader(true)
             defer { setScreenReader(false) }
-            // Seven headings with a button to float each, six colors, and what the mode can use.
-            let fewestButtons = 20 + 6
+            // Eight headings with a button to float each, six colors, and what the mode can use.
+            let fewestButtons = 22 + 6
             wait { Self.buttons(in: host).count >= fewestButtons }
             var pressed: [String] = []
             for (id, name) in Self.buttons(in: host).map({ ($0.id, $0.name) }) {

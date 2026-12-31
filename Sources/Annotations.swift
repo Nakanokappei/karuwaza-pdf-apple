@@ -20,6 +20,13 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
     case signatureAndSeal = "Signature & Seal"
     /// The color of annotations added from now on, whatever their tool; it has no tools itself.
     case color = "Color"
+    /// What lies on the page and in which order (LayersPanel.swift); it has no tools either.
+    case layers = "Layers"
+
+    /// Those that a menu lists; the others are panels only, or a menu of their own.
+    static let withTools = allCases.filter { $0 != .color && $0 != .layers }
+    /// Whether it fills in the document, which is Viewing's, rather than annotating it.
+    var isFillingIn: Bool { self == .fillIn || self == .signatureAndSeal }
 
     var id: Self { self }
     var title: LocalizedStringKey { LocalizedStringKey(rawValue) }
@@ -33,6 +40,7 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
         case .fillIn: "square.and.pencil"
         case .signatureAndSeal: "signature"
         case .color: "paintpalette"
+        case .layers: "square.3.layers.3d"
         }
     }
 
@@ -258,6 +266,9 @@ enum AnnotationColor: String, CaseIterable, Identifiable {
 struct PlacedAnnotation {
     let annotation: PDFAnnotation
     let page: PDFPage
+    /// For a page object that was taken off its page, those that lay over it, which it goes back under. Which
+    /// annotation covers which hardly matters, but for objects it is part of the drawing.
+    var objectsAbove: [PDFAnnotation] = []
 }
 
 /// How a drag with Select Annotation begins: what it does, and the selected annotation's outline
@@ -295,8 +306,11 @@ enum AnnotationEdit {
             for item in placed { Self.addToPage(item, among: placed) }
             return .remove(placed)
         case let .remove(placed):
+            // Looked for before any of them is gone.
+            let kept = placed.map(Self.withObjectsAbove)
             for item in placed { Self.removeFromPage(item) }
-            return .add(placed)
+            // The topmost comes back first, for those under it to find it.
+            return .add(kept.contains { !$0.objectsAbove.isEmpty } ? kept.reversed() : kept)
         case let .setContents(texts):
             // Read every text before changing any: PDFKit may pass a comment's text on to its pop-up.
             let previous = texts.map { (annotation: $0.annotation, contents: $0.annotation.contents) }
@@ -318,6 +332,8 @@ enum AnnotationEdit {
             return .setColor(annotation, previous)
         case let .swap(changes):
             for (old, new) in changes {
+                var new = new
+                new.objectsAbove = Self.withObjectsAbove(old).objectsAbove
                 Self.removeFromPage(old)
                 Self.addToPage(new, among: [new])
             }
@@ -333,11 +349,28 @@ enum AnnotationEdit {
     @MainActor
     private static func addToPage(_ item: PlacedAnnotation, among placed: [PlacedAnnotation]) {
         item.page.addAnnotation(item.annotation)
+        // PDFKit only adds on top, so what belongs over it is put there again.
+        for above in item.objectsAbove where above.page === item.page {
+            let object = PlacedAnnotation(annotation: above, page: item.page)
+            removeFromPage(object)
+            item.page.addAnnotation(above)
+        }
         // A new note, added alone, keeps the pop-up PDFKit gave it.
         guard placed.contains(where: { $0.annotation.type == "Popup" }), let extra = item.annotation.popup,
               !placed.contains(where: { $0.annotation === extra }),
               item.page.annotations.contains(where: { $0 === extra }) else { return }
         item.page.removeAnnotation(extra)
+    }
+
+    /// A page object with those that lie over it now.
+    @MainActor
+    private static func withObjectsAbove(_ item: PlacedAnnotation) -> PlacedAnnotation {
+        guard item.annotation.isPageObject else { return item }
+        let annotations = item.page.annotations
+        guard let place = annotations.firstIndex(where: { $0 === item.annotation }) else { return item }
+        var item = item
+        item.objectsAbove = annotations[(place + 1)...].filter(\.isPageObject)
+        return item
     }
 
     /// Takes an annotation off its page so that it also leaves the screen.
@@ -481,7 +514,8 @@ struct CommentItem: Identifiable {
     /// The annotation kind as the Annotate menu names it, or the PDF name for kinds it cannot add.
     @MainActor
     var kindName: String {
-        switch annotation.type {
+        if let object = PageObject(of: annotation) { return object.localizedName }
+        return switch annotation.type {
         case "Highlight": String(localized: "Highlight")
         case "Underline": String(localized: "Underline")
         case "StrikeOut": String(localized: "Delete Text")
@@ -500,7 +534,8 @@ struct CommentItem: Identifiable {
 
     @MainActor
     var systemImage: String {
-        switch annotation.type {
+        if let object = PageObject(of: annotation) { return object.systemImage }
+        return switch annotation.type {
         case "Highlight": "highlighter"
         case "Underline": "underline"
         case "StrikeOut": "strikethrough"
@@ -539,7 +574,7 @@ extension ViewerModel {
         switch category {
         case .markers, .stickyNotes, .proofreading, .shapes: canAnnotate
         case .fillIn, .signatureAndSeal: fillInPlacement != nil
-        case .color: true
+        case .color, .layers: true
         }
     }
 }
@@ -552,13 +587,16 @@ extension ViewerModel {
     /// and so is a replacement, listed as its mark.
     var comments: [CommentItem] {
         _ = revision
-        return (0..<document.pageCount).flatMap { index -> [CommentItem] in
-            guard let page = document.page(at: index) else { return [] }
-            return page.annotations
-                .filter { !Self.nonCommentTypes.contains($0.type ?? "") && ArrowStickyNote.tab(ofArrow: $0) == nil
-                    && InsertionMark.mark(ofStruck: $0) == nil }
-                .map { CommentItem(annotation: $0, pageIndex: index) }
-        }
+        return (0..<document.pageCount).flatMap(comments(onPage:))
+    }
+
+    /// Those on one page, the lowest first.
+    func comments(onPage index: Int) -> [CommentItem] {
+        guard let page = document.page(at: index) else { return [] }
+        return page.annotations
+            .filter { !Self.nonCommentTypes.contains($0.type ?? "") && !$0.isPageObject && ArrowStickyNote.tab(ofArrow: $0) == nil
+                && InsertionMark.mark(ofStruck: $0) == nil }
+            .map { CommentItem(annotation: $0, pageIndex: index) }
     }
 
     // MARK: - Adding
@@ -715,10 +753,10 @@ extension ViewerModel {
         }
         placed += InsertionMark.struckText(of: annotation).map { PlacedAnnotation(annotation: $0, page: page) }
         // The pop-up holds a copy of the text, so leaving it would leave the text in the file.
-        if let popup = Self.popup(of: annotation, on: page) {
+        if !annotation.isPageObject, let popup = Self.popup(of: annotation, on: page) {
             placed.append(PlacedAnnotation(annotation: popup, page: page))
         }
-        apply(.remove(placed), actionName: String(localized: "Delete Comment"))
+        apply(.remove(placed), actionName: annotation.isPageObject ? String(localized: "Delete Object") : String(localized: "Delete Comment"))
         returnToSelectText()
     }
 
@@ -736,7 +774,7 @@ extension ViewerModel {
     /// the same order. Every comment of a run is paired, not only the one asked for, so that a
     /// pop-up of another comment is not taken for this one's.
     static func popup(of comment: PDFAnnotation, on page: PDFPage) -> PDFAnnotation? {
-        let annotations = page.annotations
+        let annotations = page.annotations.filter { !$0.isPageObject }
         let linkedPopups = annotations.compactMap(\.popup).filter { popup in annotations.contains { $0 === popup } }
         func isLinked(_ popup: PDFAnnotation?) -> Bool { linkedPopups.contains { $0 === popup } }
         // A link that works needs no guessing: a note added since the file was opened has one.
@@ -809,6 +847,8 @@ extension ViewerModel {
     static func canResize(_ annotation: PDFAnnotation) -> Bool {
         canMove(annotation) && annotation.type != "Text"
             && FillInStamp.stickyNote(of: annotation).map { type(of: $0).canResize } != false
+            // As large as its lines; the size of its letters is changed where it is typed.
+            && PageObject(of: annotation)?.kind != .text
     }
 
     /// Gives an annotation new bounds in its page's space: Move when only the place changes,
@@ -830,11 +870,12 @@ extension ViewerModel {
         // distorted letters, so they are drawn anew; text gets the size that fits the new bounds.
         if !isMove, let drawing = FillInStamp.redrawable(annotation) {
             redraw(annotation, as: drawing, bounds: bounds, color: annotation.color,
-                   actionName: String(localized: "Resize Annotation"))
+                   actionName: annotation.isPageObject ? String(localized: "Resize Object") : String(localized: "Resize Annotation"))
             return
         }
+        let moving = annotation.isPageObject ? String(localized: "Move Object") : String(localized: "Move Annotation")
         apply(.setBounds(annotation, isMove ? CGRect(origin: bounds.origin, size: old.size) : bounds),
-              actionName: isMove ? String(localized: "Move Annotation") : String(localized: "Resize Annotation"))
+              actionName: isMove ? moving : String(localized: "Resize Annotation"))
     }
 
     /// Whether the annotation can be given another color. A stamp's look is a picture, which PDFKit
@@ -879,8 +920,11 @@ extension ViewerModel {
         // Only those the mode lets be changed: in Viewing, a mark, text, a signature or a seal.
         guard let annotation = page.annotations.last(where: { annotation in
             // An insertion mark is smaller than a finger, so beside it still counts.
+            // Page objects are for the Selection tool, and everything else for Select Annotation.
             Self.canSelect(annotation) && canChange(annotation) && annotation.bounds.insetBy(dx: -6, dy: -6).contains(pagePoint)
+                && annotation.isPageObject == (pageObjectTool == .selection)
                 && (InsertionMark(of: annotation) != nil
+                    || PageObject(of: annotation)?.isHit(at: pagePoint, in: annotation.bounds) ?? false
                     || (Callout(of: annotation)?.isHit(at: pagePoint, in: annotation.bounds) ?? annotation.bounds.contains(pagePoint)))
         })
         else { return nil }
@@ -891,7 +935,7 @@ extension ViewerModel {
     /// would, so that something placed can be deleted without looking for that tool first. A form
     /// field drawn over it, or under a mark, is still the page view's.
     func annotationToSelectWithClick(atView point: CGPoint) -> PlacedAnnotation? {
-        guard annotationTool == .selectText, !isMarkingBlackOut, let placed = selectableAnnotation(atView: point),
+        guard annotationTool == .selectText, pageObjectTool == nil, !isMarkingBlackOut, let placed = selectableAnnotation(atView: point),
               let (page, pagePoint) = pagePoint(fromView: point),
               !page.annotations.contains(where: { $0.type == "Widget" && $0.bounds.contains(pagePoint) }) else { return nil }
         return placed
@@ -980,8 +1024,9 @@ extension ViewerModel {
             let corner = pageRect.map { Self.point(dragged, keptInside: $0.union(rect)) } ?? dragged
             // At least a few points each way, so the annotation cannot vanish.
             var width = max(abs(corner.x - anchor.x), 8), height = max(abs(corner.y - anchor.y), 8)
-            // A seal stays in proportion, inside the outline the drag asks for.
-            if let selected = selectedAnnotation, FillInPicture.Kind(of: selected.annotation)?.keepsProportions == true {
+            // A seal stays in proportion, and an object while Shift is down, inside the outline the drag asks for.
+            if let selected = selectedAnnotation, FillInPicture.Kind(of: selected.annotation)?.keepsProportions == true
+                || selected.annotation.isPageObject && ShiftKey.isDown {
                 let scale = min(width / rect.width, height / rect.height)
                 (width, height) = (rect.width * scale, rect.height * scale)
             }

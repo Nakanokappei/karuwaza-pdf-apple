@@ -1,24 +1,40 @@
 import PDFKit
 import SwiftUI
 
-/// The Annotate menu in the menu bar, for the focused window.
-struct AnnotationCommands: Commands {
+/// The Tools menu in the menu bar, for the focused window: Select Text, on the Mac the tools of the vertical
+/// toolbar, those that fill in, and a submenu Annotate with all that is for annotations only.
+struct ToolCommands: Commands {
     @MenuViewerModel private var model
 
     var body: some Commands {
-        CommandMenu("Annotate") {
-            // Without a focused, unlocked document there is nothing to annotate.
+        CommandMenu("Tools") {
+            // Without a focused, unlocked document there is nothing to use them on.
             if let model, !model.isLocked {
-                AnnotationActions(model: model)
+                AnnotationToolToggle(model: model, tool: .selectText)
+                #if os(macOS)
+                ForEach(PageObjectTool.groups, id: \.self) { group in
+                    if group == [.eyedropper] || group == [.selection] { Divider() }
+                    ForEach(group) { PageObjectToolToggle(model: model, tool: $0) }
+                }
+                #endif
+                Divider()
+                Menu("Annotate", systemImage: "pencil.tip.crop.circle") {
+                    AnnotationToolToggle(model: model, tool: .selectAnnotation)
+                    Divider()
+                    AnnotationCategorySubmenus(model: model, categories: AnnotationCategory.withTools.filter { !$0.isFillingIn })
+                    Divider()
+                    AnnotationToolOptionPicker(model: model, option: .color).pickerStyle(.menu)
+                }
+                // Viewing fills in the document, which is no annotating.
+                AnnotationCategorySubmenus(model: model, categories: AnnotationCategory.withTools.filter(\.isFillingIn))
             } else {
-                Button("Highlight") {}.disabled(true)
+                Button("Select Text") {}.disabled(true)
             }
         }
     }
 }
 
-/// The tools that select, then a submenu for each category; shared by the Annotate menu and the iOS
-/// annotate menu. The Mac's panels (AnnotationDock.swift) list the same categories, and the iOS tool
+/// The tools that select, then a submenu for each category: the iOS annotate menu. The Mac's panels (AnnotationDock.swift) list the same categories, and the iOS tool
 /// strip (AnnotationToolStrip.swift) the one of the picked tool.
 struct AnnotationActions: View {
     let model: ViewerModel
@@ -27,16 +43,23 @@ struct AnnotationActions: View {
         // Never dimmed: Viewing needs Select Annotation too, for what was filled in.
         ForEach(AnnotationTool.selecting) { AnnotationToolToggle(model: model, tool: $0) }
         Divider()
-        // A category that cannot be used now stays in its place as one dimmed row.
-        ForEach(AnnotationCategory.allCases.filter { $0 != .color }) { category in
-            submenu(for: category)
-        }
-        // Dimmed items do not say why; the permissions are something the person can lift.
-        if model.isFillingInForbidden { ForbiddenFillingInButton(model: model) }
+        AnnotationCategorySubmenus(model: model, categories: AnnotationCategory.withTools)
         Divider()
         // The color of annotations added from now on; a selected one is recolored from its own bar.
         AnnotationToolOptionPicker(model: model, option: .color)
         .pickerStyle(.menu)
+    }
+}
+
+/// A submenu for each of the categories; one that cannot be used now stays in its place as a dimmed row.
+private struct AnnotationCategorySubmenus: View {
+    let model: ViewerModel
+    let categories: [AnnotationCategory]
+
+    var body: some View {
+        ForEach(categories) { submenu(for: $0) }
+        // Dimmed items do not say why; the permissions are something the person can lift.
+        if model.isFillingInForbidden, categories.contains(where: \.isFillingIn) { ForbiddenFillingInButton(model: model) }
     }
 
     /// A category's submenu, dimmed while nothing in it can be used.
@@ -210,7 +233,7 @@ struct AnnotationToolToggle: View {
     var afterPress: () -> Void = {}
 
     var body: some View {
-        Toggle(isOn: Binding(get: { model.annotationTool == tool }, set: { isOn in
+        Toggle(isOn: Binding(get: { model.annotationTool == tool && model.pageObjectTool == nil }, set: { isOn in
             if isOn { model.annotationTool = tool }
             afterPress()
         })) {
@@ -343,9 +366,9 @@ struct AnnotationCanvas: View {
     }
 }
 
-/// The outline and the bar of what a drawing tool has just placed: it can be deleted at once, also
+/// The outline and the bar of what a drawing tool has just placed, an annotation or a page object: it can be deleted at once, also
 /// with the Delete key, while a tap or drag beside the bar places the next one.
-private struct PlacedAnnotationSelection: View {
+struct PlacedAnnotationSelection: View {
     let model: ViewerModel
 
     var body: some View {
@@ -376,7 +399,7 @@ private struct SelectionOutline: View {
     }
 }
 
-/// Lies over the page view while Select Annotation is picked. A tap selects the annotation under
+/// Lies over the page view while Select Annotation, or the Selection tool for page objects, is picked. A tap selects the annotation under
 /// it; dragging the annotation moves it and dragging a corner handle resizes it. The change is
 /// made, as one undoable step, when the finger or pointer lifts; until then an outline shows it.
 struct AnnotationSelectionCanvas: View {
@@ -436,14 +459,20 @@ struct AnnotationSelectionCanvas: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Annotation Area"))
+        .accessibilityLabel(selectsObjects ? Text("Object Area") : Text("Annotation Area"))
         .accessibilityValue(Text(selectedDescription))
-        .accessibilityHint(Text("Tap an annotation to select it, then drag it to move it or drag a corner to resize it."))
+        .accessibilityHint(selectsObjects ? Text("Click an object to select it, then drag it to move it or drag a corner to resize it.")
+                           : Text("Tap an annotation to select it, then drag it to move it or drag a corner to resize it."))
     }
+
+    /// Whether it lies there for the Selection tool of the vertical toolbar.
+    private var selectsObjects: Bool { model.pageObjectTool == .selection }
 
     /// The selected annotation's kind, read out after the area's name.
     private var selectedDescription: String {
-        guard let selected = model.selectedAnnotation else { return String(localized: "No annotation selected") }
+        guard let selected = model.selectedAnnotation else {
+            return selectsObjects ? String(localized: "No object selected") : String(localized: "No annotation selected")
+        }
         return CommentItem(annotation: selected.annotation, pageIndex: 0).kindName
     }
 
@@ -500,7 +529,7 @@ private struct InsetRectangle: Shape {
     }
 }
 
-/// Color, comment and delete for the selected annotation, floating at the top of the page view
+/// Color, comment and delete for the selected annotation, or text and delete for a page object, floating at the top of the page view
 /// while the annotation is in sight.
 private struct SelectedAnnotationBar: View {
     let model: ViewerModel
@@ -544,8 +573,14 @@ private struct SelectedAnnotationBar: View {
             if let text = FillInStamp.text(of: annotation) {
                 Button("Edit Text…", systemImage: "character.cursor.ibeam") { model.editFillInText(text, of: annotation) }
             }
-            // So is the text to insert.
-            if InsertionMark(of: annotation) != nil {
+            let object = PageObject(of: annotation)
+            if object?.isText == true {
+                Button("Edit Text…", systemImage: "character.cursor.ibeam") { model.editText(of: annotation) }
+            }
+            // So is the text to insert. An object is part of the page and has no comment.
+            if object != nil {
+                EmptyView()
+            } else if InsertionMark(of: annotation) != nil {
                 Button("Edit Text…", systemImage: "character.cursor.ibeam") {
                     model.editingComment = CommentEditing(annotation: annotation)
                 }
@@ -554,7 +589,7 @@ private struct SelectedAnnotationBar: View {
                     model.editingComment = CommentEditing(annotation: annotation)
                 }
             }
-            Button("Delete Comment", systemImage: "trash", role: .destructive) {
+            Button(object == nil ? "Delete Comment" : "Delete Object", systemImage: "trash", role: .destructive) {
                 // Read when pressed: on macOS the Delete key went on running the action of the
                 // annotation selected first, and removed that one instead of the selected one.
                 if let selected = model.selectedAnnotation { model.deleteComment(selected.annotation) }

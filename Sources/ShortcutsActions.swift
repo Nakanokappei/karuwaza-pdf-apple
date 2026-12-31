@@ -55,7 +55,8 @@ enum ShortcutsActions {
         // their encryption. A shortcut hands the file on unseen, so an unprotected copy of a
         // protected file is refused rather than returned.
         if document.isEncrypted, PDFDocument(data: data)?.isEncrypted != true { throw .protectionNotKept }
-        return data
+        // A document handed over by the app may have page objects.
+        return PageObjectFile.drawnIntoPages(data)
     }
 
     /// Rotate Left or Rotate Right on every page.

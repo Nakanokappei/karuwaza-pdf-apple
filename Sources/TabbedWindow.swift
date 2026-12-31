@@ -10,7 +10,7 @@ import SwiftUI
 // with SwiftUI views in it. iOS keeps its `DocumentGroup` (KaruwazaPDFApp).
 //
 // The tab bar is drawn in the title bar row (TabBar.swift) and each file tab has its toolbar row
-// under it (DocumentToolbar.swift); file tabs are dragged between windows in TabDragging.swift. The
+// under it (HorizontalToolbar.swift); file tabs are dragged between windows in TabDragging.swift. The
 // windows and their tabs come back after Quit (TabbedWindowRestoration.swift).
 
 /// The document of one file tab: AppKit's document, holding the same `PDFFileDocument` that the
@@ -1023,6 +1023,7 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AnnotationPanels.shared.start()
+        Toolbars.shared.start()
         // Files the app was started with are opened by now, or are on their way on the next turn.
         DispatchQueue.main.async {
             if NSApp.windows.allSatisfy({ !($0.windowController is TabbedWindowController) }) {

@@ -11,6 +11,9 @@ import PDFKit
 /// Touched only on the main thread, like the document.
 final class FileAsRead {
     private let contents: Data
+    /// The bytes of the file itself. `contents` differs from them where page objects were lifted out of the
+    /// pages (PageObjectFile.swift).
+    private let original: Data
     /// True once anything was changed that is not added to the file. It stays true when that is undone: PDFKit
     /// does not always put everything back as it was.
     private(set) var hasOtherChanges = false
@@ -20,7 +23,7 @@ final class FileAsRead {
 
     /// The password the document was opened with, to read the file again and to encrypt what is added to
     /// it. Empty when it opened without one. It stays in memory only.
-    private var password = ""
+    private(set) var password = ""
 
     /// The annotations each page had when it was read, for the pages where some were changed since.
     private var annotationsAsRead: [ObjectIdentifier: (page: PDFPage, annotations: [PDFAnnotation])] = [:]
@@ -35,7 +38,10 @@ final class FileAsRead {
     /// The place in the file of those pages, and of each page drawn again for one of them.
     private var pagePlaces: [ObjectIdentifier: (page: PDFPage, place: Int)] = [:]
 
-    init(contents: Data) { self.contents = contents }
+    init(contents: Data, original: Data? = nil) {
+        self.contents = contents
+        self.original = original ?? contents
+    }
 
     /// The document was opened with this password.
     func wasUnlocked(with password: String) {
@@ -271,7 +277,8 @@ final class FileAsRead {
     func savedData(of document: PDFDocument) -> Data? {
         let kept = keptData(of: document)
         if kept == nil, let wasWrittenAnew { Task { @MainActor in wasWrittenAnew() } }
-        return kept
+        // Unchanged, the file stays as it was before its page objects were lifted out.
+        return kept == contents ? original : kept
     }
 
     private func keptData(of document: PDFDocument) -> Data? {

@@ -38,7 +38,7 @@ struct KaruwazaPDFApp: App {
         SidebarCommands()
         ViewerCommands()
         PageCommands()
-        AnnotationCommands()
+        ToolCommands()
         FormCommands()
         DocumentInfoCommands()
         ExportCommands()

@@ -58,6 +58,10 @@ struct ViewerCommands: Commands {
                 Menu("Mode") { DocumentModeOptions(model: model) }
                     .disabled(model.isLocked)
                 FocusButton(model: model)
+                #if os(macOS)
+                Divider()
+                VerticalToolbarToggle()
+                #endif
             }
         }
     }

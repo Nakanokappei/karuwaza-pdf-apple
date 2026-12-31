@@ -163,7 +163,8 @@ struct AppendedSave {
         return String(data: bytes, encoding: .windowsCP1252) ?? String(data: bytes, encoding: .isoLatin1) ?? ""
     }
 
-    private static func date(_ time: Date) -> String {
+    /// A time as it is written in a file.
+    static func date(_ time: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")

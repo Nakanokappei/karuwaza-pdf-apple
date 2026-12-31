@@ -56,7 +56,9 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
     /// A file as read from disk, by SwiftUI (iOS) or by the Mac's `NSDocument`
     /// (`TabbedDocument`): its bytes, or nil when it is no regular file, and its name.
     convenience init(contents: Data?, filename: String?) throws {
-        guard let contents, let parsed = Self.parsedPDF(from: contents) else {
+        // The page objects in it are taken up to be edited (PageObjectFile.swift).
+        let edited = contents.map(PageObjectFile.liftedOut)
+        guard let contents, let edited, let parsed = Self.parsedPDF(from: edited) else {
             #if os(iOS)
             // A window already shows this file, which something else has made unreadable. Refused
             // now, UIKit would close the document under the window (see `isOpenInWindow`), so
@@ -72,7 +74,7 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
             throw CocoaError(.fileReadCorruptFile)
         }
         self.init(pdf: parsed, contents: contents)
-        parsed.fileAsRead = FileAsRead(contents: contents)
+        parsed.fileAsRead = FileAsRead(contents: edited, original: contents)
         if let name = filename,
            let changedSince = Self.changedSince.withLock({ $0.removeValue(forKey: name) }) {
             changedAt = changedSince
@@ -164,11 +166,17 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
         // A password set on it is not applied: there is nothing in the file for it to protect.
         if pdf.pageCount == 0 { return Self.emptyPDFData }
         // The file as it was read is kept where it can be, with changed annotations and Document Info added to it.
-        if passwordProtection.protection == .unchanged, let kept = pdf.fileAsRead?.savedData(of: pdf) { return kept }
-        guard let data = passwordProtection.savedData(of: pdf) else {
+        let kept = passwordProtection.protection == .unchanged ? pdf.fileAsRead?.savedData(of: pdf) : nil
+        guard let data = kept ?? passwordProtection.savedData(of: pdf) else {
             throw CocoaError(.fileWriteUnknown)
         }
-        return data
+        // Page objects become part of their pages in the file.
+        let password = switch passwordProtection.protection {
+        case .unchanged: pdf.fileAsRead?.password ?? ""
+        case .removed: ""
+        case let .protected(settings): settings.openPassword
+        }
+        return PageObjectFile.drawnIntoPages(data, password: password)
     }
 
     func fileWrapper(snapshot: Data, configuration: WriteConfiguration) throws -> FileWrapper {

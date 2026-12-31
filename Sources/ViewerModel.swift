@@ -44,6 +44,10 @@ final class ViewerModel {
     /// Counts the uses of Find (⌘F) while the search is already open; each one puts the cursor back
     /// in the Find field.
     private(set) var findFieldFocusRequests = 0
+    #if os(macOS)
+    /// Counts the uses of the Sidebar button in the horizontal toolbar; each one shows or hides the sidebar.
+    var sidebarToggleRequests = 0
+    #endif
     /// Every match of the last search, in document order.
     private(set) var findMatches: [PDFSelection] = []
     /// Index into `findMatches` of the match shown as current.
@@ -57,6 +61,8 @@ final class ViewerModel {
     /// The tool picked in the Annotate menu; anything but Select Text turns the page into a drawing area.
     var annotationTool: AnnotationTool = .selectText {
         didSet {
+            // One tool at a time; `pick` puts one of the vertical toolbar's in its place.
+            pageObjectTool = nil
             // Another tool than Select Annotation starts with nothing selected (what it then places
             // is, see `selectPlaced`), and only a picture's own tool keeps the picture waiting for its place.
             if annotationTool != .selectAnnotation {
@@ -66,6 +72,16 @@ final class ViewerModel {
             if annotationTool != pictureToPlace?.kind.tool { pictureToPlace = nil }
         }
     }
+    /// The tool picked in the vertical toolbar (PageObjectTools.swift); nil while the Annotate menu's is in use.
+    var pageObjectTool: PageObjectTool? { didSet { if pageObjectTool != .measure { measurement = nil } } }
+    /// The colors, stroke width and so on of the next page object, or those of the selected one.
+    var pageObjectStyle = PageObjectStyle()
+    /// What the sheet of the text tools is open for, or nil while it is closed.
+    var pageObjectTextEntry: PageObjectTextEntry?
+    /// The distance Measure shows.
+    var measurement: PageMeasurement?
+    /// The wait before the selected object gets the style chosen.
+    @ObservationIgnored var restylingObject: Task<Void, Never>?
     /// The signature or seal waiting to be drawn where the person says; see placePictureOnCurrentPage.
     var pictureToPlace: FillInPicture?
     /// The text being typed for Fit Text on One Line or in Boxes, or nil when the sheet is closed.
@@ -90,7 +106,7 @@ final class ViewerModel {
     @ObservationIgnored var hidingArrowGoneTo: Task<Void, Never>?
     /// The annotation picked with Select Annotation, to move, resize, recolor or delete, or the one
     /// a drawing tool has just placed, to recolor or delete.
-    var selectedAnnotation: PlacedAnnotation?
+    var selectedAnnotation: PlacedAnnotation? { didSet { takeStyleOfSelectedObject() } }
     /// Whether Select Annotation came from a click with Select Text (`selectWithClick`), which
     /// comes back once nothing is selected any more.
     @ObservationIgnored var returnsToSelectText = false
@@ -211,8 +227,8 @@ final class ViewerModel {
             guard let pdfView = self?.pdfView else { return }
             #if os(macOS)
             guard let window = pdfView.window else { return }
-            // From a floating annotation panel reached with the keyboard.
-            if NSApp.keyWindow is FloatingAnnotationPanel { window.makeKey() }
+            // From a floating panel or toolbar reached with the keyboard.
+            if NSApp.keyWindow is FloatingPanel { window.makeKey() }
             // Only when something outside the page view holds the keys: a form field being typed
             // in on the page keeps them.
             guard !((window.firstResponder as? NSView)?.isDescendant(of: pdfView) ?? false) else { return }
@@ -1093,7 +1109,7 @@ final class ViewerModel {
         guard !pages.isEmpty else { return nil }
         let copy = PDFDocument()
         for (offset, page) in pages.enumerated() { copy.insert(page, at: offset) }
-        return copy.dataRepresentation()
+        return copy.dataRepresentation().map { PageObjectFile.drawnIntoPages($0) }
     }
 
     /// Whether the document's permissions let its pages be rotated, inserted, removed or moved;

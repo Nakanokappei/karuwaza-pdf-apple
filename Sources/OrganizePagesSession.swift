@@ -270,7 +270,7 @@ final class OrganizePagesSession {
             notice = ShortcutsActions.Failure.notWritten.localizedDescription
             return nil
         }
-        return ExportedFile(data: data, name: suggestedName(listed), contentType: .pdf)
+        return ExportedFile(data: PageObjectFile.drawnIntoPages(data), name: suggestedName(listed), contentType: .pdf)
     }
 
     /// Not the name of one of the files, which the new PDF would then be saved over.

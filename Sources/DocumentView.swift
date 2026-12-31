@@ -518,25 +518,25 @@ struct DocumentView: View {
     #endif
 
 
-    /// What the window shows: on the Mac with the toolbar row over it, as the tab's window has no
-    /// toolbar of its own (`DocumentToolbar`), and the status bar under it; on iOS the system's bars
+    /// What the window shows: on the Mac with the toolbars docked at its edges, as the tab's window has no
+    /// toolbar of its own (`HorizontalToolbar`, `VerticalToolbar`), and the status bar under it; on iOS the system's bars
     /// are around it, and an iPad's wide window has the status bar along the bottom.
     @ViewBuilder
     private var windowContent: some View {
         #if os(macOS)
         VStack(spacing: 0) {
+            content.modifier(DockedToolbars(model: model))
             // Focus shows the pages only (Focus.swift).
-            if !model.isInFocus {
-                DocumentToolbar(model: model, sidebarVisibility: $sidebarVisibility)
-                Divider()
-            }
-            content
             if !model.isInFocus {
                 Divider()
                 StatusBar(model: model, pageNumberField: pageNumberField)
             }
         }
         .modifier(FocusExit(model: model))
+        // The toolbar that has the button may float in a window of its own.
+        .onChange(of: model.sidebarToggleRequests) {
+            withAnimation { sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly }
+        }
         .onChange(of: model.isInFocus) { _, isInFocus in
             // The sidebar goes for Focus and comes back as it was.
             if isInFocus {
@@ -705,6 +705,9 @@ struct DocumentView: View {
                     // taps and drags, and Select Text leaves them to PDFKit.
                     if model.isMarkingBlackOut {
                         BlackOutCanvas(model: model)
+                    } else if let tool = model.pageObjectTool {
+                        // A tool of the vertical toolbar.
+                        if tool == .selection { AnnotationSelectionCanvas(model: model) } else { PageObjectCanvas(model: model) }
                     } else {
                         switch model.annotationTool {
                         case .selectText: ArrowGoneToRing(model: model).allowsHitTesting(false)
@@ -1348,6 +1351,7 @@ private struct FeatureSheets: WindowPanels {
             .windowSheet(shown(\.isCompressing)) { CompressPDFSheet(model: model) }
             #endif
             .windowSheet(shown(\.fillInTextEntry)) { FillInTextSheet(model: model, entry: $0).presentationDetents([.medium]) }
+            .windowSheet(shown(\.pageObjectTextEntry)) { PageObjectTextSheet(model: model, entry: $0) }
             .windowSheet(shown(\.proofreadingEntry)) { ProofreadingSheet(model: model, entry: $0).presentationDetents([.medium]) }
     }
 }

@@ -5,7 +5,7 @@ import SwiftUI
 // Illustrator's. The button in the toolbar opens and closes the dock; a click on a panel's heading
 // folds it, and a drag moves it: to another place in the dock, or out of it to float over the windows
 // (FloatingAnnotationPanels.swift). All are the same in every window and kept for the next time. The
-// menu bar's Annotate menu lists the same categories (`AnnotationActions`).
+// menu bar's Annotate menu lists the same categories (`AnnotationActions`), but for Layers.
 
 /// Why a category's panel shows a line of words instead of its tools.
 enum AnnotationPanelNote {
@@ -23,6 +23,7 @@ extension ViewerModel {
         guard !canUse(category) else { return nil }
         switch category {
         case .markers, .stickyNotes, .proofreading, .shapes, .color: return .usableInReviewingAndEditing
+        case .layers: return nil
         case .fillIn, .signatureAndSeal: return isFillingInForbidden ? .forbidden : .usableInViewing
         }
     }
@@ -283,6 +284,8 @@ private struct AnnotationPanelContents: View {
                 if category == .color {
                     Swatches(selection: Bindable(model).annotationColor, choices: AnnotationColor.allCases,
                              title: \.title, label: { ColorLabel(color: $0) }, afterPress: afterPress)
+                } else if category == .layers {
+                    LayerList(model: model, afterPress: afterPress)
                 } else {
                     AnnotationCategoryItems(model: model, category: category, hasKeys: false, afterPress: afterPress)
                     if category == .stickyNotes {
@@ -350,7 +353,7 @@ private struct Swatches<Choice: Hashable, ChoiceLabel: View>: View {
 }
 
 /// A row of a panel, as wide as the panel.
-private struct PanelRowStyle: PrimitiveButtonStyle {
+struct PanelRowStyle: PrimitiveButtonStyle {
     var isOn = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -394,7 +397,7 @@ private struct PanelRowLook: ViewModifier {
 }
 
 /// The icon in a column of its own, so that the names line up.
-private struct PanelLabelStyle: LabelStyle {
+struct PanelLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6) {
             configuration.icon.frame(width: 18)

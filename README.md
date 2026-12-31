@@ -28,6 +28,13 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Page numbers, headers, footers and watermarks
 - Black Out, which turns the marked pages into images so that the text under the black areas is not left on the page
 
+**Drawing on the page** (Mac, in Editing)
+
+- A vertical toolbar with a Selection tool, rectangles, rounded rectangles, stars, lines, ellipses and polygons, text on a line or in an area, horizontal or vertical, and an eyedropper, a measuring tool, Fill and Stroke
+- What is drawn becomes part of the page, not an annotation, and can still be selected and changed when the file is opened again
+- The vertical toolbar docks at the left or right edge of the window and the horizontal toolbar at the top or bottom; dragged by its grip, either one floats
+- Layers, among the panels on the right: what lies on the current page, the topmost first
+
 **Marking up and filling in**
 
 - Highlights, underlines, shapes and freehand drawing
@@ -54,6 +61,8 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
 - On the Mac, the document as it was before each save is kept outside the file, on the same disk, for File > Revert To > Browse All Versions. After Black Out this still holds what was under the black areas. It is not in the PDF itself.
 - Existing text in a PDF cannot be edited. JavaScript in PDFs, XFA forms and PDF/A are not supported.
+- Only shapes and text drawn with the vertical toolbar can be selected and changed as objects, on the Mac only; iPhone and iPad show them. In a file with an open password they are plain page content once it is opened again, as they are after another app has rewritten the page, or when the page is inserted into another document. Find does not find their text while they are objects. What one was before it was changed or deleted stays in the saved file, as for annotations.
+- Layers does not list the layers (optional content) of the PDF itself.
 - Links open only places in the document, web pages and email addresses.
 
 ## Internet connection
@@ -94,6 +103,8 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
 | `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AppendedBookmarks`, `AppendedPages`, `AppendedForms`, `PDFStructure`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
+| `PageObject*`, `VerticalToolbar`, `LayersPanel` | The shapes and texts drawn into pages, their tools, and the Layers panel |
+| `HorizontalToolbar`, `ToolbarDocking` | The horizontal toolbar, and docking and floating both toolbars |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
 | `PageRedraw`, `BlackOut`, `PageNumbersAndWatermark`, `TextRecognition` | Changes that become part of the page |

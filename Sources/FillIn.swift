@@ -125,9 +125,9 @@ final class FillInStamp: PDFAnnotation {
         FillMark.Drawing(of: annotation) ?? text(of: annotation)
     }
 
-    /// What another size draws anew rather than stretching: the above, and a sticky note.
+    /// What another size draws anew rather than stretching: the above, a sticky note and a page object.
     static func redrawable(_ annotation: PDFAnnotation) -> (any FillInDrawing)? {
-        stickyNote(of: annotation) ?? drawing(of: annotation)
+        PageObject(of: annotation) ?? stickyNote(of: annotation) ?? drawing(of: annotation)
     }
 
     /// Whether an annotation is a mark, text, signature or seal this app placed, now or before the file
