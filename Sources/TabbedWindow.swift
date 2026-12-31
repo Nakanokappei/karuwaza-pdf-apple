@@ -41,8 +41,9 @@ class TabbedDocument: NSDocument {
     /// to save them, and says that they are lost otherwise. Saved in place as the person goes, the
     /// changes went into the file without a word, also those not meant to be kept.
     nonisolated override class var autosavesInPlace: Bool { false }
-    /// Each Save still keeps the version before, for Browse All Versions. By itself AppKit keeps
-    /// versions only of documents saved in place. It asks on the thread it has written the file on.
+    /// Each Save still keeps versions, for Browse All Versions. By itself AppKit keeps them only of
+    /// documents saved in place. It asks on the thread it has written the file on. What it keeps is the
+    /// version just saved; the one before is kept in `writeSafely`.
     nonisolated override class var preservesVersions: Bool { true }
 
     // MARK: Reading and writing
@@ -71,6 +72,31 @@ class TabbedDocument: NSDocument {
 
     override func data(ofType typeName: String) throws -> Data {
         try MainActor.assumeIsolated { try tab.file.snapshot(contentType: .pdf) }
+    }
+
+    /// Save keeps the file as it is on the disk before writing over it. Otherwise a file saved here for
+    /// the first time, or written by another app since, could not be brought back.
+    override func writeSafely(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType) throws {
+        if saveOperation == .saveOperation { Self.keepVersion(of: url) }
+        try super.writeSafely(to: url, ofType: typeName, for: saveOperation)
+    }
+
+    /// Adds the file to its versions, unless it is there already: AppKit has added what was last saved here.
+    /// Not every disk can hold versions, so the file is saved also when this fails.
+    nonisolated static func keepVersion(of url: URL) {
+        do {
+            guard let changed = try FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate] as? Date else { return }
+            // A version has the date of the file, but less exact than the disk has it.
+            let isKept = (NSFileVersion.otherVersionsOfItem(at: url) ?? []).contains { version in
+                version.modificationDate.map { abs($0.timeIntervalSince(changed)) < 0.001 } ?? false
+            }
+            guard !isKept else { return }
+            try NSFileVersion.addOfItem(at: url, withContentsOf: url)
+        } catch {
+            // Without the file's name, which may say something about the person.
+            let error = error as NSError
+            Logger().error("The version before Save was not kept: \(error.domain, privacy: .public) \(error.code)")
+        }
     }
 
     override var fileURL: URL? {
