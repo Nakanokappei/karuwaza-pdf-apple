@@ -96,7 +96,7 @@ final class CompressPDFSession: FilesSession {
                 }
                 guard let data = original?.data else { failed.append(source.name); continue }
                 let work = Task.detached(priority: .userInitiated) {
-                    (data: try PDFCompression.compress(data, settings, onProgress: show),
+                    (data: PageObjectFile.drawnIntoPages(try PDFCompression.compress(data, settings, onProgress: show)),
                      hasLostImages: DiscardableImage.has(settings.discardedImages, data))
                 }
                 do {

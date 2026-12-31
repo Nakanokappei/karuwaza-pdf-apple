@@ -2,7 +2,8 @@
 import AppKit
 import SwiftUI
 
-/// The toolbar of a file tab, the row under the tab bar (as in a browser): the sidebar, the find
+/// The horizontal toolbar of a file tab, under the tab bar (as in a browser) unless it was dragged to the
+/// bottom of the window or out of it (ToolbarDocking.swift): the sidebar, the find
 /// results, the tools that select, the button of the annotation panels, the buttons that open OCR and
 /// Organize & Combine Pages, and the Find field. Page navigation, Page Display and zoom are in the status
 /// bar along the bottom (`StatusBar`), as in Word.
@@ -10,9 +11,8 @@ import SwiftUI
 /// The window has no `NSToolbar`: one window holds several documents, and a toolbar that SwiftUI
 /// puts on the window came and went with the tabs, changing the window's height. So the row is
 /// drawn here, in the document's own view, and the Lounge's tab has none.
-struct DocumentToolbar: View {
+struct HorizontalToolbar: View {
     let model: ViewerModel
-    @Binding var sidebarVisibility: NavigationSplitViewVisibility
     @AppStorage(AnnotationDock.isOpenKey) private var isDockOpen = false
 
     /// The controls need pages: a locked document or one with none has nothing for them to act on.
@@ -20,10 +20,9 @@ struct DocumentToolbar: View {
 
     var body: some View {
         HStack(spacing: 6) {
+            ToolbarGrip(toolbar: .horizontal)
             Group {
-                Button("Sidebar", systemImage: "sidebar.left") {
-                    withAnimation { sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly }
-                }
+                Button("Sidebar", systemImage: "sidebar.left") { model.sidebarToggleRequests += 1 }
                 .help(Text("Sidebar"))
                 Spacer(minLength: 8)
                 FindStatus(model: model)
@@ -59,7 +58,8 @@ struct DocumentToolbar: View {
         .buttonStyle(.borderless)
         .toggleStyle(ToolbarToggleStyle())
         .controlSize(.regular)
-        .padding(.horizontal, 10)
+        .padding(.trailing, 10)
+        .padding(.leading, 4)
         .frame(height: 38)
         .background(Color(nsColor: .windowBackgroundColor))
     }
@@ -72,7 +72,7 @@ struct DocumentToolbar: View {
 }
 
 /// An icon of the toolbar that stays pressed while it is on.
-private struct ToolbarToggleStyle: ToggleStyle {
+struct ToolbarToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             configuration.label
@@ -152,6 +152,8 @@ private struct FindField: NSViewRepresentable {
                 if let editor = field.currentEditor() {
                     editor.selectAll(nil)
                 } else {
+                    // The toolbar may float in a window of its own.
+                    if field.window is FloatingPanel { field.window?.makeKey() }
                     // A text field that takes the cursor selects its text.
                     field.window?.makeFirstResponder(field)
                 }

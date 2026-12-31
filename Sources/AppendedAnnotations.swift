@@ -112,8 +112,11 @@ enum AppendedAnnotations {
             let removed = Set(change.removed.compactMap { PDFStructure.Reference(inFile[$0]) })
             let onPage = Set(inFile.compactMap(PDFStructure.Reference.init))
             var written = inFile
+            /// Where each page object is in `written`, in the order they lie on the page.
+            var objects: [Int] = []
             for (place, value) in nowAnnotations.enumerated() {
                 guard let annotation = now.structure.resolved(value).flatMap(PDFRawDictionary.init) else { return false }
+                if annotation[String(PageObject.markerKey.rawValue.dropFirst())] != nil { objects.append(change.now[place] ?? written.count) }
                 guard let placeInFile = change.now[place] else {
                     guard let reference = references[place], let kind = annotation.name("Subtype"), kind == change.kinds[place],
                           kind != "Widget" else { return false }
@@ -178,6 +181,9 @@ enum AppendedAnnotations {
                 }
             }
 
+            // What covers what is part of a drawing: the objects share out their places as they lie.
+            let inOrder = objects.map { written[$0] }
+            for (place, object) in zip(objects.sorted(), inOrder) { written[place] = object }
             let list = written.enumerated().filter { !change.removed.contains($0.offset) }.map(\.element)
             guard list != inFile else { continue }
             // The list is written into the page, also where it was an object, which pages may share.

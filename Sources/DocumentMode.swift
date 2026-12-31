@@ -9,7 +9,8 @@ import SwiftUI
 //   in boxes (TextInBoxes.swift) and signing it with Add Signature or Add Seal. No other annotation or page changes.
 // - Reviewing is for marking it up: annotations (notes, markup, shapes, drawings) only.
 // - Editing is for changing the document itself: pages, Black Out, Page Numbers & Watermark,
-//   Recognize Text, the table of contents, Document Info, Password Protection, and annotations too.
+//   Recognize Text, the table of contents, Document Info, Password Protection, the shapes and texts of
+//   the vertical toolbar (PageObjectTools.swift), and annotations too.
 //
 // Neither Reviewing nor Editing fills in the form. A document opens in Viewing. A mode the file's
 // permissions do not allow cannot be chosen.
@@ -88,7 +89,11 @@ extension ViewerModel {
             editingComment = nil
             proofreadingEntry = nil
         }
-        if !documentMode.allowsEditingDocument, isMarkingBlackOut { cancelBlackOut() }
+        if !documentMode.allowsEditingDocument {
+            if isMarkingBlackOut { cancelBlackOut() }
+            if pageObjectTool?.needsEditing == true { annotationTool = .selectText }
+            pageObjectTextEntry = nil
+        }
         if !documentMode.allowsFillingForms { endFormFieldTyping() }
     }
 
@@ -107,6 +112,8 @@ extension ViewerModel {
     /// Whether this annotation may be moved, resized, recolored, rewritten or deleted now: any
     /// annotation while annotating, and a mark, text, signature or seal while filling in.
     func canChange(_ annotation: PDFAnnotation) -> Bool {
+        // Page objects become part of the page, which only Editing changes.
+        if annotation.isPageObject { return canEditDocument }
         if canAnnotate { return true }
         return !isLocked && documentMode.allowsFillingIn && FillInStamp.isFillIn(annotation)
     }

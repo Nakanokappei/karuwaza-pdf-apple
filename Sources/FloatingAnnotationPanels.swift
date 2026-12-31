@@ -93,7 +93,7 @@ final class AnnotationPanels {
     @ObservationIgnored let defaults: UserDefaults
     /// Tells of the document the floating panels act on.
     @ObservationIgnored private let keyDocument: KeyDocumentWindow
-    @ObservationIgnored private(set) var windows: [AnnotationCategory: FloatingAnnotationPanel] = [:]
+    @ObservationIgnored private(set) var windows: [AnnotationCategory: FloatingPanel] = [:]
     /// The docks of all windows and tabs, where a panel can be dropped.
     @ObservationIgnored private let docks = NSHashTable<AnnotationDockArea>.weakObjects()
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -156,7 +156,7 @@ final class AnnotationPanels {
             if let window = windows[category] {
                 window.show(content)
             } else {
-                windows[category] = FloatingAnnotationPanel(content)
+                windows[category] = FloatingPanel(content, title: String(localized: String.LocalizationValue(category.rawValue)))
             }
             guard category != draggedPanel, let window = windows[category] else { continue }
             // The place kept stays the person's: when the display is back, so is the panel.
@@ -281,14 +281,14 @@ final class AnnotationPanels {
     }
 }
 
-/// The window of a floating panel.
-final class FloatingAnnotationPanel: NSPanel {
-    fileprivate init(_ content: FloatingPanelContent) {
+/// A window that floats over the documents' windows: an annotation panel's or a toolbar's.
+class FloatingPanel: NSPanel {
+    init<Content: View>(_ content: Content, title: String) {
         super.init(contentRect: CGRect(x: 0, y: 0, width: AnnotationDock.width, height: 30),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isFloatingPanel = true
-        // A click leaves the keys with the document. Only the keyboard's own way to it (⌃F6) makes
-        // it the key window; `returnKeysToPages` gives the keys back from there.
+        // A click leaves the keys with the document. Only the keyboard's own way to it (⌃F6) or a text
+        // field makes it the key window; `returnKeysToPages` gives the keys back from there.
         becomesKeyOnlyIfNeeded = true
         // Also over a window in full screen, and with the document to its space.
         collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
@@ -299,7 +299,7 @@ final class FloatingAnnotationPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
-        title = String(localized: String.LocalizationValue(content.category.rawValue))
+        self.title = title
         let view = PanelHostingView(rootView: content)
         contentView = view
         setContentSize(view.fittingSize)
@@ -309,8 +309,8 @@ final class FloatingAnnotationPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 
     /// Shows the panel for another document, or for the same one after a change.
-    fileprivate func show(_ content: FloatingPanelContent) {
-        (contentView as? PanelHostingView)?.rootView = content
+    func show<Content: View>(_ content: Content) {
+        (contentView as? PanelHostingView<Content>)?.rootView = content
     }
 
     /// Closes the window and lets go of the document.
@@ -320,7 +320,7 @@ final class FloatingAnnotationPanel: NSPanel {
     }
 }
 
-private final class PanelHostingView: NSHostingView<FloatingPanelContent> {
+private final class PanelHostingView<Content: View>: NSHostingView<Content> {
     /// The first click acts, as the panel never becomes the key window by it.
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

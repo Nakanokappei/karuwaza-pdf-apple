@@ -23,11 +23,11 @@ final class AnnotationCategoryTests: XCTestCase {
         }
     }
 
-    /// Viewing fills in; Reviewing and Editing annotate; the color can always be chosen.
+    /// Viewing fills in; Reviewing and Editing annotate; the color can always be chosen, and the layers seen.
     func testCategoriesFollowTheMode() {
-        let annotating: Set<AnnotationCategory> = [.markers, .stickyNotes, .proofreading, .shapes, .color]
+        let annotating: Set<AnnotationCategory> = [.markers, .stickyNotes, .proofreading, .shapes, .color, .layers]
         let expected: [DocumentMode: Set<AnnotationCategory>] = [
-            .viewing: [.fillIn, .signatureAndSeal, .color], .reviewing: annotating, .editing: annotating,
+            .viewing: [.fillIn, .signatureAndSeal, .color, .layers], .reviewing: annotating, .editing: annotating,
         ]
         for (mode, categories) in expected {
             let (model, _) = Fixtures.model(for: Fixtures.document(pages: [{ Fixtures.drawText("Text", in: $0) }]), mode: mode)
