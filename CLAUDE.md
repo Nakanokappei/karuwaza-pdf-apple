@@ -29,6 +29,7 @@ To raise the version, follow `docs/versioning.md`; `VersionNumberTests` checks t
 "Finding your way around" in `README.md` lists which files hold which feature.
 
 - On iOS, `KaruwazaPDFApp` is a `DocumentGroup` over `PDFFileDocument` (a `ReferenceFileDocument` holding one `PDFDocument`). On macOS the documents are `NSDocument`s holding the same `PDFFileDocument`, in windows of tabs (`TabbedWindow.swift`). Edits change the `PDFDocument` in place; save writes it out again, applying the window's `PasswordProtectionSetting`. A document with no pages is saved as the hand-written `emptyPDFData`, because Quartz would write a blank page.
+- Saving keeps the file as read where it can (`AppendedSave.swift`): an unchanged document is saved byte for byte, and changed Document Info is added after the bytes as an incremental update, for which `PDFStructure.swift` reads the object numbers PDFKit does not tell. `FileAsRead` belongs to the `PDFDocument` and decides: `registerUndo` takes every edit for one PDFKit has to write unless it says `changesOnlyDocumentInfo`, and form fields are compared with the file, as PDFKit fills them in by itself. Never add to a file to remove something (Black Out, an emptied field): the version before stays readable in it. Encrypted files are not added to yet. When Document Info cannot be added, its sheet says so before Done.
 - `ViewerModel` (`@Observable`, one per document view) owns the document, the `PDFView`, the current page, find results and the `UndoManager`. Each feature lives in its own file as `extension ViewerModel` plus its sheet and its buttons; the macOS menu and the iOS page menu use the same button view.
 - Undoable changes are enums whose `apply` performs the change and returns its inverse: `PageEdit`, `AnnotationEdit`, `BookmarkEdit`. `ViewerModel.apply(_:actionName:)` (`applyBookmarkEdit` for bookmarks) checks that the change is allowed and registers the inverse. A new kind of edit follows this pattern. Every edit to the document registers its undo through `ViewerModel.registerUndo`, which also raises `revision` so that views refresh; Document Info, Password Protection and Clear Form call it directly.
 - `DocumentMode.swift` alone decides what each mode allows: Viewing (fill in and sign), Reviewing (annotations) and Editing (pages, the document and annotations). Menus, buttons and keys ask `canFillForms`, `canAnnotate`, `canEditDocument` or `fillInPlacement`, and the edit itself asks again before it changes anything. Bookmarks a reader puts on pages can be changed in every mode, and Undo and Redo are never refused.
@@ -51,7 +52,8 @@ To raise the version, follow `docs/versioning.md`; `VersionNumberTests` checks t
 
 ## PDFKit behavior to know
 
-- Saving rewrites the whole file, with a new Producer and new dates, and flattens the names of nested form fields.
+- When PDFKit saves, it rewrites the whole file, with a new Producer and new dates, flattens the names of nested form fields, and drops what it does not know: page labels, attachments, layers, output intents, named destinations and more (`InformationFixture` in the tests lists them).
+- Given back an entry of `documentAttributes` it does not know, PDFKit saves none of them, the title included.
 - iOS PDFKit mixes its own OCR of scans into `PDFPage.string`.
 - `removePage` clears the destinations of bookmarks and links that point to the page.
 - Gradients in an annotation's appearance are broken on save, so notes are drawn in flat shapes.

@@ -1081,13 +1081,16 @@ final class ViewerModel {
     /// counts the edit so views that list or draw pages refresh. Every undoable edit (pages,
     /// annotations, bookmarks, Document Info, Password Protection, Clear Form) comes through
     /// here. The undo usually makes the opposite edit through the same function, which
-    /// registers its own undo in turn, so Redo walks forward again.
-    func registerUndo(actionName: String, _ undo: @escaping @MainActor (ViewerModel) -> Void) {
+    /// registers its own undo in turn, so Redo walks forward again. Save takes every edit for one
+    /// that PDFKit has to write, except one that says it changes only Document Info.
+    func registerUndo(actionName: String, changesOnlyDocumentInfo: Bool = false,
+                      _ undo: @escaping @MainActor (ViewerModel) -> Void) {
         undoManager?.registerUndo(withTarget: self) { model in
             // The undo manager runs undos on the main thread, where the window's edits are made.
             MainActor.assumeIsolated { undo(model) }
         }
         undoManager?.setActionName(actionName)
+        if !changesOnlyDocumentInfo { document.fileAsRead?.otherChangeWasMade() }
         revision += 1
     }
 

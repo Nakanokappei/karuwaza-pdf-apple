@@ -27,8 +27,10 @@ struct DocumentInfo: Equatable {
 
     /// The attributes with the editable fields replaced; an empty field removes its entry,
     /// so a cleared title is gone from the file rather than written as an empty string.
+    /// Entries PDFKit does not know are left out: given back to it, they make it write none of the
+    /// attributes at all, the title just typed included (seen on macOS 26.6). It never writes them anyway.
     func applied(to attributes: [AnyHashable: Any]) -> [AnyHashable: Any] {
-        var result = attributes
+        var result = attributes.filter { key, _ in Self.knownAttributes.contains(key) }
         result[PDFDocumentAttribute.titleAttribute] = Self.entry(title)
         result[PDFDocumentAttribute.authorAttribute] = Self.entry(author)
         result[PDFDocumentAttribute.subjectAttribute] = Self.entry(subject)
@@ -39,6 +41,13 @@ struct DocumentInfo: Equatable {
         result[PDFDocumentAttribute.keywordsAttribute] = keywordList.isEmpty ? nil : keywordList
         return result
     }
+
+    private static var knownAttributes: Set<AnyHashable> { [
+        PDFDocumentAttribute.titleAttribute, PDFDocumentAttribute.authorAttribute,
+        PDFDocumentAttribute.subjectAttribute, PDFDocumentAttribute.keywordsAttribute,
+        PDFDocumentAttribute.creatorAttribute, PDFDocumentAttribute.producerAttribute,
+        PDFDocumentAttribute.creationDateAttribute, PDFDocumentAttribute.modificationDateAttribute,
+    ] }
 
     /// The value to store for a typed field: nil for one left blank.
     private static func entry(_ text: String) -> String? {
@@ -61,7 +70,17 @@ extension ViewerModel {
         guard !isLocked, modePermitsEditingDocument(), info != previous else { return }
         document.documentAttributes = info.applied(to: document.documentAttributes ?? [:])
         // Undo writes the previous fields back, and its own undo (Redo) writes these again.
-        registerUndo(actionName: String(localized: "Document Info")) { $0.setDocumentInfo(previous) }
+        registerUndo(actionName: String(localized: "Document Info"), changesOnlyDocumentInfo: true) {
+            $0.setDocumentInfo(previous)
+        }
+    }
+
+    /// True when saving with this Document Info writes the whole file anew, which leaves out what
+    /// PDFKit does not know. False when nothing was changed, and for a new document, which has no
+    /// file to lose anything from.
+    func savingRewritesFile(with info: DocumentInfo) -> Bool {
+        guard info != documentInfo, let file = document.fileAsRead else { return false }
+        return passwordProtection != .unchanged || !file.isKept(with: info)
     }
 
     /// A read-only attribute as text, or nil when the document does not say.
@@ -112,6 +131,11 @@ struct DocumentInfoSheet: View {
                         editableRow("Author", $info.author)
                         editableRow("Subject", $info.subject)
                         editableRow("Keywords", $info.keywords, prompt: "Separated by commas")
+                    } footer: {
+                        // Said before Done, while the change can still be left out.
+                        if model.savingRewritesFile(with: info) {
+                            Text("Saving this change writes the whole file anew. Page labels, attachments, layers and other information may be lost.")
+                        }
                     }
                     Section {
                         readOnlyRow("Creator", model.documentAttributeText(.creatorAttribute))

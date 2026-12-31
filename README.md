@@ -45,7 +45,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 
 ## Limits
 
-- The app does not check digital signatures. PDFKit writes the whole file again on every save, so editing or saving a signed PDF makes its signature invalid. The app says so when such a file is opened.
+- The app does not check digital signatures. For every edit except Document Info, PDFKit writes the whole file again on saving, which makes the signature of a signed PDF invalid. The app says so when such a file is opened.
 - Password Protection writes AES-128, the strongest encryption Apple's Quartz can write. AES-256 files can be opened.
 - Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
 - Existing text in a PDF cannot be edited. JavaScript in PDFs, XFA forms and PDF/A are not supported.
@@ -87,6 +87,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `TabbedWindow`, `TabBar`, `TabsMenu`, `TabDragging`, `TabbedWindowRestoration`, `OpenFileLimit` | Windows and tabs on the Mac |
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
 | `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
+| `AppendedSave`, `PDFStructure`, `DocumentInfo` | Saving changed Document Info by adding to the file |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
