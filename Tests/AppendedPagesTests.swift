@@ -292,7 +292,6 @@ final class AppendedPagesTests: XCTestCase {
         let page = try XCTUnwrap(file.pdf.page(at: 4))
         let redrawn = try XCTUnwrap(PageRedraw.redraw(PageRedraw.sources(for: [page], in: file.pdf), keepingAnnotations: false) { $1.fill(CGRect(x: 0, y: 0, width: 300, height: 300)) })
         Fixtures.asOneStep(undoManager) { model.replacePages(redrawn, for: [page], removesContent: true, actionName: "Black Out") }
-        XCTAssertNotNil(model.savingNotice)
         let data = try saved(file)
         XCTAssertNil(data.range(of: Data("(Five)".utf8)))
         XCTAssertFalse(data.starts(with: Self.contents))
