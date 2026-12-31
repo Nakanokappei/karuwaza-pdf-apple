@@ -55,7 +55,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 
 ## Internet connection
 
-The app connects to the internet for two things, both shown in the Lounge: this repository's releases, for Release Notes, and the list of its discussions. It reads each from `api.github.com` while the Lounge is on screen, at most once an hour, and keeps the answer on the device; if that fails, it may try again sooner. On the Mac the Lounge can be the first thing you see, and then the app connects at launch. It does not connect in the background. To stop it, turn off Release Notes and Discussions under List Options › Show in Lounge, which is there once you have opened a document. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages, and the discussions themselves, open in your browser.
+The app connects to the internet for two things, both shown in the Lounge: this repository's releases, for Release Notes, and the list of its discussions. It reads each from `api.github.com` while the Lounge is on screen, at most once an hour, and keeps the answer on the device; if that fails, it may try again sooner. On the Mac the Lounge can be the first thing you see, and then the app connects at launch. It does not connect in the background. To stop it, turn off Release Notes and Discussions under Show in Lounge, at the top of the Lounge. It sends no file names, no history and nothing else about you or your documents; GitHub sees what any connection shows, such as your IP address. Links to web pages, and the discussions themselves, open in your browser.
 
 ## Building
 

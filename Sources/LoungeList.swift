@@ -157,17 +157,6 @@ extension LoungeView {
             .pickerStyle(.menu)
             .disabled(listLook == .rows)
             Divider()
-            Menu("Show in Lounge") {
-                Toggle("Activity History", isOn: $showsActivityHistory)
-                Divider()
-                Toggle("Continue Reading", isOn: $showsContinueReading)
-                Toggle("Often Opened at This Time", isOn: $showsOftenOpenedAtThisTime)
-                Toggle("Often Opened Lately", isOn: $showsOftenOpenedLately)
-                Divider()
-                Toggle("Release Notes", isOn: $showsReleaseNotes)
-                Toggle("Discussions", isOn: $showsDiscussions)
-            }
-            Divider()
             #if os(iOS)
             Button("Select Files", systemImage: "checkmark.circle") { withAnimation { isSelecting = true } }
                 // The checkmark in the symbol has it read out as chosen already (seen on iOS 26.2).
