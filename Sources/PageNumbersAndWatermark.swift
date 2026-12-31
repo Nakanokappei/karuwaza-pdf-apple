@@ -242,7 +242,7 @@ extension ViewerModel {
             onProgress(progress)
         }, drawing: { source, context in
             // The original content as it is, then the text over it.
-            context.drawPDFPage(source.drawing)
+            source.draw(in: context)
             let index = document.index(for: source.page)
             if let text = texts[index] {
                 PageNumbersAndWatermark.draw(text, with: options, on: source.page, in: context)

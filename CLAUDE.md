@@ -54,6 +54,7 @@ To raise the version, follow `docs/versioning.md`; `VersionNumberTests` checks t
 
 - Saving rewrites the whole file, with a new Producer and new dates, and flattens the names of nested form fields. It leaves out attached files, scripts, layers, page labels, tags and more; `SaveLoss` finds them for the warning at opening.
 - iOS PDFKit mixes its own OCR of scans into `PDFPage.string`.
+- Writing a page moves the corner of its media box to (0, 0), and its content along. A page drawn again from the written bytes is moved back by `PageRedraw.Source.draw(in:)`: use that, never `drawPDFPage(source.drawing)`.
 - `removePage` clears the destinations of bookmarks and links that point to the page.
 - Gradients in an annotation's appearance are broken on save, so notes are drawn in flat shapes.
 - An annotation read from a file keeps its stored appearance when resized, so resizing drops it (`stretchDrawing`).
