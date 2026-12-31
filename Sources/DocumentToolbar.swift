@@ -48,6 +48,7 @@ struct DocumentToolbar: View {
             Divider().frame(height: 18)
             OCRButton(model: model).help(Text("OCR"))
             OrganizePagesButton(model: model).help(Text("Organize & Combine Pages"))
+            CompressPDFButton(model: model).help(Text("Compress PDF"))
             Divider().frame(height: 18)
             FindField(model: model, text: model.findText, isOpen: model.isFindFieldOpen,
                       focusRequests: model.findFieldFocusRequests)

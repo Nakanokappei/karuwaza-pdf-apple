@@ -19,7 +19,7 @@ struct ThumbnailList: View {
     let isPageGrid: Bool
     /// Takes files dropped among the pages into the gap they were dropped at. Without it only pages
     /// are taken. A drop target around the thumbnails would not do: it would take the pages' own drops.
-    let dropFiles: (([(name: String, data: Data)], Int) -> Void)?
+    let dropFiles: (([AddedFile], Int) -> Void)?
     /// The page width chosen with the slider, the same in every window and kept for the next time;
     /// the sidebar and Organize & Combine Pages each have their own.
     @AppStorage private var thumbnailWidth: Double
@@ -43,7 +43,7 @@ struct ThumbnailList: View {
     #endif
 
     init(model: ViewerModel, isColumnShown: Bool = true, isPageGrid: Bool = false,
-         dropFiles: (([(name: String, data: Data)], Int) -> Void)? = nil, onChoose: @escaping () -> Void = {}) {
+         dropFiles: (([AddedFile], Int) -> Void)? = nil, onChoose: @escaping () -> Void = {}) {
         self.model = model
         self.isColumnShown = isColumnShown
         self.isPageGrid = isPageGrid
@@ -264,12 +264,13 @@ struct ThumbnailList: View {
     private enum Highlight { case none, unfocused, focused }
 
     /// The Mac marks the page shown, in the accent color while the keyboard is here, where Delete
-    /// would delete it.
+    /// would delete it. On iOS only the grid of Organize & Combine Pages marks it, as the page of
+    /// its preview.
     private func highlight(ofPageAt index: Int) -> Highlight {
         #if os(macOS)
         index != model.currentPageIndex ? .none : hasKeys ? .focused : .unfocused
         #else
-        .none
+        isPageGrid && index == model.currentPageIndex ? .unfocused : .none
         #endif
     }
 
@@ -524,13 +525,19 @@ private struct Thumbnail: View {
 
     /// Draws the page small; pages render only as they scroll into view.
     private func renderThumbnail() -> Image? {
-        guard let page = model.document.page(at: pageIndex) else { return nil }
-        // Render at twice the size so the picture stays sharp on Retina screens.
-        let thumbnail = page.thumbnail(of: CGSize(width: drawnWidth * 2, height: drawnWidth * 2 * 4 / 3), for: .cropBox)
+        model.document.page(at: pageIndex)?.picture(within: CGSize(width: drawnWidth, height: drawnWidth * 4 / 3))
+    }
+}
+
+extension PDFPage {
+    /// A picture of the page to show no larger than `size`, in points.
+    func picture(within size: CGSize) -> Image {
+        // Rendered at twice the size so the picture stays sharp on Retina screens.
+        let picture = thumbnail(of: CGSize(width: size.width * 2, height: size.height * 2), for: .cropBox)
         #if os(macOS)
-        return Image(nsImage: thumbnail)
+        return Image(nsImage: picture)
         #else
-        return Image(uiImage: thumbnail)
+        return Image(uiImage: picture)
         #endif
     }
 }
@@ -575,7 +582,7 @@ private struct PageDrop: DropDelegate {
     let model: ViewerModel
     let layout: ThumbnailLayout
     let gridSize: CGSize
-    let dropFiles: (([(name: String, data: Data)], Int) -> Void)?
+    let dropFiles: (([AddedFile], Int) -> Void)?
     @Binding var gap: Int?
 
     func validateDrop(info: DropInfo) -> Bool {

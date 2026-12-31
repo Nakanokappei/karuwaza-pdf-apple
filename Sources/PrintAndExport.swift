@@ -276,8 +276,8 @@ struct ExportTextButton: View {
     }
 }
 
-/// Adds Export Text and Split File to the import and export part of the File menu of the
-/// focused window: both write files made from the document.
+/// Adds Export Text, Split File and Compress PDF to the import and export part of the File menu of the
+/// focused window: they write files made from the document.
 struct ExportCommands: Commands {
     @MenuViewerModel private var model
 
@@ -291,6 +291,8 @@ struct ExportCommands: Commands {
                 Button("Export Text…") {}.disabled(true)
                 Button("Split File…") {}.disabled(true)
             }
+            // On the Mac it also takes files, with no document open.
+            CompressPDFButton(model: model)
         }
     }
 }

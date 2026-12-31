@@ -23,7 +23,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 **Editing pages**
 
 - Rotate, delete, reorder, insert and extract pages, all with Undo
-- Organize & Combine Pages: the pages of an open document, other PDFs and images side by side, to put in order and save as a new PDF or apply to the document. On the Mac it is a window of its own
+- Organize & Combine Pages: the pages of open files, other PDFs and images side by side, with a large preview of the page chosen, to put in order and save as a new file or in the place of one of the files. On the Mac it is a window of its own
 - Pages from images, photos and other PDFs; Split File
 - Page numbers, headers, footers and watermarks
 - Black Out, which turns the marked pages into images so that the text under the black areas is not left on the page
@@ -38,13 +38,15 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 
 **Text and output**
 
-- Recognize Text, which adds a searchable text layer to scanned pages, and OCR to plain text or Markdown, both with Apple's Vision
+- Recognize Text, which adds a searchable text layer to scanned pages, and OCR of one or several files to plain text or Markdown, both with Apple's Vision
+- Compress PDF: lower the resolution of images, turn them into JPEGs, take out images chosen from a list, and discard what is not needed
 - Export as images or text, and Print
 - Password Protection and Document Info
 - Shortcuts actions: Rotate Pages, Insert Pages, Recognize Text and Export Text
 
 ## Limits
 
+- PDFKit also leaves out what it does not know, such as attached files, scripts, layers, page labels and accessibility tags. The app names what a file would lose when it is opened.
 - The app does not check digital signatures. PDFKit writes the whole file again on every save, so editing or saving a signed PDF makes its signature invalid. The app says so when such a file is opened.
 - Password Protection writes AES-128, the strongest encryption Apple's Quartz can write. AES-256 files can be opened.
 - Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
@@ -92,8 +94,9 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
 | `PageRedraw`, `BlackOut`, `PageNumbersAndWatermark`, `TextRecognition` | Changes that become part of the page |
 | `OCR*`, `PageStraightening` | OCR |
-| `OrganizePages*`, `PageArrangement` | Organize & Combine Pages |
-| `OpenDocumentChoice` | Choosing an open document, and dropping files, in OCR and Organize & Combine Pages |
+| `OrganizePages*`, `PageDestinations` | Organize & Combine Pages |
+| `CompressPDF*`, `PDFCompression`, `DiscardableImages`, `ImagePlacement`, `PDFObjects` | Compress PDF |
+| `FilesDialog`, `FilesSession`, `FileListPane`, `OpenDocumentChoice` | The window or sheet, the list of files, open documents and dropped files of Compress PDF, OCR and Organize & Combine Pages |
 | `ShortcutsActions` | Shortcuts actions |
 | `Localizable.xcstrings` | Interface text in English and Japanese |
 

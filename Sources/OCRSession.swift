@@ -2,70 +2,8 @@ import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// What the OCR dialog reads: a document that is open, or a file of its own.
-@MainActor
-struct OCRSource {
-    /// The name shown, and given to files made from it, without the extension.
-    let name: String
-    let document: PDFDocument
-    /// The window's model of an open document, which the text is embedded through as an undo step.
-    var model: ViewerModel?
-    /// Whether that model is still the one its window shows. A document can be closed or read
-    /// again from its file while the dialog is open on the Mac, and embedding would go nowhere.
-    var isStillOpen: () -> Bool = { true }
-
-    /// The document of a window.
-    init(open model: ViewerModel, name: String? = nil, isStillOpen: @escaping () -> Bool = { true }) {
-        self.name = name ?? model.documentName
-        document = model.document
-        self.model = model
-        self.isStillOpen = isStillOpen
-    }
-
-    init(_ open: OpenDocument) {
-        self.init(open: open.model, name: open.name, isStillOpen: open.isStillOpen)
-    }
-
-    /// Why files cannot be read.
-    enum Failure: LocalizedError {
-        case unreadable(fileNames: [String])
-        case locked(fileName: String)
-        /// Several files are pages of one document only when they are all images.
-        case severalPDFs
-
-        var errorDescription: String? {
-            switch self {
-            case let .unreadable(names):
-                String(localized: "These files could not be read as PDFs or images: \(names.joined(separator: ", "))")
-            case let .locked(name):
-                String(localized: "\(name) is locked with a password. Open it, enter the password, and choose it here as an open document.")
-            case .severalPDFs:
-                String(localized: "Choose one PDF, or one or more images.")
-            }
-        }
-    }
-
-    /// One PDF, or images that become the pages of a document in their order.
-    init(files: [(name: String, data: Data)]) throws(Failure) {
-        name = ((files.first?.name ?? "") as NSString).deletingPathExtension
-        // PDFs first: ImageIO would also open a PDF, as a picture of its first page alone.
-        let pdfs = files.compactMap { file in PDFDocument(data: file.data).map { (file.name, $0) } }
-        if let (pdfName, pdf) = pdfs.first {
-            guard files.count == 1 else { throw .severalPDFs }
-            guard !pdf.isLocked else { throw .locked(fileName: pdfName) }
-            document = pdf
-            return
-        }
-        let images = files.map { NewPages.pageImages(from: $0.data) }
-        let unreadable = zip(files, images).filter { $1.isEmpty }.map(\.0.name)
-        guard unreadable.isEmpty, let made = NewPages.pages(from: images.flatMap { $0 }) else {
-            throw .unreadable(fileNames: unreadable.isEmpty ? files.map(\.name) : unreadable)
-        }
-        document = made.holder
-    }
-}
-
-/// Which pages the OCR dialog reads.
+/// Which pages the OCR dialog reads: all pages are those of every file in the list, the others are
+/// of the file chosen in it.
 enum OCRPages: String, CaseIterable, Identifiable {
     /// The page the dialog shows, which for an open document is at first the one its window shows.
     case currentPage = "Current Page"
@@ -78,10 +16,9 @@ enum OCRPages: String, CaseIterable, Identifiable {
 /// The state of the OCR dialog: what to read and how, and what was read.
 @MainActor
 @Observable
-final class OCRSession {
+final class OCRSession: FilesSession {
     // MARK: What to read
 
-    private(set) var source: OCRSource?
     var pages: OCRPages = .allPages
     /// The ranges typed for Page Ranges, such as "1-3, 4-8".
     var pageRanges = ""
@@ -109,7 +46,8 @@ final class OCRSession {
 
     // MARK: The page shown
 
-    private(set) var shownPageIndex = 0
+    var shownPageIndex: Int { chosenID.flatMap { shownPageIndices[$0] } ?? 0 }
+    private var shownPageIndices: [SourceFile.ID: Int] = [:]
     /// The page shown, straightened, as areas are marked on it. Nil while it is being made.
     private(set) var preview: (page: PDFPage, picture: StraightenedPicture)?
 
@@ -118,6 +56,7 @@ final class OCRSession {
     /// One page that was read.
     struct ReadPage: Identifiable {
         let id = UUID()
+        let sourceID: SourceFile.ID
         let page: PDFPage
         /// Its place in the document when it was read, counted from 0.
         let index: Int
@@ -126,17 +65,20 @@ final class OCRSession {
 
     private(set) var progress: PageProgress?
     @ObservationIgnored private(set) var reading: Task<Void, Never>?
-    private(set) var readPages: [ReadPage] = []
+    /// What was read last, in the order it was read.
+    private var results: [ReadPage] = []
+    /// Another one each time pages were read, for the dialog to show the text.
+    private(set) var lastReading: UUID?
+    /// What was read of the files in the list, in their order.
+    var readPages: [ReadPage] { sources.flatMap { source in results.filter { $0.sourceID == source.id } } }
     var format: OCRTextFormat = .plainText
-    /// Something the person has to be told, shown in an alert.
-    var notice: String?
     /// True while the person is asked whether to change to Editing to embed the text.
     var isAskingToEdit = false
 
     private static let primaryLanguageKey = "OCRPrimaryLanguage"
     private static let otherLanguagesKey = "OCROtherLanguages"
 
-    init(source: OCRSource? = nil) {
+    init(source: SourceFile? = nil) {
         let supported = OCRReading.supportedLanguages
         // At first the languages the person has set for the system, and English, which is on many pages.
         let preferred = Self.supportedLanguages(among: Locale.preferredLanguages, supported: supported)
@@ -145,7 +87,8 @@ final class OCRSession {
         primaryLanguage = primary
         otherLanguages = Set(UserDefaults.standard.stringArray(forKey: Self.otherLanguagesKey)?.filter(supported.contains)
                              ?? (preferred + ["en-US"]).filter { $0 != primary })
-        if let source { use(source) }
+        super.init()
+        if let source { add(source) }
     }
 
     /// Those of the person's languages Vision reads, as Vision names them. The person's have a
@@ -165,32 +108,37 @@ final class OCRSession {
 
     // MARK: Choosing what to read
 
-    /// Takes up another document or file; what was marked and read belonged to the one before.
-    func use(_ source: OCRSource) {
-        reading?.cancel()
-        self.source = source
-        (areas, readPages, preview, pageRanges) = ([:], [], nil, "")
-        pages = source.model == nil ? .allPages : .currentPage
-        shownPageIndex = source.model?.currentPageIndex ?? 0
-    }
-
-    /// Takes up files chosen or dropped, or says why they cannot be read.
-    func use(files: [(name: String, data: Data)]) {
-        guard !files.isEmpty else { return }
-        do {
-            use(try OCRSource(files: files))
-        } catch {
-            notice = error.localizedDescription
+    /// The first file is read as its window shows it, and with others all of them are.
+    override func add(_ source: SourceFile) {
+        super.add(source)
+        shownPageIndices[source.id] = source.model?.currentPageIndex ?? 0
+        if sources.count == 1 {
+            pages = source.model == nil ? .allPages : .currentPage
+        } else if pages == .currentPage {
+            // Whoever adds a file wants it read too.
+            pages = .allPages
         }
     }
 
-    func use(files urls: [URL]) {
-        use(files: urls.map(\.namedContents))
+    override func choose(_ id: SourceFile.ID?) {
+        let before = chosenID
+        super.choose(id)
+        if chosenID != before { preview = nil }
     }
 
-    var pageCount: Int { source.map { $0.model?.pageCount ?? $0.document.pageCount } ?? 0 }
+    /// Takes a file off the list, with what was marked on it and read of it.
+    override func remove(_ id: SourceFile.ID) {
+        guard let source = sources.first(where: { $0.id == id }) else { return }
+        super.remove(id)
+        for page in (0..<source.document.pageCount).compactMap(source.document.page) { areas[ObjectIdentifier(page)] = nil }
+        results.removeAll { $0.sourceID == id }
+        shownPageIndices[id] = nil
+    }
 
-    /// The pages to read, counted from 0, or why the typed ranges cannot be used.
+    /// Of the file chosen.
+    var pageCount: Int { source?.pageCount ?? 0 }
+
+    /// The pages of the chosen file to read, counted from 0, or why the typed ranges cannot be used.
     var pageIndices: Result<[Int], PageRangeError> {
         switch pages {
         case .currentPage: return .success([min(shownPageIndex, max(pageCount - 1, 0))])
@@ -205,15 +153,23 @@ final class OCRSession {
     }
 
     var canRead: Bool {
-        guard reading == nil, pageCount > 0, case let .success(indices) = pageIndices else { return false }
-        return !indices.isEmpty
+        reading == nil && !pagesToRead.isEmpty
+    }
+
+    private var pagesToRead: [(source: SourceFile, index: Int, page: PDFPage)] {
+        func listed(_ source: SourceFile, _ indices: [Int]) -> [(source: SourceFile, index: Int, page: PDFPage)] {
+            indices.compactMap { index in source.document.page(at: index).map { (source, index, $0) } }
+        }
+        if pages == .allPages { return sources.flatMap { listed($0, Array(0..<$0.pageCount)) } }
+        guard let source, case let .success(indices) = pageIndices else { return [] }
+        return listed(source, indices)
     }
 
     // MARK: The page shown and its areas
 
     func showPage(at index: Int) {
         guard (0..<pageCount).contains(index), index != shownPageIndex else { return }
-        shownPageIndex = index
+        if let chosenID { shownPageIndices[chosenID] = index }
         preview = nil
     }
 
@@ -263,14 +219,14 @@ final class OCRSession {
     /// Reads the pages one after another. Cancel keeps the ones read before it out, as well as
     /// what was read the time before: nothing has changed then.
     func read() {
-        guard canRead, let source, case let .success(indices) = pageIndices else { return }
-        let pages = indices.compactMap { index in source.document.page(at: index).map { (index, $0) } }
+        guard canRead else { return }
+        let pages = pagesToRead
         progress = PageProgress(finishedPages: 0, totalPages: pages.count)
         reading = Task {
             defer { (reading, progress) = (nil, nil) }
             var readPages: [ReadPage] = []
             var failure: (any Error)?
-            for (index, page) in pages {
+            for (source, index, page) in pages {
                 // The picture shown is the one the areas were marked on, and need not be made again.
                 let picture = if let preview, preview.page === page { Optional(preview.picture) } else { await straightenedPicture(of: page) }
                 guard !Task.isCancelled else { return }
@@ -280,7 +236,7 @@ final class OCRSession {
                     let content = try await Task.detached(priority: .userInitiated) {
                         try await OCRReading.read(picture, areas: areas, languages: languages)
                     }.value
-                    readPages.append(ReadPage(page: page, index: index, content: content))
+                    readPages.append(ReadPage(sourceID: source.id, page: page, index: index, content: content))
                 } catch {
                     failure = error
                 }
@@ -293,7 +249,8 @@ final class OCRSession {
             } else if readPages.allSatisfy(\.content.blocks.isEmpty) {
                 notice = String(localized: "No text was found.")
             }
-            self.readPages = readPages
+            results = readPages
+            lastReading = UUID()
         }
     }
 
@@ -307,58 +264,77 @@ final class OCRSession {
 
     var textFile: ExportedFile {
         // Plain text rather than UTF-8 plain text, which has no extension (see ViewerModel.exportText).
-        ExportedFile(data: Data(text.utf8), name: source?.name ?? "", contentType: format == .markdown ? .markdown : .plainText)
+        let read = sources.filter { source in results.contains { $0.sourceID == source.id } }
+        let first = read.first?.name ?? "", name = read.count > 1 ? String(localized: "\(first) and \(read.count - 1) More") : first
+        return ExportedFile(data: Data(text.utf8), name: name, contentType: format == .markdown ? .markdown : .plainText)
     }
 
     // MARK: Embed Text in PDF
 
-    /// Puts the text read into the open document as one undo step. Pages that have text of their
-    /// own are left alone, as each word would be found twice on them.
-    /// For a file, returns a PDF with the text in it, to be saved; the file itself is not changed.
-    func embedText() -> ExportedFile? {
-        guard let source else { return nil }
-        let pages = readPages.filter { !$0.content.lines.isEmpty && TextRecognition.needsRecognition($0.page) }
-        guard !pages.isEmpty else {
+    /// Puts the text read into the open documents, each as one undo step. Pages that have text of
+    /// their own are left alone, as each word would be found twice on them.
+    /// For files, returns PDFs with the text in them, to be saved; the files themselves are not changed.
+    func embedText() -> [ExportedFile] {
+        let toEmbed = pagesToEmbed
+        guard !toEmbed.isEmpty else {
             notice = String(localized: "The pages already have text, so nothing was embedded.")
-            return nil
-        }
-        guard let model = source.model else { return pdfWithText(of: pages, from: source) }
-        guard source.isStillOpen(), pages.contains(where: { $0.page.document === model.document }) else {
-            notice = String(localized: "The document was closed or changed after it was read. Read it again to embed its text.")
-            return nil
+            return []
         }
         // Only Editing changes pages. A document opens in Viewing, so the person is asked.
-        if !model.canEditDocument, model.permits(.editing) {
+        if toEmbed.contains(where: { source, _ in source.model.map { source.isStillOpen() && !$0.canEditDocument && $0.permits(.editing) } ?? false }) {
             isAskingToEdit = true
-            return nil
+            return []
         }
-        do {
-            try PageEdit.checkAllowed(in: model.document)
-        } catch {
-            notice = error.localizedDescription
-            return nil
+        var notices: [String] = [], embeddedIn: Set<SourceFile.ID> = [], embeddedCount = 0
+        for (source, pages) in toEmbed {
+            guard let model = source.model else { continue }
+            // With several files, it is told which one.
+            func tell(_ problem: String) { notices.append(sources.count > 1 ? "\(source.name): \(problem)" : problem) }
+            guard source.isStillOpen(), pages.contains(where: { $0.page.document === model.document }) else {
+                tell(String(localized: "The document was closed or changed after it was read. Read it again to embed its text."))
+                continue
+            }
+            do {
+                try PageEdit.checkAllowed(in: model.document)
+            } catch {
+                tell(error.localizedDescription)
+                continue
+            }
+            guard model.canEditDocument, !model.isRecognizingText else { continue }
+            model.finishTextRecognition(with: pages.map { ($0.page, $0.content.lines) }, wasCancelled: false)
+            embeddedIn.insert(source.id)
+            embeddedCount += pages.count
         }
-        guard model.canEditDocument, !model.isRecognizingText else { return nil }
-        model.finishTextRecognition(with: pages.map { ($0.page, $0.content.lines) }, wasCancelled: false)
-        notice = embeddedNotice(count: pages.count)
-        return nil
+        if embeddedCount > 0 { notices.insert(embeddedNotice(count: embeddedCount, in: embeddedIn), at: 0) }
+        if !notices.isEmpty { notice = notices.joined(separator: "\n") }
+        return toEmbed.filter { $0.source.model == nil }.compactMap { pdfWithText(of: $0.pages, from: $0.source) }
+    }
+
+    /// What there is to embed, by file.
+    private var pagesToEmbed: [(source: SourceFile, pages: [ReadPage])] {
+        sources.compactMap { source in
+            let pages = results.filter {
+                $0.sourceID == source.id && !$0.content.lines.isEmpty && TextRecognition.needsRecognition($0.page)
+            }
+            return pages.isEmpty ? nil : (source, pages)
+        }
     }
 
     /// Embeds after the person agreed to change to Editing.
-    func embedTextInEditing() {
-        source?.model?.choose(.editing)
-        _ = embedText()
+    func embedTextInEditing() -> [ExportedFile] {
+        for (source, _) in pagesToEmbed where source.isStillOpen() { source.model?.choose(.editing) }
+        return embedText()
     }
 
     /// Says how many pages got text, and that the others kept their own.
-    private func embeddedNotice(count: Int) -> String {
-        let withOwnText = readPages.filter { !$0.content.lines.isEmpty }.count - count
+    private func embeddedNotice(count: Int, in sources: Set<SourceFile.ID>) -> String {
+        let withOwnText = results.filter { sources.contains($0.sourceID) && !$0.content.lines.isEmpty }.count - count
         let embedded = String(localized: "Text was embedded in \(count) pages. Save the document to keep it.")
         return withOwnText == 0 ? embedded
             : embedded + "\n" + String(localized: "Pages that already had text were left as they are: \(withOwnText)")
     }
 
-    private func pdfWithText(of pages: [ReadPage], from source: OCRSource) -> ExportedFile? {
+    private func pdfWithText(of pages: [ReadPage], from source: SourceFile) -> ExportedFile? {
         do {
             // On a copy, so that the pages can be read and embedded again with other settings.
             guard let data = source.document.dataRepresentation() else { throw ShortcutsActions.Failure.notWritten }

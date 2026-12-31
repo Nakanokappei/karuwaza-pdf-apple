@@ -238,7 +238,7 @@ final class OCRTests: XCTestCase {
     }
 
     /// A session with Japanese first, with what the person has chosen put back afterwards.
-    private func session(_ source: OCRSource? = nil) -> OCRSession {
+    private func session(_ source: SourceFile? = nil) -> OCRSession {
         let keys = ["OCRPrimaryLanguage", "OCROtherLanguages"]
         let kept = keys.map { UserDefaults.standard.object(forKey: $0) }
         addTeardownBlock { @MainActor in
@@ -261,7 +261,7 @@ final class OCRTests: XCTestCase {
     func testTextOfAnImageFileIsEmbeddedInAPDF() async throws {
         let turned = Self.image(CIImage(cgImage: Self.page()).oriented(.left))
         let session = session()
-        session.use(files: [("scan.png", try XCTUnwrap(turned.encoded(as: .png, quality: 1)))])
+        session.add(files: [AddedFile(name: "scan.png", data: try XCTUnwrap(turned.encoded(as: .png, quality: 1)))])
         XCTAssertEqual(session.source?.name, "scan")
         session.read()
         await session.reading?.value
@@ -269,7 +269,7 @@ final class OCRTests: XCTestCase {
         XCTAssertTrue(session.text.contains("四半期の売上報告"), session.text)
 
         let embedded = session.embedText()
-        let file = try XCTUnwrap(embedded)
+        let file = try XCTUnwrap(embedded.first)
         XCTAssertEqual(file.contentType, .pdf)
         let saved = try XCTUnwrap(PDFDocument(data: file.data))
         let match = try XCTUnwrap(saved.findString("売上報告", withOptions: []).first)
@@ -279,18 +279,18 @@ final class OCRTests: XCTestCase {
         XCTAssertGreaterThan(found.height, found.width, "and runs upwards")
 
         let again = session.embedText()
-        XCTAssertNotNil(again, "it can be saved a second time")
+        XCTAssertEqual(again.count, 1, "it can be saved a second time")
     }
 
     /// The text of a bent line follows the bend: each letter lies on the one seen, and words are
     /// found all along the line, which stays one line without spaces put into it.
     func testTextEmbeddedInABentPageLiesOnItsWords() async throws {
         let session = session()
-        session.use(files: [("book.png", try XCTUnwrap(Self.bentPage().encoded(as: .png, quality: 1)))])
+        session.add(files: [AddedFile(name: "book.png", data: try XCTUnwrap(Self.bentPage().encoded(as: .png, quality: 1)))])
         session.read()
         await session.reading?.value
         let embedded = session.embedText()
-        let file = try XCTUnwrap(embedded)
+        let file = try XCTUnwrap(embedded.first)
         let saved = try XCTUnwrap(PDFDocument(data: file.data))
         let page = try XCTUnwrap(saved.page(at: 0))
         let line = "計画は三つの段階に分けて進め、それぞれの担当者が毎月の結果を報告する。"
@@ -321,7 +321,7 @@ final class OCRTests: XCTestCase {
         let made = try XCTUnwrap(NewPages.pageImage(from: try XCTUnwrap(Self.page().encoded(as: .png, quality: 1)))
             .flatMap { NewPages.pages(from: [$0, $0]) })
         let (model, undoManager) = Fixtures.model(for: made.holder, mode: .viewing)
-        let session = session(OCRSource(open: model))
+        let session = session(SourceFile(open: model))
         XCTAssertEqual(session.pages, .currentPage)
         session.showPage(at: 1)
         XCTAssertEqual(try session.pageIndices.get(), [1], "the page the dialog shows")
@@ -331,11 +331,11 @@ final class OCRTests: XCTestCase {
         await session.reading?.value
         XCTAssertEqual(session.readPages.map(\.index), [1])
 
-        XCTAssertNil(session.embedText())
+        XCTAssertTrue(session.embedText().isEmpty)
         XCTAssertTrue(session.isAskingToEdit, "Viewing changes no pages")
         XCTAssertTrue(TextRecognition.needsRecognition(made.holder.page(at: 1)!))
 
-        Fixtures.asOneStep(undoManager) { session.embedTextInEditing() }
+        Fixtures.asOneStep(undoManager) { _ = session.embedTextInEditing() }
         XCTAssertTrue(TextRecognition.needsRecognition(made.holder.page(at: 0)!), "the other page is left alone")
         XCTAssertFalse(TextRecognition.needsRecognition(made.holder.page(at: 1)!))
         undoManager.undo()
@@ -346,32 +346,91 @@ final class OCRTests: XCTestCase {
         let made = try XCTUnwrap(NewPages.pageImage(from: try XCTUnwrap(Self.page().encoded(as: .png, quality: 1)))
             .flatMap { NewPages.pages(from: [$0]) })
         let (model, _) = Fixtures.model(for: made.holder)
-        let session = session(OCRSource(open: model) { false })
+        let session = session(SourceFile(open: model) { false })
         session.read()
         await session.reading?.value
         XCTAssertTrue(session.hasText)
-        XCTAssertNil(session.embedText())
+        XCTAssertTrue(session.embedText().isEmpty)
         XCTAssertNotNil(session.notice)
         XCTAssertTrue(TextRecognition.needsRecognition(made.holder.page(at: 0)!))
     }
 
-    func testEveryPageOfAFaxAndSeveralImagesAreRead() throws {
+    func testEveryPageOfAFaxIsRead() throws {
         let data = NSMutableData()
         let tiff = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.tiff.identifier as CFString, 3, nil))
         for _ in 0..<3 { CGImageDestinationAddImage(tiff, Self.page(), nil) }
         XCTAssertTrue(CGImageDestinationFinalize(tiff))
-        let png = try XCTUnwrap(Self.page().encoded(as: .png, quality: 1))
-        XCTAssertEqual(try OCRSource(files: [("fax.tiff", data as Data), ("b.png", png)]).document.pageCount, 4)
-        let pdf = try XCTUnwrap(Fixtures.document(pages: [{ Fixtures.drawPicture(in: $0) }]).dataRepresentation())
-        XCTAssertThrowsError(try OCRSource(files: [("a.pdf", pdf), ("b.png", png)]))
-        XCTAssertThrowsError(try OCRSource(files: [("a.txt", Data("text".utf8))]))
+        XCTAssertEqual(SourceFile(file: AddedFile(name: "fax.tiff", data: data as Data))?.document.pageCount, 3)
+        XCTAssertNil(SourceFile(file: AddedFile(name: "a.txt", data: Data("text".utf8))))
+    }
+
+    // MARK: The list of files
+
+    /// A picture with one word on it.
+    private func scan(_ word: String) throws -> Data {
+        let page = try XCTUnwrap(Fixtures.document(pages: [{ Fixtures.drawText(word, in: $0) }]).page(at: 0))
+        return try XCTUnwrap(XCTUnwrap(TextRecognition.picture(of: page)).encoded(as: .png, quality: 1))
+    }
+
+    /// The text of all files is put together in the order of the list, and each gets a PDF of its own.
+    func testSeveralFilesAreReadInTheOrderOfTheList() async throws {
+        let session = session()
+        session.add(files: [AddedFile(name: "one.png", data: try scan("Apple")), AddedFile(name: "text.txt", data: Data("text".utf8)),
+                            AddedFile(name: "two.png", data: try scan("Orange"))])
+        XCTAssertTrue(try XCTUnwrap(session.notice).contains("text.txt"))
+        XCTAssertEqual(session.sources.map(\.name), ["one", "two"])
+        XCTAssertEqual(session.source?.name, "one")
+        session.notice = nil
+        session.read()
+        await session.reading?.value
+        XCTAssertNil(session.notice)
+        XCTAssertNotNil(session.lastReading)
+        XCTAssertEqual(session.readPages.count, 2)
+        func words() -> [String] { ["Apple", "Orange"].filter(session.text.contains) }
+        XCTAssertEqual(words(), ["Apple", "Orange"])
+        let (apple, orange) = (try XCTUnwrap(session.text.range(of: "Apple")), try XCTUnwrap(session.text.range(of: "Orange")))
+        XCTAssertLessThan(apple.lowerBound, orange.lowerBound)
+        session.moveSources(from: [1], to: 0)
+        let first = try XCTUnwrap(session.readPages.first)
+        XCTAssertEqual(first.sourceID, session.sources[0].id, "the text follows the list")
+        XCTAssertTrue(session.textFile.name.hasPrefix("two"))
+
+        let embedded = session.embedText()
+        XCTAssertEqual(embedded.map(\.name), ["two OCR", "one OCR"])
+        let saved = try XCTUnwrap(PDFDocument(data: embedded[0].data))
+        XCTAssertTrue(try XCTUnwrap(saved.string).contains("Orange"))
+
+        // Only the file chosen, for the choices other than All Pages.
+        session.choose(session.sources[1].id)
+        session.pages = .currentPage
+        session.read()
+        await session.reading?.value
+        XCTAssertEqual(words(), ["Apple"])
+        session.remove(session.sources[1].id)
+        XCTAssertFalse(session.hasText)
+        XCTAssertEqual(session.source?.name, "two", "the one left is chosen")
+    }
+
+    /// An open document starts with the page shown; with another file added, all is read. Neither is added twice.
+    func testAddingToAnOpenDocument() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).png")
+        try scan("Apple").write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let model = ViewerModel(document: Fixtures.document(pages: [{ Fixtures.drawPicture(in: $0) }]))
+        let session = session(SourceFile(open: model))
+        XCTAssertTrue(session.lists(OpenDocumentChoice(id: ObjectIdentifier(model.document), name: "", fileURL: nil) { _ in }))
+        XCTAssertEqual(session.pages, .currentPage)
+        session.add(files: [AddedFile(at: url), AddedFile(at: url)])
+        XCTAssertEqual(session.sources.count, 2)
+        XCTAssertEqual(session.pages, .allPages)
+        XCTAssertTrue(session.lists(OpenDocumentChoice(id: ObjectIdentifier(PDFDocument()), name: "", fileURL: url) { _ in }))
     }
 
     /// Marked areas go with the page they were marked on, and away with another shape of it.
     func testAreasBelongToThePageAndItsShape() async throws {
         let made = try XCTUnwrap(NewPages.pageImage(from: try XCTUnwrap(Self.page().encoded(as: .png, quality: 1)))
             .flatMap { NewPages.pages(from: [$0, $0]) })
-        let session = session(OCRSource(open: ViewerModel(document: made.holder)))
+        let session = session(SourceFile(open: ViewerModel(document: made.holder)))
         await session.updatePreview()
         session.areaKind = .list
         session.mark(CGRect(x: 0.05, y: 0.69, width: 0.5, height: 0.09))

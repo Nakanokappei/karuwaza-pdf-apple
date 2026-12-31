@@ -2,16 +2,18 @@ import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Organize & Combine Pages: on one side the files whose pages are laid out, on the other the
-/// thumbnails of them all, to move, rotate, delete and insert pages. On the Mac it is a window of
+/// Organize & Combine Pages: on one side the files whose pages are laid out, beside them the
+/// thumbnails of them all, to move, rotate, delete and insert pages, and on the other side a large
+/// preview of the page chosen among them. On the Mac it is a window of
 /// its own (`OrganizePagesWindow`), so that files can be combined with no document open; on iOS a
-/// sheet. Where there is no room for both sides (iPhone), they are parts to switch between.
+/// sheet. Where there is no room for both sides (iPhone), the files and the pages are parts to
+/// switch between, without the preview.
 struct OrganizePagesDialog: View {
     @Bindable var session: OrganizePagesSession
     /// The open documents offered to add.
     let openDocuments: () -> [OpenDocumentChoice]
-    /// Closes the window or sheet, told where a new PDF was saved, or nil after applying the pages.
-    let done: (URL?) -> Void
+    /// Closes the window or sheet, told where the pages were saved.
+    let done: (URL) -> Void
 
     private enum Part: String, CaseIterable, Identifiable {
         case pages = "Pages"
@@ -21,21 +23,23 @@ struct OrganizePagesDialog: View {
 
     @State private var part: Part = .pages
     @State private var isChoosingFiles = false
-    @State private var isListDropTarget = false
     @State private var isEmptyPagesDropTarget = false
     /// The file chosen in the list.
     @State private var chosenFile: UUID?
-    /// The new PDF, waiting for the save panel.
-    @State private var fileToSave: ExportedFile?
+    /// The file the person is asked about before it is replaced.
+    @State private var fileToReplace: OrganizePagesSession.ReplaceableFile?
     #if os(iOS)
+    /// The new PDF, waiting for the place it is saved in.
+    @State private var fileToSave: ExportedFile?
     @State private var canUndo = false
     @State private var canRedo = false
     @State private var isConfirmingClose = false
-    /// The width of the sheet, which counts as compact on an iPad however wide it is.
+    /// The width of the sheet.
     @State private var width: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     #endif
 
+    /// Whether the files and the pages fit side by side.
     private var isWide: Bool {
         #if os(iOS)
         width >= 700
@@ -46,13 +50,9 @@ struct OrganizePagesDialog: View {
 
     var body: some View {
         frame
-            .overlay { if session.isReading { ProgressView() } }
-            .background {
-                Color.clear.fileImporter(isPresented: $isChoosingFiles, allowedContentTypes: [.pdf, .image],
-                                         allowsMultipleSelection: true) { result in
-                    if case let .success(urls) = result { session.add(files: urls) }
-                }
-            }
+            .overlay { if session.isReading || session.isSaving { ProgressView() } }
+            .choosesFiles(isPresented: $isChoosingFiles) { session.add(files: $0) }
+            #if os(iOS)
             .background {
                 Color.clear.fileExporter(isPresented: Binding(presenting: $fileToSave), document: fileToSave,
                                          contentType: .pdf, defaultFilename: fileToSave?.name) { result in
@@ -66,16 +66,24 @@ struct OrganizePagesDialog: View {
                     }
                 }
             }
+            #endif
             // The file panels of the thumbnails' own tools and menu.
             .modifier(PageFilePanels(model: session.model, isOnTop: true))
             .noticeAlert("Organize & Combine Pages", message: $session.notice)
             .background { Color.clear.noticeAlert("Page Edit Failed", message: Bindable(session.model).editFailure) }
             .background {
-                Color.clear.alert("Change to Editing?", isPresented: $session.isAskingToEdit) {
-                    Button("Change and Apply") { if session.applyInEditing() { done(nil) } }
+                Color.clear.alert(Text("Replace “\(fileToReplace?.name ?? "")”?"), isPresented: Binding(presenting: $fileToReplace),
+                                  presenting: fileToReplace) { file in
+                    Button("Replace", role: .destructive) {
+                        Task { if await session.replace(file) { done(file.url) } }
+                    }
                     Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("Pages can be applied to the document only in Editing.")
+                } message: { file in
+                    if file.isProtected {
+                        Text("The file gets the pages laid out here, and what was in it is lost. It will no longer be protected by its password and permissions.")
+                    } else {
+                        Text("The file gets the pages laid out here, and what was in it is lost.")
+                    }
                 }
             }
     }
@@ -85,42 +93,28 @@ struct OrganizePagesDialog: View {
     @ViewBuilder
     private var frame: some View {
         #if os(macOS)
-        content.frame(minWidth: 760, minHeight: 480)
+        content.frame(minWidth: 940, minHeight: 480)
         #else
-        NavigationStack {
-            content
-                .navigationTitle("Organize & Combine Pages")
-                .navigationBarTitleDisplayMode(.inline)
-                // The document window's back button leaks into the sheet and does nothing there.
-                .navigationBarBackButtonHidden()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close", systemImage: "xmark") {
-                            if session.hasUnkeptChanges { isConfirmingClose = true } else { dismiss() }
-                        }
-                        .labelStyle(SheetButtonLabelStyle())
-                    }
-                    // The Mac has them in the Edit menu.
-                    ToolbarItemGroup(placement: .primaryAction) {
-                        Button("Undo", systemImage: "arrow.uturn.backward") { session.undoManager.undo() }.disabled(!canUndo)
-                        Button("Redo", systemImage: "arrow.uturn.forward") { session.undoManager.redo() }.disabled(!canRedo)
-                    }
+        content
+            .toolbar {
+                // The Mac has them in the Edit menu.
+                ToolbarItemGroup(placement: .primaryAction) {
+                    Button("Undo", systemImage: "arrow.uturn.backward") { session.undoManager.undo() }.disabled(!canUndo)
+                    Button("Redo", systemImage: "arrow.uturn.forward") { session.undoManager.redo() }.disabled(!canRedo)
                 }
-        }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        // As large as an iPad's screen allows, for the files and the pages side by side.
-        .loungeSheetSize()
-        // A drag that moves a page must not pull the sheet down.
-        .interactiveDismissDisabled()
-        .modifier(UndoAvailability(undoManager: session.undoManager, canUndo: $canUndo, canRedo: $canRedo))
-        .background {
-            Color.clear.alert("Close Without Saving the Pages?", isPresented: $isConfirmingClose) {
-                Button("Close Without Saving", role: .destructive) { dismiss() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("What was done here is lost. The files and the document stay as they are.")
             }
-        }
+            .filesDialogSheet("Organize & Combine Pages", width: $width) {
+                if session.hasUnkeptChanges { isConfirmingClose = true } else { dismiss() }
+            }
+            .modifier(UndoAvailability(undoManager: session.undoManager, canUndo: $canUndo, canRedo: $canRedo))
+            .background {
+                Color.clear.alert("Close Without Saving the Pages?", isPresented: $isConfirmingClose) {
+                    Button("Close Without Saving", role: .destructive) { dismiss() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("What was done here is lost. The files and the document stay as they are.")
+                }
+            }
         #endif
     }
 
@@ -130,7 +124,7 @@ struct OrganizePagesDialog: View {
                 HStack(spacing: 0) {
                     files.frame(width: 250)
                     Divider()
-                    pages
+                    pagesAndPreview
                 }
             } else {
                 Picker("View", selection: $part) {
@@ -152,81 +146,43 @@ struct OrganizePagesDialog: View {
     // MARK: Files
 
     private var files: some View {
-        VStack(spacing: 0) {
-            List(selection: $chosenFile) {
-                ForEach(session.listedFiles) { file in
-                    row(of: file)
-                }
-                .onMove { session.moveFiles(from: $0, to: $1) }
-            }
-            // Shows where the pages of the file begin.
-            .onChange(of: chosenFile) { _, chosen in
-                guard let file = session.listedFiles.first(where: { $0.id == chosen }) else { return }
-                session.model.goToPage(index: file.firstPageIndex)
-            }
-            #if os(iOS)
-            // Shows the handles to drag by.
-            .environment(\.editMode, .constant(.active))
-            #endif
-            Divider()
-            addMenu
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
+        FileListPane(rows: session.listedFiles.map { .init(id: $0.id, name: $0.name, pageCount: $0.pageCount) }, chosen: $chosenFile,
+                     openFiles: { openDocuments().filter { !session.lists($0) } }, addOpenFile: { session.add($0) },
+                     chooseFiles: { isChoosingFiles = true }, addDropped: { session.add(files: $0) }, move: session.moveFiles) { id in
+            session.listedFiles.first { $0.id == id }.map(session.remove)
         }
-        .takesDroppedFiles(isTargeted: $isListDropTarget) { session.add(files: $0) }
-    }
-
-    private func row(of file: OrganizePagesSession.ListedFile) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: file.isTarget ? "doc.text.fill" : "doc")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: file.name)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                Group {
-                    if file.isTarget { Text("Open Document, \(file.pageCount) Pages") } else { Text("\(file.pageCount) Pages") }
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            Button("Remove from List", systemImage: "minus.circle") { session.remove(file) }
-                .labelStyle(.iconOnly)
-                .buttonStyle(.borderless)
-                .help(Text("Remove from List"))
+        // Shows where the pages of the file begin.
+        .onChange(of: chosenFile) { _, chosen in
+            guard let file = session.listedFiles.first(where: { $0.id == chosen }) else { return }
+            session.model.goToPage(index: file.firstPageIndex)
         }
-        .help(Text(verbatim: file.name))
-        // Also without dragging: for the keyboard and VoiceOver.
-        .contextMenu { moveButtons(file) }
-        .accessibilityActions { moveButtons(file) }
-    }
-
-    @ViewBuilder
-    private func moveButtons(_ file: OrganizePagesSession.ListedFile) -> some View {
-        let count = session.listedFiles.count
-        let index = session.listedFiles.firstIndex(of: file) ?? 0
-        Button("Move Up") { session.moveFiles(from: [index], to: index - 1) }.disabled(index == 0)
-        Button("Move Down") { session.moveFiles(from: [index], to: index + 2) }.disabled(index + 1 >= count)
-    }
-
-    private var addMenu: some View {
-        Menu("Add", systemImage: "plus") {
-            Button("Choose File…") { isChoosingFiles = true }
-            let choices = openDocuments()
-            if !choices.isEmpty {
-                Section("Open Documents") {
-                    ForEach(choices) { choice in
-                        Button(choice.name) { choice.choose { session.add($0) } }
-                    }
-                }
-            }
-        }
-        .fixedSize()
     }
 
     // MARK: Pages
+
+    /// The pages with the preview of the chosen one beside them, where there are pages and room.
+    @ViewBuilder
+    private var pagesAndPreview: some View {
+        #if os(macOS)
+        if session.hasPages {
+            // The line between them can be dragged.
+            HSplitView {
+                pages.frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(1)
+                // It starts at its least width, the rest being for the pages.
+                PagePreview(model: session.model).frame(minWidth: 360, maxWidth: .infinity, maxHeight: .infinity)
+            }
+        } else {
+            pages
+        }
+        #else
+        pages
+        if session.hasPages, width >= 900 {
+            Divider()
+            PagePreview(model: session.model).frame(width: (width - 250) * 0.45)
+        }
+        #endif
+    }
 
     @ViewBuilder
     private var pages: some View {
@@ -262,14 +218,80 @@ struct OrganizePagesDialog: View {
 
     @ViewBuilder
     private var doneButtons: some View {
-        Button("Save as New PDF…") { fileToSave = session.newPDF() }
-            .disabled(!session.hasPages)
-        if let name = session.targetName {
-            Button("Apply to Document") { if session.applyToDocument() { done(nil) } }
+        Group {
+            replaceButton
+            Button("Save As…") { saveAsNewFile() }
                 .buttonStyle(.borderedProminent)
-                .disabled(!session.hasUnkeptChanges)
-                .help(Text("Gives “\(name)” these pages. Undo in its window takes it back."))
+                .disabled(!session.hasPages)
         }
+        .disabled(session.isSaving)
+    }
+
+    /// Asks before it replaces the one file, or has one of several chosen first.
+    @ViewBuilder
+    private var replaceButton: some View {
+        let files = session.replaceableFiles
+        if files.count > 1 {
+            Menu("Replace") {
+                ForEach(files) { file in
+                    Button { fileToReplace = file } label: { Text(verbatim: file.name) }
+                }
+            }
+            .fixedSize()
+        } else {
+            Button("Replace…") { fileToReplace = files.first }
+                .disabled(files.isEmpty)
+        }
+    }
+
+    private func saveAsNewFile() {
+        guard let file = session.newPDF() else { return }
+        #if os(macOS)
+        Task {
+            guard let url = await FilesDialogWindow.placeToSave(file) else { return }
+            if await session.save(file.data, to: url) { done(url) }
+        }
+        #else
+        fileToSave = file
+        #endif
+    }
+}
+
+/// The page chosen among the thumbnails, as large as the room beside them allows.
+private struct PagePreview: View {
+    let model: ViewerModel
+    @State private var picture: Image?
+    @State private var size: CGSize = .zero
+
+    var body: some View {
+        VStack(spacing: 8) {
+            // Takes all the room, whatever the shape of the page.
+            Color.clear
+                .overlay { picture?.resizable().scaledToFit().shadow(radius: 1) }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+            Text("\(model.currentPageIndex + 1) of \(model.pageCount)")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        }
+        .padding(16)
+        // Drawn again for another page, after an edit such as a rotation, and for a larger size.
+        .task(id: [model.currentPageIndex, model.revision, Int(drawnSize.width), Int(drawnSize.height)]) {
+            // Going through the pages with a key held down draws only the one it stops at.
+            if picture != nil { try? await Task.sleep(for: .milliseconds(60)) }
+            guard !Task.isCancelled, drawnSize != .zero else { return }
+            picture = model.document.page(at: model.currentPageIndex)?.picture(within: drawnSize)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Page Preview"))
+        .accessibilityValue(Text("\(model.currentPageIndex + 1) of \(model.pageCount)"))
+        .accessibilityAddTraits(.isImage)
+    }
+
+    /// The size the picture is drawn for, in steps, so that dragging the edge of the pane does not
+    /// draw the page again at each point.
+    private var drawnSize: CGSize {
+        CGSize(width: (size.width / 200).rounded(.up) * 200, height: (size.height / 200).rounded(.up) * 200)
     }
 }
 
@@ -289,91 +311,45 @@ struct OrganizePagesButton: View {
 }
 
 #if os(macOS)
-/// The one window of Organize & Combine Pages.
+/// Organize & Combine Pages in the app's one window for such work.
 @MainActor
 enum OrganizePagesWindow {
-    private static var window: NSWindow?
-    private static var session = OrganizePagesSession()
-    private static let delegate = Delegate()
-
-    /// Brings the window up with the document of the window in front. What is being done in it
-    /// already stays, unless nothing would be lost.
+    /// Brings the window up with the document of the window in front.
     static func show(for model: ViewerModel?) {
-        let choice = model.flatMap(OpenDocumentChoice.of)
-        if !isOpen || (choice != nil && !session.hasUnkeptChanges) {
-            begin()
-            choice?.choose { [session] in session.add($0) }
-        }
-        window?.makeKeyAndOrderFront(nil)
+        let session = show()
+        model.flatMap(OpenDocumentChoice.of)?.choose { session.add($0) }
     }
 
-    /// Brings the window up with files of the Lounge, after the pages that are being worked on, if any.
+    /// Brings the window up with files of the Lounge.
     static func show(for files: [OpenedFile]) {
-        if !isOpen || !session.hasUnkeptChanges { begin() }
-        window?.makeKeyAndOrderFront(nil)
-        Task { [session] in await session.add(files) }
+        let session = show()
+        Task { await session.add(files) }
     }
 
-    private static var isOpen: Bool { window.map { $0.isVisible || $0.isMiniaturized } ?? false }
-
-    /// Starts anew, in the window that is open or in one of its own.
-    private static func begin() {
-        let wasOpen = isOpen
-        session = OrganizePagesSession()
-        let window = window ?? makeWindow()
-        let size = window.contentView?.frame.size
-        window.contentViewController = NSHostingController(rootView: OrganizePagesDialog(session: session, openDocuments: OpenDocumentChoice.all) { savedURL in
-            window.close()
-            if let savedURL { MacAppDelegate.openDocument(at: savedURL) }
-        })
-        if wasOpen, let size {
-            window.setContentSize(size)
-        } else {
-            window.setContentSize(CGSize(width: 1000, height: 680))
-            window.center()
-        }
-        self.window = window
-    }
-
-    private static func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable],
-                              backing: .buffered, defer: true)
-        window.title = String(localized: "Organize & Combine Pages")
-        window.isReleasedWhenClosed = false
-        // It has nothing to come back to after the app was quit.
-        window.isRestorable = false
-        window.delegate = delegate
-        return window
-    }
-
-    private final class Delegate: NSObject, NSWindowDelegate {
-        /// Edit › Undo and Redo act on the pages laid out here.
-        func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { session.undoManager }
-
-        /// The menus would otherwise act on the document of the window behind this one.
-        func windowDidBecomeMain(_ notification: Notification) {
-            KeyDocumentWindow.shared.model = nil
-            KeyDocumentWindow.shared.loungeSearch = nil
-        }
-
-        func windowShouldClose(_ sender: NSWindow) -> Bool {
-            guard session.hasUnkeptChanges else { return true }
-            let alert = NSAlert()
-            alert.messageText = String(localized: "Close Without Saving the Pages?")
-            alert.informativeText = String(localized: "What was done here is lost. The files and the document stay as they are.")
-            alert.addButton(withTitle: String(localized: "Cancel"))
-            alert.addButton(withTitle: String(localized: "Close Without Saving")).hasDestructiveAction = true
-            alert.beginSheetModal(for: sender) { answer in
-                if answer == .alertSecondButtonReturn { sender.close() }
+    private static func show() -> OrganizePagesSession {
+        let session = OrganizePagesSession()
+        FilesDialogWindow.show(String(localized: "Organize & Combine Pages"), undoManager: session.undoManager,
+                               mayClose: { mayClose($0, session) }) { close in
+            OrganizePagesDialog(session: session, openDocuments: OpenDocumentChoice.all) { savedURL in
+                close()
+                // A window that has the file open goes on showing what it showed.
+                if NSDocumentController.shared.document(for: savedURL) == nil { MacAppDelegate.openDocument(at: savedURL) }
             }
-            return false
         }
+        return session
+    }
 
-        /// Lets go of the pages and the documents they came from.
-        func windowWillClose(_ notification: Notification) {
-            session = OrganizePagesSession()
-            OrganizePagesWindow.window?.contentViewController = nil
+    private static func mayClose(_ window: NSWindow, _ session: OrganizePagesSession) -> Bool {
+        guard session.hasUnkeptChanges else { return true }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Close Without Saving the Pages?")
+        alert.informativeText = String(localized: "What was done here is lost. The files and the document stay as they are.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Close Without Saving")).hasDestructiveAction = true
+        alert.beginSheetModal(for: window) { answer in
+            if answer == .alertSecondButtonReturn { window.close() }
         }
+        return false
     }
 }
 #else
@@ -383,7 +359,7 @@ struct OrganizePagesSheet: View {
     /// The document of the screen, unless files of the Lounge are combined.
     private let model: ViewerModel?
     private let files: [OpenedFile]
-    /// Told where a new PDF was saved, before the sheet goes away.
+    /// Told where the pages were saved, before the sheet goes away.
     private let saved: (URL) -> Void
     @State private var session = OrganizePagesSession()
     @State private var isFilled = false
@@ -399,7 +375,7 @@ struct OrganizePagesSheet: View {
 
     var body: some View {
         OrganizePagesDialog(session: session, openDocuments: { model.map { [OpenDocumentChoice.of($0)] } ?? [] }) { savedURL in
-            if let savedURL { saved(savedURL) }
+            saved(savedURL)
             dismiss()
         }
         .task {

@@ -57,6 +57,14 @@ enum PageRedraw {
     /// cancelled while the bytes are written.
     @MainActor
     static func sources(for pages: [PDFPage], in document: PDFDocument) async -> [Source] {
+        let data = await bytes(of: document)
+        guard !Task.isCancelled else { return [] }
+        return pair(pages, in: document, with: fileDrawings(from: data))
+    }
+
+    /// The document's bytes, written apart from the main thread. Nil when the task is cancelled meanwhile.
+    @MainActor
+    static func bytes(of document: PDFDocument) async -> Data? {
         // PDFDocument is not Sendable. Writing its bytes only reads it, as PDFView's own drawing
         // threads do, and the caller keeps the document from being changed meanwhile (the
         // progress covers the pages), so it is handed over unchecked.
@@ -65,7 +73,7 @@ enum PageRedraw {
         let writing = Task.detached(priority: .userInitiated) { unchecked.document.dataRepresentation() }
         // Writing cannot be stopped part way, so a cancel stops the wait instead: the window
         // gets its sheet back at once and the bytes, when done, are dropped.
-        let data = await withTaskCancellationHandler {
+        return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 waiting.start(continuation)
                 Task { waiting.finish(with: await writing.value) }
@@ -73,11 +81,9 @@ enum PageRedraw {
         } onCancel: {
             waiting.finish(with: nil)
         }
-        guard !Task.isCancelled else { return [] }
-        return pair(pages, in: document, with: fileDrawings(from: data))
     }
 
-    /// Hands the written bytes, or nothing on a cancel, to the wait in sources(for:in:) async,
+    /// Hands the written bytes, or nothing on a cancel, to the wait in bytes(of:),
     /// whichever comes first; the other is ignored.
     private final class BytesWait: @unchecked Sendable {
         private let lock = NSLock()
@@ -109,7 +115,7 @@ enum PageRedraw {
         }
     }
 
-    /// A document handed to another thread to have its bytes written; see sources(for:in:) async.
+    /// A document handed to another thread to have its bytes written; see bytes(of:).
     private struct UncheckedDocument: @unchecked Sendable {
         let document: PDFDocument
     }
@@ -285,6 +291,8 @@ struct PageProgress {
 struct PageProgressView: View {
     let title: LocalizedStringKey
     let progress: PageProgress
+    /// What is worked on, for work that does not go page by page.
+    var detail: String?
     let cancel: () -> Void
 
     var body: some View {
@@ -296,7 +304,11 @@ struct PageProgressView: View {
                     Text(title)
                 } currentValueLabel: {
                     // The page being worked on, counted from 1.
-                    Text("Page \(min(progress.finishedPages + 1, progress.totalPages)) of \(progress.totalPages)")
+                    if let detail {
+                        Text(verbatim: detail).lineLimit(1).truncationMode(.middle)
+                    } else {
+                        Text("Page \(min(progress.finishedPages + 1, progress.totalPages)) of \(progress.totalPages)")
+                    }
                 }
                 Button("Cancel", role: .cancel, action: cancel)
             }

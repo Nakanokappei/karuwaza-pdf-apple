@@ -2,16 +2,17 @@ import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// The OCR dialog: on one side what to read and how, on the other the page, to mark areas on,
+/// The OCR dialog: on one side the files to read and how, on the other the page, to mark areas on,
 /// and the text read. On the Mac it is a window of its own (`OCRWindow`), so that a file can be
 /// read with no document open; on iOS a sheet. Where there is no room for both sides (iPhone),
-/// the settings are a part to switch to like the other two.
+/// the files and the settings are parts to switch to like the other two.
 struct OCRDialog: View {
     @Bindable var session: OCRSession
-    /// The open documents offered as what to read.
+    /// The open documents offered to add.
     let openDocuments: () -> [OpenDocumentChoice]
 
     private enum Part: String, CaseIterable, Identifiable {
+        case files = "Files"
         case settings = "Settings"
         case page = "Page"
         case text = "Text"
@@ -19,18 +20,32 @@ struct OCRDialog: View {
     }
 
     @State private var part: Part = .settings
-    @State private var isChoosingFile = false
+    @State private var isChoosingFiles = false
     @State private var isDropTarget = false
     /// What Save or Embed Text in PDF made, waiting for the save panel.
     @State private var fileToSave: ExportedFile?
+    /// The PDFs of several files, waiting for the folder they are saved in.
+    @State private var filesToSave: [ExportedFile] = []
+    /// What there is to tell besides, once the panel is gone.
+    @State private var noticeAfterSaving: String?
     #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// The width of the sheet.
+    @State private var width: CGFloat = 0
     @Environment(\.dismiss) private var dismiss
     #endif
 
     private var isWide: Bool {
         #if os(iOS)
-        horizontalSizeClass == .regular
+        width >= 700
+        #else
+        true
+        #endif
+    }
+
+    /// Whether the files have room beside the settings, rather than above them.
+    private var hasRoomForFiles: Bool {
+        #if os(iOS)
+        width >= 940
         #else
         true
         #endif
@@ -43,29 +58,30 @@ struct OCRDialog: View {
                     PageProgressView(title: "Reading Text", progress: progress, cancel: session.cancelReading)
                 }
             }
-            .takesDroppedFiles(isTargeted: $isDropTarget, isEnabled: session.reading == nil) { session.use(files: $0) }
             .task(id: session.previewKey) { await session.updatePreview() }
             // What was read is shown as soon as it is there.
-            .onChange(of: session.readPages.map(\.id)) { _, pages in part = pages.isEmpty ? (isWide ? .page : .settings) : .text }
+            .onChange(of: session.lastReading) { part = .text }
             .onDisappear { session.cancelReading() }
-            .background {
-                Color.clear.fileImporter(isPresented: $isChoosingFile, allowedContentTypes: [.pdf, .image],
-                                         allowsMultipleSelection: true) { result in
-                    if case let .success(urls) = result { session.use(files: urls) }
-                }
-            }
+            .choosesFiles(isPresented: $isChoosingFiles) { session.add(files: $0) }
             .background {
                 Color.clear.fileExporter(isPresented: Binding(presenting: $fileToSave), document: fileToSave,
                                          contentType: fileToSave?.contentType ?? .plainText,
                                          defaultFilename: fileToSave?.name) { result in
                     fileToSave = nil
-                    if case let .failure(error) = result { session.notice = error.localizedDescription }
+                    tellAfterSaving(result.map { _ in })
+                }
+            }
+            .background {
+                Color.clear.fileExporter(isPresented: Binding(get: { !filesToSave.isEmpty }, set: { if !$0 { filesToSave = [] } }),
+                                         documents: filesToSave, contentType: .pdf) { result in
+                    filesToSave = []
+                    tellAfterSaving(result.map { _ in })
                 }
             }
             .noticeAlert("OCR", message: $session.notice)
             .background {
                 Color.clear.alert("Change to Editing?", isPresented: $session.isAskingToEdit) {
-                    Button("Change and Embed") { session.embedTextInEditing() }
+                    Button("Change and Embed") { save(session.embedTextInEditing()) }
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     Text("Text can be embedded in the document only in Editing.")
@@ -78,24 +94,11 @@ struct OCRDialog: View {
     @ViewBuilder
     private var frame: some View {
         #if os(macOS)
-        content.frame(minWidth: 760, minHeight: 520)
+        content.frame(minWidth: 960, minHeight: 520)
         #else
-        NavigationStack {
-            content
-                .navigationTitle("OCR")
-                .navigationBarTitleDisplayMode(.inline)
-                // The document window's back button leaks into the sheet and does nothing there.
-                .navigationBarBackButtonHidden()
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close", systemImage: "xmark") { dismiss() }
-                            .labelStyle(SheetButtonLabelStyle())
-                    }
-                    ToolbarItem(placement: .confirmationAction) { readButton }
-                }
-        }
-        // A drag that marks an area must not pull the sheet down.
-        .interactiveDismissDisabled()
+        content
+            .toolbar { ToolbarItem(placement: .confirmationAction) { readButton } }
+            .filesDialogSheet("OCR", width: $width) { dismiss() }
         #endif
     }
 
@@ -103,7 +106,15 @@ struct OCRDialog: View {
     private var content: some View {
         if isWide {
             HStack(spacing: 0) {
+                if hasRoomForFiles {
+                    files.frame(width: 240)
+                    Divider()
+                }
                 VStack(spacing: 0) {
+                    if !hasRoomForFiles {
+                        files.frame(height: 260)
+                        Divider()
+                    }
                     settings
                     #if os(macOS)
                     HStack {
@@ -113,18 +124,20 @@ struct OCRDialog: View {
                     .padding()
                     #endif
                 }
-                .frame(width: 340)
+                .frame(width: 320)
                 Divider()
                 VStack(spacing: 0) {
                     partPicker([.page, .text])
                     if part == .text { text } else { page }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .takesDroppedFiles(isTargeted: $isDropTarget, isEnabled: session.reading == nil) { session.add(files: $0) }
             }
         } else {
             VStack(spacing: 0) {
                 partPicker(Part.allCases)
                 switch part {
+                case .files: files
                 case .settings: settings
                 case .page: page
                 case .text: text
@@ -149,23 +162,18 @@ struct OCRDialog: View {
             .disabled(!session.canRead)
     }
 
+    // MARK: Files
+
+    private var files: some View {
+        FileListPane(rows: session.sources.map { .init(id: $0.id, name: $0.name, pageCount: $0.pageCount) },
+                     session: session, openDocuments: openDocuments, isChoosingFiles: $isChoosingFiles)
+            .disabled(session.reading != nil)
+    }
+
     // MARK: Settings
 
     private var settings: some View {
         Form {
-            Section {
-                LabeledContent("Read From") {
-                    Menu(session.source?.name ?? String(localized: "Choose…")) {
-                        ForEach(openDocuments()) { choice in
-                            Button(choice.name) { choice.choose { session.use(OCRSource($0)) } }
-                        }
-                        Divider()
-                        Button("Choose File…") { isChoosingFile = true }
-                    }
-                }
-            } footer: {
-                Text("You can also drop a PDF or images here.")
-            }
             Section {
                 Picker("Pages", selection: $session.pages) {
                     ForEach(OCRPages.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
@@ -176,6 +184,10 @@ struct OCRDialog: View {
                     if case let .failure(error) = session.pageIndices {
                         PageRangeMessage(error: error, typed: session.pageRanges)
                     }
+                }
+            } footer: {
+                if session.sources.count > 1 {
+                    if session.pages == .allPages { Text("Every file in the list is read.") } else { Text("Only the file chosen in the list is read.") }
                 }
             }
             Section {
@@ -274,7 +286,14 @@ struct OCRDialog: View {
                     LazyVStack(alignment: .leading, spacing: 16) {
                         ForEach(session.readPages) { page in
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Page \(page.index + 1)").font(.caption).foregroundStyle(.secondary)
+                                HStack {
+                                    if session.sources.count > 1 {
+                                        Text(verbatim: session.sources.first { $0.id == page.sourceID }?.name ?? "").lineLimit(1)
+                                    }
+                                    Text("Page \(page.index + 1)")
+                                }
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                                 Text(verbatim: session.format.text(of: page.content.blocks))
                                     .font(session.format == .markdown ? .body.monospaced() : .body)
                                     .textSelection(.enabled)
@@ -303,7 +322,19 @@ struct OCRDialog: View {
     private var textButtons: some View {
         Button("Copy Text", systemImage: "doc.on.doc") { copy(session.text) }
         Button("Save Text…", systemImage: "square.and.arrow.down") { fileToSave = session.textFile }
-        Button("Embed Text in PDF", systemImage: "doc.viewfinder") { fileToSave = session.embedText() }
+        Button("Embed Text in PDF", systemImage: "doc.viewfinder") { save(session.embedText()) }
+    }
+
+    /// Shows the panel for the PDFs made: one is given a name, several are put into a folder.
+    private func save(_ files: [ExportedFile]) {
+        guard !files.isEmpty else { return }
+        (noticeAfterSaving, session.notice) = (session.notice, nil)
+        if files.count == 1 { fileToSave = files.first } else { filesToSave = files }
+    }
+
+    private func tellAfterSaving(_ result: Result<Void, any Error>) {
+        if case let .failure(error) = result { session.notice = error.localizedDescription } else { session.notice = noticeAfterSaving }
+        noticeAfterSaving = nil
     }
 
     private func copy(_ text: String) {
@@ -433,39 +464,16 @@ struct OCRButton: View {
 }
 
 #if os(macOS)
-/// The one window of the OCR dialog.
+/// The OCR dialog in the app's one window for such work.
 @MainActor
 enum OCRWindow {
-    private static var window: NSWindow?
-    private static var session = OCRSession()
-
-    /// Brings the dialog up with the document of the window in front. While it is open it keeps
-    /// what is being done in it, unless it was empty.
+    /// Brings the dialog up with the document of the window in front.
     static func show(for model: ViewerModel?) {
-        let isOpen = window?.isVisible == true
-        if !isOpen { session = OCRSession() }
-        if !isOpen || session.source == nil, let model,
-           let choice = OpenDocumentChoice.of(model) {
-            choice.choose { session.use(OCRSource($0)) }
+        let session = OCRSession()
+        FilesDialogWindow.show(String(localized: "OCR")) { _ in
+            OCRDialog(session: session, openDocuments: OpenDocumentChoice.all)
         }
-        if !isOpen {
-            let window = window ?? makeWindow()
-            window.contentViewController = NSHostingController(rootView: OCRDialog(session: session, openDocuments: OpenDocumentChoice.all))
-            window.setContentSize(CGSize(width: 1000, height: 680))
-            window.center()
-            self.window = window
-        }
-        window?.makeKeyAndOrderFront(nil)
-    }
-
-    private static func makeWindow() -> NSWindow {
-        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable, .resizable, .miniaturizable],
-                              backing: .buffered, defer: true)
-        window.title = String(localized: "OCR")
-        window.isReleasedWhenClosed = false
-        // It has nothing to come back to after the app was quit.
-        window.isRestorable = false
-        return window
+        model.flatMap(OpenDocumentChoice.of)?.choose { session.add(SourceFile($0)) }
     }
 }
 #else
@@ -476,7 +484,7 @@ struct OCRSheet: View {
 
     init(model: ViewerModel) {
         self.model = model
-        _session = State(initialValue: OCRSession(source: OCRSource(open: model)))
+        _session = State(initialValue: OCRSession(source: SourceFile(open: model)))
     }
 
     var body: some View {
