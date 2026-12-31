@@ -41,7 +41,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Paper, arrow and film sticky notes, and callouts
 - Proofreading marks: insert, replace and delete
 - PDF forms, and marks, text on one line and text in boxes for forms without fields
-- A drawn signature, and Japanese seals, date stamps and wax seals. These are pictures, not digital signatures
+- A drawn signature, and stamps: Japanese seals, date stamps and wax seals. These are pictures, not digital signatures
 
 **Text and output**
 
@@ -106,7 +106,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `PageObject*`, `VerticalToolbar`, `LayersPanel` | The shapes and texts drawn into pages, their tools, and the Layers panel |
 | `HorizontalToolbar`, `ToolbarDocking` | The horizontal toolbar, and docking and floating both toolbars |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
-| `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
+| `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and stamps |
 | `PageRedraw`, `BlackOut`, `PageNumbersAndWatermark`, `TextRecognition` | Changes that become part of the page |
 | `OCR*`, `PageStraightening` | OCR |
 | `OrganizePages*`, `PageDestinations` | Organize & Combine Pages |
@@ -115,7 +115,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `ShortcutsActions` | Shortcuts actions |
 | `Localizable.xcstrings` | Interface text in English and Japanese |
 
-[CLAUDE.md](CLAUDE.md) describes the architecture and the PDFKit behavior worth knowing before a change. [docs/versioning.md](docs/versioning.md) has the rule for version numbers.
+[CLAUDE.md](CLAUDE.md) describes the architecture and the PDFKit behavior worth knowing before a change. [docs/glossary.md](docs/glossary.md) lists the words of the interface that the code calls something else. [docs/versioning.md](docs/versioning.md) has the rule for version numbers.
 
 The app icon is a placeholder, made with ChatGPT.
 

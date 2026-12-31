@@ -6639,32 +6639,22 @@
         }
       }
     },
-    "Seal" : {
+    "Add Stamp" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影"
+            "value" : "スタンプを押す"
           }
         }
       }
     },
-    "Add Seal" : {
+    "Add Stamp…" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影を押す"
-          }
-        }
-      }
-    },
-    "Add Seal…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "印影を押す…"
+            "value" : "スタンプを押す…"
           }
         }
       }
@@ -6689,7 +6679,7 @@
         }
       }
     },
-    "Keep Seal" : {
+    "Keep Stamp" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
@@ -6699,42 +6689,42 @@
         }
       }
     },
-    "New Seal" : {
+    "New Stamp" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新しい印影"
+            "value" : "新しいスタンプ"
           }
         }
       }
     },
-    "Edit Seal" : {
+    "Edit Stamp" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影を編集"
+            "value" : "スタンプを編集"
           }
         }
       }
     },
-    "Delete Seal" : {
+    "Delete Stamp" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影を削除"
+            "value" : "スタンプを削除"
           }
         }
       }
     },
-    "Use Kept Seal" : {
+    "Use Kept Stamp" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登録した印影を使う"
+            "value" : "登録したスタンプを使う"
           }
         }
       }
@@ -6919,52 +6909,52 @@
         }
       }
     },
-    "Characters a seal cannot have: %@" : {
+    "Characters a stamp cannot have: %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影にできない文字: %@"
+            "value" : "スタンプにできない文字: %@"
           }
         }
       }
     },
-    "The seal could not be kept." : {
+    "The stamp could not be kept." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影を登録できませんでした。"
+            "value" : "スタンプを登録できませんでした。"
           }
         }
       }
     },
-    "The seal could not be placed on the page." : {
+    "The stamp could not be placed on the page." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影をページに置けませんでした。"
+            "value" : "スタンプをページに置けませんでした。"
           }
         }
       }
     },
-    "Press where the seal goes, or drag it there. It becomes part of the page: Undo takes it back, but it cannot be moved." : {
+    "Press where the stamp goes, or drag it there. It becomes part of the page: Undo takes it back, but it cannot be moved." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影を置く所を押すか、そこまでドラッグしてください。ページの一部になるので、取り消しはできますが、動かせません。"
+            "value" : "スタンプを置く所を押すか、そこまでドラッグしてください。ページの一部になるので、取り消しはできますが、動かせません。"
           }
         }
       }
     },
-    "This document's permissions allow neither annotations nor changes to its contents, so marks, text, signatures and seals cannot be placed. To place them, enter the permissions password in Password Protection." : {
+    "This document's permissions allow neither annotations nor changes to its contents, so marks, text, signatures and stamps cannot be placed. To place them, enter the permissions password in Password Protection." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この書類の権限では、注釈の追加も内容の変更も許可されていないため、印・文字・サイン・印影を置けません。置くには、「パスワード保護」で権限パスワードを入力してください。"
+            "value" : "この書類の権限では、注釈の追加も内容の変更も許可されていないため、印・文字・サイン・スタンプを置けません。置くには、「パスワード保護」で権限パスワードを入力してください。"
           }
         }
       }
@@ -7069,12 +7059,12 @@
         }
       }
     },
-    "This places a picture of a seal on the page. It is neither a digital signature nor an official certification: it does not prove who pressed it or when, or that the file has not been changed. Make only seals you may use." : {
+    "This places a picture of a stamp on the page. It is neither a digital signature nor an official certification: it does not prove who pressed it or when, or that the file has not been changed. Make only stamps you may use." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "印影の絵をページに置きます。電子署名でも公的な証明でもありません。だれがいつ押したかも、ファイルが変えられていないことも証明しません。使ってよい印影だけを作ってください。"
+            "value" : "スタンプの絵をページに置きます。電子署名でも公的な証明でもありません。だれがいつ押したかも、ファイルが変えられていないことも証明しません。使ってよいスタンプだけを作ってください。"
           }
         }
       }
@@ -7775,12 +7765,12 @@
         }
       }
     },
-    "Signature & Seal" : {
+    "Signature & Stamp" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "サインと印影"
+            "value" : "サインとスタンプ"
           }
         }
       }

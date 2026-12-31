@@ -22,11 +22,11 @@ struct FillInPicture {
 
         /// The undo step that places it.
         fileprivate var actionName: String {
-            self == .signature ? String(localized: "Add Signature") : String(localized: "Add Seal")
+            self == .signature ? String(localized: "Add Signature") : String(localized: "Add Stamp")
         }
         fileprivate var failure: String {
             self == .signature ? String(localized: "The signature could not be placed on the page.")
-                : String(localized: "The seal could not be placed on the page.")
+                : String(localized: "The stamp could not be placed on the page.")
         }
 
         /// What an annotation shows, when it is one of these, placed now or before the file was saved.

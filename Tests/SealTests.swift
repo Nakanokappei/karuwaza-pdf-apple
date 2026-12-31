@@ -2,7 +2,7 @@ import PDFKit
 import XCTest
 @testable import KaruwazaPDF
 
-/// Add Seal: how a seal is laid out and drawn, how it is kept, and how it is put on a page
+/// Add Stamp: how a seal is laid out and drawn, how it is kept, and how it is put on a page
 /// (Seal.swift, SealSheet.swift, FillInPicture.swift). All names are made up.
 @MainActor
 final class SealTests: XCTestCase {
@@ -189,7 +189,7 @@ final class SealTests: XCTestCase {
                     XCTAssertNil(model.pictureToPlace)
                 }
                 XCTAssertNil(model.editFailure)
-                XCTAssertEqual(undoManager.undoActionName, String(localized: "Add Seal"))
+                XCTAssertEqual(undoManager.undoActionName, String(localized: "Add Stamp"))
                 let once = try reread(file.pdf)
                 for (state, document) in [("placed", file.pdf), ("saved", once), ("saved twice", try reread(once))] {
                     let shownPage = try XCTUnwrap(document.page(at: 0))
@@ -241,7 +241,7 @@ final class SealTests: XCTestCase {
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         let placed = try XCTUnwrap(page.annotations.first)
         XCTAssertEqual(FillInPicture.Kind(of: placed), .seal)
-        XCTAssertEqual(CommentItem(annotation: placed, pageIndex: 0).kindName, String(localized: "Seal"))
+        XCTAssertEqual(CommentItem(annotation: placed, pageIndex: 0).kindName, String(localized: "Stamp"))
         XCTAssertTrue(model.canChange(placed))
         model.annotationTool = .selectAnnotation
         model.selectedAnnotation = PlacedAnnotation(annotation: placed, page: page)

@@ -1,7 +1,8 @@
 import CoreText
 import Foundation
 
-// A seal impression (印影): a company's square one with its name, its round one with the name around
+// A stamp (スタンプ), called a seal in the code (docs/glossary.md): a company's square one with its
+// name, its round one with the name around
 // a title, a date stamp as an office receives papers with (DateStamp.swift), or a wax seal
 // (WaxSeal.swift). A seal is kept as what it is made from (SealStore), and its picture is drawn here
 // from that. It is only how a stamped seal looks; nothing here signs a file, and the sheet

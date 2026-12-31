@@ -164,7 +164,7 @@ extension ViewerModel {
 
     /// Says why the marks and Add Signature are dimmed, and what lifts it.
     func explainForbiddenFillingIn() {
-        editFailure = String(localized: "This document's permissions allow neither annotations nor changes to its contents, so marks, text, signatures and seals cannot be placed. To place them, enter the permissions password in Password Protection.")
+        editFailure = String(localized: "This document's permissions allow neither annotations nor changes to its contents, so marks, text, signatures and stamps cannot be placed. To place them, enter the permissions password in Password Protection.")
     }
 
     /// Fills in what the current tool makes, from a tap or drag on the page (page space).
@@ -330,7 +330,7 @@ struct FillInNotice: View {
     private var words: LocalizedStringKey {
         switch model.annotationTool {
         case .signature: "Drag where the signature goes. It becomes part of the page: Undo takes it back, but it cannot be moved."
-        case .seal: "Press where the seal goes, or drag it there. It becomes part of the page: Undo takes it back, but it cannot be moved."
+        case .seal: "Press where the stamp goes, or drag it there. It becomes part of the page: Undo takes it back, but it cannot be moved."
         case .oneLineText, .textInBoxes: "Text becomes part of the page: Undo takes it back, but it cannot be moved or edited."
         default: "Marks become part of the page: Undo takes them back, but they cannot be moved."
         }

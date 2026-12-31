@@ -1,7 +1,7 @@
 import SwiftUI
 
-// Add Seal (印影を押す): the seals kept from before to choose one from, and the form a seal is made
-// in while its picture shows how it will look. The seal itself is in Seal.swift.
+// Add Stamp (スタンプを押す), whose stamps are called seals in the code (docs/glossary.md): the seals
+// kept from before to choose one from, and the form a seal is made in while its picture shows how it will look. The seal itself is in Seal.swift.
 
 /// Keeps the seals between launches, each as a file of its own with what it is made from.
 ///
@@ -143,7 +143,7 @@ private struct SealPicture: View {
     }
 }
 
-/// Add Seal: the kept seals to place one from, or the form to make one.
+/// Add Stamp: the kept seals to place one from, or the form to make one.
 struct SealSheet: View {
     let model: ViewerModel
     @AppStorage(LengthUnit.key) private var lengthUnit = LengthUnit.usual
@@ -178,7 +178,7 @@ struct SealSheet: View {
     private var date: Date { chosenDate ?? today }
 
     var body: some View {
-        SheetFrame("Seal", confirm: draft == nil ? "Place on Page" : "Keep Seal", minimumSize: CGSize(width: 600, height: 460),
+        SheetFrame("Stamp", confirm: draft == nil ? "Place on Page" : "Keep Stamp", minimumSize: CGSize(width: 600, height: 460),
                    isConfirmDisabled: draft?.isBlank ?? (selected == nil), onConfirm: draft == nil ? place : keep) {
             if let draft {
                 // Not Binding($draft), which crashes when the form reads it once more on its way
@@ -189,7 +189,7 @@ struct SealSheet: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in today = .now }
-        .alert("The seal could not be kept.", isPresented: Binding(presenting: $saveFailure)) {} message: { Text(verbatim: saveFailure ?? "") }
+        .alert("The stamp could not be kept.", isPresented: Binding(presenting: $saveFailure)) {} message: { Text(verbatim: saveFailure ?? "") }
     }
 
     // MARK: The kept seals
@@ -210,11 +210,11 @@ struct SealSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             if selected?.shape.isDateStamp == true { dateRow }
             HStack {
-                Button("New Seal", systemImage: "plus") { draft = Seal() }
+                Button("New Stamp", systemImage: "plus") { draft = Seal() }
                 Spacer()
-                Button("Edit Seal", systemImage: "pencil") { draft = selected }
+                Button("Edit Stamp", systemImage: "pencil") { draft = selected }
                     .disabled(selected == nil)
-                Button("Delete Seal", systemImage: "trash", role: .destructive, action: deleteSelected)
+                Button("Delete Stamp", systemImage: "trash", role: .destructive, action: deleteSelected)
                     .disabled(selected == nil)
             }
             #if os(iOS)
@@ -258,7 +258,7 @@ struct SealSheet: View {
 
     /// Said for good rather than asked once: what a picture of a seal is not, and whose to make.
     private var notice: some View {
-        Label("This places a picture of a seal on the page. It is neither a digital signature nor an official certification: it does not prove who pressed it or when, or that the file has not been changed. Make only seals you may use.",
+        Label("This places a picture of a stamp on the page. It is neither a digital signature nor an official certification: it does not prove who pressed it or when, or that the file has not been changed. Make only stamps you may use.",
               systemImage: "info.circle")
             .font(.footnote)
             .foregroundStyle(.secondary)
@@ -300,7 +300,7 @@ struct SealSheet: View {
                     settings(of: seal)
                     notice
                     if !seals.isEmpty {
-                        Button("Use Kept Seal") { draft = nil }
+                        Button("Use Kept Stamp") { draft = nil }
                     }
                 }
                 .padding(2)
@@ -336,7 +336,7 @@ struct SealSheet: View {
         }
         let missing = seal.wrappedValue.charactersWithoutOutline
         if !missing.isEmpty {
-            Label("Characters a seal cannot have: \(String(missing))", systemImage: "exclamationmark.triangle.fill")
+            Label("Characters a stamp cannot have: \(String(missing))", systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote)
                 .foregroundStyle(.red)
         }
@@ -468,13 +468,13 @@ struct SealSheet: View {
     }
 }
 
-/// The Add Seal command, shared by the Annotate menus.
+/// The Add Stamp command, shared by the Annotate menus.
 struct SealButton: View {
     let model: ViewerModel
     var afterPress: () -> Void = {}
 
     var body: some View {
-        Button("Add Seal…", systemImage: "seal") {
+        Button("Add Stamp…", systemImage: "seal") {
             model.isShowingSeals = true
             afterPress()
         }

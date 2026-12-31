@@ -15,7 +15,7 @@ final class AnnotationCategoryTests: XCTestCase {
                        TextMarkup.allCases.map(\.rawValue).sorted())
     }
 
-    /// A tool belongs to Fill In or Signature & Seal exactly when it is one that fills in, as the
+    /// A tool belongs to Fill In or Signature & Stamp exactly when it is one that fills in, as the
     /// mode that allows it is asked by category in the menu and by `isFillIn` when it is used.
     func testFillingInCategoriesMatchTheTools() {
         for tool in AnnotationTool.allCases {
