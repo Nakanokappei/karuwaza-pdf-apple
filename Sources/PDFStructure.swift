@@ -253,8 +253,40 @@ struct PDFStructure {
 
     private typealias Stream = (dictionary: PDFRawDictionary, content: Data)
 
+    /// A stream object, and where its content is in the file, encoded and maybe encrypted.
+    typealias EncodedStream = (object: Reference, dictionary: PDFRawDictionary, range: Range<Int>)
+
+    /// The streams encoded with this filter alone.
+    func encodedStreams(withFilter filter: String) -> [EncodedStream] {
+        places.compactMap { number, place in
+            guard case let .inFile(offset, _) = place, let stream = encodedStream(at: offset, numbered: number),
+                  stream.dictionary.name("Filter") == filter else { return nil }
+            return stream
+        }
+    }
+
+    /// A stream's content without the encryption of the file, if it has one.
+    func decrypted(_ stream: EncodedStream) -> Data? {
+        let content = bytes.subdata(in: stream.range)
+        guard let encryption else { return content }
+        return encryption.decrypted(stream: content, of: stream.object)
+    }
+
+    /// Another content for the stream, as the file would have it.
+    func encrypted(_ content: Data, as stream: EncodedStream) -> Data? {
+        guard let encryption else { return content }
+        return encryption.encrypted(stream: content, of: stream.object)
+    }
+
     /// The stream object at a place, its content still encoded.
     private func stream(at offset: Int, numbered number: Int?) -> Stream? {
+        guard let stream = encodedStream(at: offset, numbered: number) else { return nil }
+        // A cross-reference stream is never encrypted: it leads to what tells of the encryption.
+        if stream.dictionary.name("Type") == "XRef" { return (stream.dictionary, bytes.subdata(in: stream.range)) }
+        return decrypted(stream).map { (stream.dictionary, $0) }
+    }
+
+    private func encodedStream(at offset: Int, numbered number: Int?) -> EncodedStream? {
         guard offset > 0, offset < bytes.count else { return nil }
         var scanner = PDFScanner(bytes, at: offset)
         guard let found = scanner.objectNumber(), number == nil || found.number == number,
@@ -266,10 +298,7 @@ struct PDFStructure {
         guard let length = length(of: dictionary), length >= 0, length <= bytes.count - start else { return nil }
         var end = PDFScanner(bytes, at: start + length)
         guard end.keyword("endstream") else { return nil }
-        let content = bytes.subdata(in: start..<start + length)
-        // A cross-reference stream is never encrypted: it leads to what tells of the encryption.
-        guard let encryption, dictionary.name("Type") != "XRef" else { return (dictionary, content) }
-        return encryption.decrypted(stream: content, of: found).map { (dictionary, $0) }
+        return (found, dictionary, start..<start + length)
     }
 
     /// A stream's /Length, which may be an object of its own.

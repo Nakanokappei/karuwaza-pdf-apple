@@ -90,7 +90,7 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
     static func parsedPDF(from contents: Data) -> PDFDocument? {
         // Quartz refuses a PDF with no pages, so the file Save writes for one is recognised here.
         if contents == emptyPDFData { return PDFDocument() }
-        return PDFDocument(data: contents)
+        return PDFDocument(contents: contents)
     }
 
     /// The file saved for a document with no pages: a catalog and an empty page tree.

@@ -53,6 +53,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Pages drawn again by Recognize Text, Page Numbers & Watermark or Fill In are added to the file as a whole, so it grows by about their size.
 - Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
 - On the Mac, the document as it was before each save is kept outside the file, on the same disk, for File > Revert To > Browse All Versions. After Black Out this still holds what was under the black areas. It is not in the PDF itself.
+- PDFKit leaves out JPEG 2000 pictures that have a palette of one or four colors in their own container. The app makes them readable as it opens a file, but not in a PDF that needs a password to open. Saving a change by adding it to the file leaves these pictures as they are.
 - Existing text in a PDF cannot be edited. JavaScript in PDFs, XFA forms and PDF/A are not supported.
 - Links open only places in the document, web pages and email addresses.
 
@@ -93,6 +94,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
 | `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
 | `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AppendedBookmarks`, `AppendedPages`, `AppendedForms`, `PDFStructure`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
+| `JPEG2000Palettes` | Showing pictures PDFKit leaves out |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `DateStamp`, `WaxSeal` | Filling in, signatures and seals |
