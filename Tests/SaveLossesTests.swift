@@ -68,6 +68,19 @@ final class SaveLossesTests: XCTestCase {
         XCTAssertFalse(notice.contains(SaveLoss.layers.name))
     }
 
+    /// Black Out says it before, with what else it does, and leaves no notice to come up behind that.
+    func testBlackOutNamesWhatIsLostBeforehand() throws {
+        let file = try file(catalog: "/ViewerPreferences << /Direction /R2L >>")
+        let (model, undoManager) = Fixtures.model(for: file.pdf)
+        model.showOpeningNotices()
+        XCTAssertTrue(model.blackOutConsequences.contains("• \(SaveLoss.readingDirection.name)"))
+        model.startBlackOut()
+        model.blackOutAreas = [BlackOutArea(page: try XCTUnwrap(file.pdf.page(at: 0)), rect: CGRect(x: 10, y: 10, width: 50, height: 50))]
+        Fixtures.asOneStep(undoManager) { model.blackOut() }
+        XCTAssertNil(model.savingNotice)
+        XCTAssertFalse(model.blackOutConsequences.contains(SaveLoss.readingDirection.name), "said once")
+    }
+
     /// Nothing is named of a plain file, nor of labels that only count the pages.
     func testAPlainFileNamesNothing() throws {
         for catalog in ["", "/PageLabels << /Nums [0 << /S /D >>] >>"] {

@@ -88,6 +88,18 @@ extension ViewerModel {
         blackOutAreas?.remove(at: index)
     }
 
+    /// What the person is told before anything is blacked out. Black Out redraws only the marked pages, so
+    /// it names what is left as it was: bookmark names, Document Info and other pages' comments. It also
+    /// says what is lost from the file, as saving then writes all of it anew. That is said here, as a notice
+    /// of its own would come up while this one is still closing, and be gone before it can be read.
+    var blackOutConsequences: String {
+        let consequences = String(localized: "Each page with a marked area becomes a picture. Its text can no longer be found, selected or copied, and its annotations and links are removed. Once the document is saved, what was under the areas cannot be recovered. Bookmark names, Document Info and comments on other pages are not changed: if they hold something to hide, change them too.")
+        // An earlier change led to that already, and it was said then.
+        guard let file = document.fileAsRead, !file.hasOtherChanges else { return consequences }
+        return [consequences, String(localized: "Saving this change writes the whole file anew."), lossesOfWritingAnew,
+                String(localized: "To keep the original, save under another name.")].joined(separator: "\n\n")
+    }
+
     /// Blacks out the marked areas, as one undo step, and ends marking. Each page with an area
     /// becomes a picture of itself with the areas painted black, without text or annotations.
     func blackOut() {
@@ -168,9 +180,7 @@ struct BlackOutCanvas: View {
             Button("Black Out", role: .destructive) { model.blackOut() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            // Black Out redraws only the marked pages, so the alert names what it leaves as it
-            // was: bookmark names, Document Info and other pages' comments.
-            Text("Each page with a marked area becomes a picture. Its text can no longer be found, selected or copied, and its annotations and links are removed. Once the document is saved, what was under the areas cannot be recovered. Bookmark names, Document Info and comments on other pages are not changed: if they hold something to hide, change them too.")
+            Text(model.blackOutConsequences)
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Black Out Area"))

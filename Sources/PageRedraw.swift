@@ -283,12 +283,10 @@ extension PDFDocument {
 extension ViewerModel {
     /// Swaps redrawn pages in where their originals are, as one undo step. Bookmarks and links
     /// that led to an original lead to its copy. `removesContent` says that something of the originals
-    /// must be gone from the saved file, as Black Out needs.
+    /// must be gone from the saved file, as Black Out needs. The person has to be told of it before: see
+    /// `lossesOfWritingAnew`.
     func replacePages(_ redrawn: PageRedraw.Result, for originals: [PDFPage], removesContent: Bool = false, actionName: String) {
-        if removesContent, permitsChangingPages() {
-            showSavingNoticeIfNeeded { _ in .removal }
-            document.fileAsRead?.otherChangeWasMade()
-        }
+        if removesContent, permitsChangingPages() { document.fileAsRead?.otherChangeWasMade() }
         document.keepAlive(redrawn.holder)
         apply(.replace(zip(originals, redrawn.pages).map { PageReplacement(old: $0, new: $1) }), actionName: actionName)
     }
