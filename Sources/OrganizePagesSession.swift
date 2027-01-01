@@ -266,7 +266,7 @@ final class OrganizePagesSession {
             if parent !== root { parent.isOpen = false }
         }
         if root.numberOfChildren > 0 { made.outlineRoot = root }
-        guard made.pageCount > 0, let data = made.dataRepresentation() else {
+        guard made.pageCount > 0, let data = made.writtenAnew() else {
             notice = ShortcutsActions.Failure.notWritten.localizedDescription
             return nil
         }

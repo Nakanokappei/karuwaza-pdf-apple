@@ -282,6 +282,44 @@ final class OCRTests: XCTestCase {
         XCTAssertEqual(again.count, 1, "it can be saved a second time")
     }
 
+    /// A highlight in the file lets the page show through as before in the PDF with the text, which PDFKit
+    /// writes and reads once on the way (PDFVersion.swift).
+    func testAHighlightKeepsItsColorInThePDFWithText() async throws {
+        let picture = try XCTUnwrap(Self.page().encoded(as: .png, quality: 1))
+        let made = try XCTUnwrap(NewPages.pageImage(from: picture).flatMap { NewPages.pages(from: [$0]) })
+        let page = try XCTUnwrap(made.holder.page(at: 0)), box = page.bounds(for: .mediaBox)
+        // In the lower right corner, where the page is white.
+        let area = CGRect(x: box.maxX - 50, y: box.minY + 10, width: 40, height: 20)
+        page.addAnnotation(ViewerModel.markup(.highlight, covering: area, turn: 0, color: NSColor(srgbRed: 1, green: 0.5, blue: 0, alpha: 0.4)))
+        let contents = try XCTUnwrap(made.holder.writtenAnew())
+
+        func color(in data: Data) throws -> [UInt8] {
+            let document = try XCTUnwrap(PDFDocument(data: data)), page = try XCTUnwrap(document.page(at: 0))
+            var bytes = [UInt8](repeating: 255, count: 4)
+            try bytes.withUnsafeMutableBytes { buffer in
+                let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+                context.translateBy(x: box.minX - area.midX, y: box.minY - area.midY)
+                page.draw(with: .mediaBox, to: context)
+            }
+            return Array(bytes.prefix(3))
+        }
+        let before = try color(in: contents)
+        XCTAssertGreaterThan(before[2], 100, "the page shows through")
+        XCTAssertLessThan(before[2], 200, "the highlight is there")
+
+        let session = session()
+        session.add(files: [AddedFile(name: "scan.pdf", data: contents)])
+        session.read()
+        await session.reading?.value
+        let embedded = session.embedText()
+        let file = try XCTUnwrap(embedded.first)
+        let text = try XCTUnwrap(PDFDocument(data: file.data)?.string)
+        XCTAssertTrue(text.contains("四半期の売上報告"), text)
+        let after = try color(in: file.data)
+        for (one, other) in zip(before, after) { XCTAssertEqual(Int(one), Int(other), accuracy: 3, "\(before) \(after)") }
+    }
+
     /// The text of a bent line follows the bend: each letter lies on the one seen, and words are
     /// found all along the line, which stays one line without spaces put into it.
     func testTextEmbeddedInABentPageLiesOnItsWords() async throws {
