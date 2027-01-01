@@ -78,8 +78,8 @@ class TabbedDocument: NSDocument {
     /// the first time, or written by another app since, could not be brought back.
     override func writeSafely(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType) throws {
         if saveOperation == .saveOperation { Self.keepVersion(of: url) }
-        isWritingOverFile = fileURL.map { url.isSameFile(as: $0) } ?? false
-        defer { isWritingOverFile = false }
+        MainActor.assumeIsolated { isWritingOverFile = fileURL.map { url.isSameFile(as: $0) } ?? false }
+        defer { MainActor.assumeIsolated { isWritingOverFile = false } }
         try super.writeSafely(to: url, ofType: typeName, for: saveOperation)
     }
 
