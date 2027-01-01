@@ -55,27 +55,38 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
 
     /// The ink's color.
     enum Ink: String, Codable, CaseIterable, Identifiable, Sendable {
-        case vermilion, darkVermilion, brightVermilion, orange, black, blue
+        case vermilion
+        /// Called blue at first, which stamps kept since then still have in their files.
+        case indigo = "blue"
+        case black
         var id: Self { self }
 
         /// Red, green and blue, 0 to 255.
         var components: SIMD3<Float> {
             switch self {
             case .vermilion: SIMD3(200, 16, 46)
-            case .darkVermilion: SIMD3(168, 28, 32)
-            case .brightVermilion: SIMD3(230, 0, 18)
-            case .orange: SIMD3(235, 97, 1)
+            case .indigo: SIMD3(24, 66, 120)
             case .black: SIMD3(38, 38, 42)
-            case .blue: SIMD3(30, 64, 150)
             }
+        }
+
+        /// Reads the color of a kept stamp. The other reds there were at first have become vermilion.
+        init(from decoder: any Decoder) throws {
+            let name = try decoder.singleValueContainer().decode(String.self)
+            let isFormerRed = ["darkVermilion", "brightVermilion", "orange"].contains(name)
+            guard let ink = isFormerRed ? .vermilion : Self(rawValue: name) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "An ink color not known here"))
+            }
+            self = ink
         }
     }
 
     /// What it is cut from, which decides how its ink lies on the paper (InkTransfer).
     enum Material: String, Codable, CaseIterable, Identifiable, Sendable {
-        case stone, boxwood
+        case stone
         /// Called resin at first, which stamps kept since then still have in their files.
         case buffaloHorn = "resin"
+        case boxwood
         /// Soaked with its own ink, unlike the others, which are dabbed with it.
         case rubber
         var id: Self { self }

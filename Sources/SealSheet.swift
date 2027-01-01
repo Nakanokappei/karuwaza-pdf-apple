@@ -89,11 +89,8 @@ private extension Seal.Ink {
     var title: LocalizedStringKey {
         switch self {
         case .vermilion: "Vermilion"
-        case .darkVermilion: "Dark Vermilion"
-        case .brightVermilion: "Bright Vermilion"
-        case .orange: "Orange"
+        case .indigo: "Indigo"
         case .black: "Black"
-        case .blue: "Blue"
         }
     }
 }
@@ -102,8 +99,8 @@ private extension Seal.Material {
     var title: LocalizedStringKey {
         switch self {
         case .stone: "Stone"
-        case .boxwood: "Boxwood"
         case .buffaloHorn: "Buffalo Horn"
+        case .boxwood: "Boxwood"
         case .rubber: "Rubber"
         }
     }

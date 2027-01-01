@@ -61,7 +61,7 @@ enum StickyNoteColor: String, CaseIterable, Identifiable {
     case pink = "Pink"
 
     var id: Self { self }
-    /// Orange has a name of its own in Japanese, オレンジ; the seals' "Orange" is 橙 there.
+    /// Orange has a key of its own, "Paper Orange", for its name in the interface.
     var title: LocalizedStringKey { LocalizedStringKey(self == .orange ? "Paper Orange" : rawValue) }
 
     /// In sRGB.

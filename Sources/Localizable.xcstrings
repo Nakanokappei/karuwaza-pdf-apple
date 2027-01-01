@@ -6780,32 +6780,12 @@
         }
       }
     },
-    "Dark Vermilion" : {
+    "Indigo" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "濃い朱"
-          }
-        }
-      }
-    },
-    "Bright Vermilion" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "明るい朱"
-          }
-        }
-      }
-    },
-    "Orange" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "橙"
+            "value" : "藍"
           }
         }
       }

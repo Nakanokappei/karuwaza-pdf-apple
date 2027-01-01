@@ -160,7 +160,7 @@ final class DateStampTests: XCTestCase {
         expected.shape = .round
         expected.text = "代表者印"
         expected.ringText = "株式会社アルファ"
-        expected.ink = .darkVermilion
+        expected.ink = .vermilion
         expected.nthPressing = 3
         expected.pressing = 77
         expected.size = 19
@@ -176,7 +176,7 @@ final class DateStampTests: XCTestCase {
         let store = SealStore(folder: folder)
         var first = stamp(.rectangularDateStamp, "みほん", "受付", style: .dayMonthYear)
         first.madeAt = Date(timeIntervalSinceReferenceDate: 100)
-        first.ink = .blue
+        first.ink = .indigo
         var second = wax(.initials, .navy)
         second.initials = "KN"
         second.madeAt = Date(timeIntervalSinceReferenceDate: 200)

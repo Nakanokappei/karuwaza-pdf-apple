@@ -118,6 +118,15 @@ final class StampMaterialTests: XCTestCase {
         XCTAssertEqual(try kept("even", more: #","material":"stone","nthPressing":90"#).nthPressing, 4)
     }
 
+    /// The reds there were at first become vermilion, blue is indigo, and a color of a later version is not taken for another.
+    func testEarlierInkColorsAreRead() throws {
+        func ink(_ name: String) throws -> Seal.Ink { try JSONDecoder().decode([Seal.Ink].self, from: Data("[\"\(name)\"]".utf8))[0] }
+        for name in ["vermilion", "darkVermilion", "brightVermilion", "orange"] { XCTAssertEqual(try ink(name), .vermilion, name) }
+        XCTAssertEqual(try ink("blue"), .indigo)
+        XCTAssertEqual(try ink("black"), .black)
+        XCTAssertThrowsError(try ink("violet"))
+    }
+
     /// An earlier version still finds the texture it cannot do without.
     func testEarlierVersionsCanReadWhatIsKept() throws {
         func texture(_ seal: Seal) throws -> String? {
