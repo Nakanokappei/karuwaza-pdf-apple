@@ -126,7 +126,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `Fonts` | The fonts of the typefaces Clerical and Blackletter, with their terms |
 | `Localizable.xcstrings` | Interface text in English and Japanese |
 
-[CLAUDE.md](CLAUDE.md) describes the architecture and the PDFKit behavior worth knowing before a change. [docs/glossary.md](docs/glossary.md) lists the words of the interface that the code calls something else. [docs/versioning.md](docs/versioning.md) has the rule for version numbers.
+[CLAUDE.md](CLAUDE.md) describes the architecture and the PDFKit behavior worth knowing before a change. [docs/glossary.md](docs/glossary.md) lists the words of the interface that the code calls something else. [docs/file-format.md](docs/file-format.md) describes what the app writes into a PDF beyond what every PDF has. [docs/versioning.md](docs/versioning.md) has the rule for version numbers.
 
 The app icon is a placeholder, made with ChatGPT.
 
