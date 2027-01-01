@@ -47,7 +47,7 @@ extension LoungeView {
         if let folder = currentFolder, !isNarrowedDown, !isSearching {
             return rows(listedFiles.filter { $0.folder == folder } + shownOtherPDFs, in: folder.path)
         }
-        return rows(listedFiles, in: Self.listPlace) + rows(isSearching ? shownOtherPDFs : [], in: Self.otherPDFsPlace) + rows(filesFoundByText, in: Self.textPlace)
+        return rows(filesBelowShelves(now: .now), in: Self.listPlace) + rows(isSearching ? shownOtherPDFs : [], in: Self.otherPDFsPlace) + rows(filesFoundByText, in: Self.textPlace)
     }
 
     /// The first row under the search field.
