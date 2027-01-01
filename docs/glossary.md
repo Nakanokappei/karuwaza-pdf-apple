@@ -60,4 +60,5 @@ A stamp another app put on a page is listed as "Stamp" too. A signature, mark or
 | Lock on This Screen, Unlock on This Screen | この画面でロック, この画面のロックを解除 | `setLockedHere(_:_:)`, `isLockedHere` |
 | Unlock in the File | ファイルのロックを解除 | `unlockInFile(_:)`, `AnnotationEdit.setFlags` |
 | Rename…, Name | 名称変更…, 名前 | `rename(_:to:)`, `layerName` |
+| Flatten into Page…, Flatten All into Page… | ページに焼き込む…, すべてページに焼き込む… | `flatten(_:)`, `canFlatten(_:)`, `layersToFlatten` |
 | Locked, Hidden in the File, Printed | ロック, ファイルで非表示, 印刷 | `isLockedInFile`, `isHiddenInFile`, `isPrintedFromFile`: what the file says, not a setting of the app |

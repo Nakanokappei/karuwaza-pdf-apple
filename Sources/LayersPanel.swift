@@ -142,6 +142,10 @@ struct LayerList: View {
             }
             .buttonStyle(.plain)
             .accessibilityValue(isFolded ? Text("Collapsed") : Text("Expanded"))
+            .contextMenu {
+                let layers = section.layers.filter(model.canFlatten)
+                Button("Flatten All into Page…") { model.layersToFlatten = layers }.disabled(layers.isEmpty)
+            }
             if !isFolded {
                 ForEach(section.layers) { layer in
                     Group {
@@ -390,6 +394,10 @@ private struct LayerRow<Moves: View>: View {
                     afterPress()
                 }
                 .disabled(!model.canUnlockInFile(annotation))
+            }
+            if layer.isChangedHere, layer.group != .objects {
+                Divider()
+                Button("Flatten into Page…") { model.layersToFlatten = [layer] }.disabled(!model.canFlatten(layer))
             }
         }
     }
