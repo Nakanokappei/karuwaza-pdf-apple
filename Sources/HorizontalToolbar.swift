@@ -22,7 +22,7 @@ struct HorizontalToolbar: View {
         HStack(spacing: 6) {
             ToolbarGrip(toolbar: .horizontal)
             Group {
-                Button("Sidebar", systemImage: "sidebar.left") { model.sidebarToggleRequests += 1 }
+                Button("Sidebar", systemImage: "sidebar.left") { model.isSidebarShown.toggle() }
                 .help(Text("Sidebar"))
                 Spacer(minLength: 8)
                 FindStatus(model: model)

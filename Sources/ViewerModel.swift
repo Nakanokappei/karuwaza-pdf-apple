@@ -38,8 +38,11 @@ final class ViewerModel {
     /// in the Find field.
     private(set) var findFieldFocusRequests = 0
     #if os(macOS)
-    /// Counts the uses of the Sidebar button in the horizontal toolbar; each one shows or hides the sidebar.
-    var sidebarToggleRequests = 0
+    /// Whether the sidebar's panels are shown with this document, docked and floating (SidebarPanels.swift).
+    var isSidebarShown = true
+    /// The open panels of the document's window with input that is not in the document yet; floating panels
+    /// tell of theirs here too.
+    @ObservationIgnored weak var inputPanels: InputPanels?
     #endif
     /// Every match of the last search, in document order.
     private(set) var findMatches: [PDFSelection] = []
@@ -945,6 +948,11 @@ final class ViewerModel {
     /// The pages picked in the thumbnails (zero-based), by their circles, Command- or
     /// Shift-clicks, or Select on iOS. None means the current page.
     var selectedPageIndices: Set<Int> = []
+
+    /// The bookmarks whose nested bookmarks are shown in the sidebar. Held here so that Indent can open the
+    /// bookmark it moves into, where the moved one would vanish inside a closed parent, and so that they stay
+    /// open when the panel goes elsewhere. Keyed by path, as the rows are.
+    var expandedBookmarkPaths: Set<[Int]> = []
     /// False for the pages laid out in Organize & Combine Pages: the PDF made of them gets its
     /// bookmarks from the files they came from.
     @ObservationIgnored var hasPageBookmarks = true

@@ -60,6 +60,8 @@ struct ViewerCommands: Commands {
                 FocusButton(model: model)
                 #if os(macOS)
                 Divider()
+                Toggle("Sidebar", isOn: Bindable(model).isSidebarShown)
+                    .keyboardShortcut("s", modifiers: [.command, .control])
                 VerticalToolbarToggle()
                 #endif
             }

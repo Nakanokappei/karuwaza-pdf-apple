@@ -8000,6 +8000,66 @@
         }
       }
     },
+    "Dock Panel on the Left" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルを左に置く"
+          }
+        }
+      }
+    },
+    "Dock Panel on the Right" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルを右に置く"
+          }
+        }
+      }
+    },
+    "Combine with %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@とタブにまとめる"
+          }
+        }
+      }
+    },
+    "Move Panel" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルを移動"
+          }
+        }
+      }
+    },
+    "Drag to move the panels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドラッグしてパネルをまとめて動かします"
+          }
+        }
+      }
+    },
+    "Drag to change the height of the panels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドラッグしてパネルの高さを変えます"
+          }
+        }
+      }
+    },
     "Float Panel" : {
       "localizations" : {
         "ja" : {

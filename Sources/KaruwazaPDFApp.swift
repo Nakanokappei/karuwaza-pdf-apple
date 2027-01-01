@@ -35,7 +35,9 @@ struct KaruwazaPDFApp: App {
     /// The menus that act on the document shown.
     @CommandsBuilder
     private var documentCommands: some Commands {
+        #if os(iOS)
         SidebarCommands()
+        #endif
         ViewerCommands()
         PageCommands()
         ToolCommands()

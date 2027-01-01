@@ -48,8 +48,10 @@ struct FoldedPanels: RawRepresentable, Equatable {
 struct AnnotationDockBeside: ViewModifier {
     let model: ViewerModel
     var panels = AnnotationPanels.shared
+    /// The width the sidebar's columns take beside the pages.
+    var sidebarWidth: CGFloat = 0
     @AppStorage(AnnotationDock.isOpenKey) private var isOpen = false
-    /// The width the pages and the dock share; nil until it is measured.
+    /// The width the pages, the sidebar's columns and the dock share; nil until it is measured.
     @State private var sharedWidth: CGFloat?
 
     func body(content: Content) -> some View {
@@ -59,7 +61,7 @@ struct AnnotationDockBeside: ViewModifier {
             // Focus shows the pages only (Focus.swift).
             if isOpen, !model.isInFocus, let sharedWidth {
                 Divider()
-                AnnotationDock(model: model, isIconColumn: AnnotationDock.isIconColumn(inWidth: sharedWidth), panels: panels)
+                AnnotationDock(model: model, isIconColumn: AnnotationDock.isIconColumn(inWidth: sharedWidth - sidebarWidth), panels: panels)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sharedWidth = $0 }
@@ -177,7 +179,9 @@ struct AnnotationPanel: View {
                 .accessibilityValue(isFolded ? Text("Collapsed") : Text("Expanded"))
                 .accessibilityAddTraits(.isHeader)
                 // Takes the mouse; the button is for the keyboard and VoiceOver.
-                .overlay { PanelHeadingDragArea(category: category, panels: panels, click: fold) }
+                .overlay {
+                    PanelHeadingDragArea(click: fold) { panels.beginDragging(category, at: $0, panelTopLeft: $1) }
+                }
                 FloatOrDockButton(model: model, category: category, panels: panels, dock: dock)
             }
             if !isFolded {

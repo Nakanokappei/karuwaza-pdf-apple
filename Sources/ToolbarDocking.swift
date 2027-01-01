@@ -72,12 +72,12 @@ final class Toolbars {
     @ObservationIgnored private(set) var windows: [ToolbarKind: FloatingPanel] = [:]
     /// The insides of all windows and tabs that a toolbar can dock in.
     @ObservationIgnored private let areas = NSHashTable<ToolbarDockArea>.weakObjects()
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var updates: FloatingWindowUpdates?
     /// From the dragged toolbar's top left corner to the pointer.
     @ObservationIgnored private var grabOffset = CGSize.zero
     /// What Escape brings back.
     @ObservationIgnored private var placeBeforeDrag: ToolbarPlace?
-    @ObservationIgnored private var dragMonitor: Any?
+    @ObservationIgnored private let dragMonitor = PanelDragMonitor()
 
     init(defaults: UserDefaults = .standard, keyDocument: KeyDocumentWindow = .shared) {
         self.defaults = defaults
@@ -110,21 +110,7 @@ final class Toolbars {
     /// Shows the floating toolbars from now on, whenever there is a document for them. It follows the same
     /// changes as `AnnotationPanels.start`.
     func start() {
-        for name in [NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification,
-                     NSApplication.didChangeScreenParametersNotification] {
-            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                DispatchQueue.main.async { self?.updateWindows() }
-            })
-        }
-        follow()
-    }
-
-    private func follow() {
-        withObservationTracking {
-            updateWindows()
-        } onChange: { [weak self] in
-            DispatchQueue.main.async { self?.follow() }
-        }
+        updates = FloatingWindowUpdates { [weak self] in self?.updateWindows() }
     }
 
     /// Opens, closes and fills the windows of the floating toolbars for the document in front.
@@ -165,19 +151,8 @@ final class Toolbars {
         dragged = toolbar
         placeBeforeDrag = places[toolbar]
         grabOffset = CGSize(width: pointer.x - toolbarTopLeft.x, height: pointer.y - toolbarTopLeft.y)
-        dragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp, .keyDown]) { [weak self] event in
-            guard let self else { return event }
-            switch event.type {
-            case .leftMouseDragged: dragMoved(to: NSEvent.mouseLocation)
-            case .leftMouseUp: endDragging()
-            default:
-                let escape: UInt16 = 53
-                guard event.keyCode == escape else { return event }
-                cancelDragging()
-                return nil
-            }
-            return event
-        }
+        dragMonitor.start(moved: { [weak self] in self?.dragMoved(to: $0) }, ended: { [weak self] in self?.endDragging() },
+                          cancelled: { [weak self] in self?.cancelDragging() })
     }
 
     /// The toolbar follows the pointer. Near an edge it docks at, the window shows where it would go.
@@ -216,8 +191,7 @@ final class Toolbars {
     }
 
     private func dragIsOver() {
-        if let dragMonitor { NSEvent.removeMonitor(dragMonitor) }
-        dragMonitor = nil
+        dragMonitor.stop()
         dragged.flatMap { windows[$0] }?.alphaValue = 1
         dragged = nil
         dropTarget = nil
@@ -232,7 +206,7 @@ final class Toolbars {
                   !area.isHiddenOrHasHiddenAncestor, let frame = area.frameOnScreen,
                   frame.insetBy(dx: -Self.dockingDistance, dy: -Self.dockingDistance).contains(pointer) else { return false }
             // Not one covered by another document's window there.
-            let front = NSApp.orderedWindows.first { !($0 is NSPanel) && $0.isVisible && $0.isOnActiveSpace && $0.frame.contains(pointer) }
+            let front = NSWindow.documentWindow(at: pointer)
             return front == nil || front === window
         }
         guard let area, let frame = area.frameOnScreen else { return nil }
@@ -350,9 +324,7 @@ struct DockedToolbars: ViewModifier {
 }
 
 /// Lies behind what a window shows and tells where that is on the screen.
-final class ToolbarDockArea: NSView {
-    var frameOnScreen: CGRect? { window?.convertToScreen(convert(bounds, to: nil)) }
-}
+final class ToolbarDockArea: NSView {}
 
 private struct ToolbarDockAreaView: NSViewRepresentable {
     let area: ToolbarDockArea

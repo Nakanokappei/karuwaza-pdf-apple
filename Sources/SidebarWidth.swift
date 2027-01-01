@@ -18,16 +18,10 @@ enum SidebarWidth {
     /// The width the pages beside it keep in any case.
     static let minimumPagesWidth = 320.0
 
+    #if os(iOS)
     /// The widest the sidebar may be in a window this wide.
     static func maximum(inWindowWidth windowWidth: CGFloat) -> CGFloat {
         max(minimum, min(maximum, windowWidth - minimumPagesWidth))
-    }
-
-    #if os(macOS)
-    /// The width it was last dragged to.
-    static var chosen: CGFloat {
-        let kept = UserDefaults.standard.double(forKey: key)
-        return kept > 0 ? min(max(kept, minimum), maximum) : initial
     }
     #endif
 }
@@ -44,68 +38,77 @@ private struct SidebarGrip: View {
 }
 
 #if os(macOS)
-/// The handle on the right edge of the sidebar. It moves the divider of the split view the sidebar
-/// is in, so the divider itself can still be dragged as well.
+/// The handle on the edge of a column of panels that is toward the pages. Beside the thumbnails, not over
+/// them: a scroll bar may be there.
 struct SidebarHandle: View {
+    let side: SidebarSide
+    /// How wide the column is now.
+    let width: CGFloat
+    let panels: SidebarPanels
     @State private var isHovering = false
+    /// The width when the drag began.
+    @State private var widthAtStart: CGFloat = 0
 
     var body: some View {
         SidebarGrip(isActive: isHovering)
             .frame(width: 10)
             .frame(maxHeight: .infinity)
-            .overlay { DividerDragArea() }
+            .overlay {
+                DividerDragArea(isVertical: true) {
+                    widthAtStart = width
+                } moved: { distance in
+                    panels.setWidth(widthAtStart + (side == .left ? distance : -distance), of: side)
+                }
+            }
             .onHover { isHovering = $0 }
             .help(Text("Drag to change the width of the sidebar"))
-            // The split view's own divider is there for VoiceOver.
-            .accessibilityHidden(true)
+            .accessibilityElement()
+            .accessibilityLabel(Text("Sidebar Width"))
+            .accessibilityValue(Text(verbatim: "\(Int(width))"))
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: panels.setWidth(width + 40, of: side)
+                case .decrement: panels.setWidth(width - 40, of: side)
+                @unknown default: break
+                }
+            }
     }
 }
 
-/// Takes the drags on the handle. An AppKit view, as SwiftUI cannot set a split view's divider.
-private struct DividerDragArea: NSViewRepresentable {
+/// Takes the drags that move a line between two things. An AppKit view, for the cursor before macOS 15.
+struct DividerDragArea: NSViewRepresentable {
+    /// Whether the line stands upright and goes left and right.
+    let isVertical: Bool
+    let began: () -> Void
+    /// Told how far right or down the pointer has come since the drag began.
+    let moved: (CGFloat) -> Void
+
     func makeNSView(context: Context) -> DragView { DragView() }
-    func updateNSView(_ view: DragView, context: Context) {}
+
+    func updateNSView(_ view: DragView, context: Context) {
+        view.isVertical = isVertical
+        view.began = began
+        view.moved = moved
+    }
 
     final class DragView: NSView {
-        /// How far right of the pointer the divider was when the drag began.
-        private var dividerOffset: CGFloat = 0
-
-        /// The split view whose first column this view is in.
-        private var splitView: NSSplitView? {
-            sequence(first: self as NSView, next: \.superview).lazy.compactMap { $0 as? NSSplitView }.first
-        }
-
-        /// Keeps the sidebar out of the title bar. AppKit takes the first split view of a window for
-        /// one whose sidebar reaches up under the title bar, and kept the top of the sidebar clear
-        /// of it; here the tab bar and the toolbar row are above, so that was an empty band.
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            guard window != nil, let splitView,
-                  let sidebar = (splitView.delegate as? NSSplitViewController)?.splitViewItems.first else { return }
-            sidebar.allowsFullHeightLayout = false
-            splitView.arrangedSubviews.first?.needsUpdateConstraints = true
-        }
+        var isVertical = true
+        var began: () -> Void = {}
+        var moved: (CGFloat) -> Void = { _ in }
+        private var start = CGPoint.zero
 
         override var mouseDownCanMoveWindow: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func resetCursorRects() { addCursorRect(bounds, cursor: .resizeLeftRight) }
+        override func resetCursorRects() { addCursorRect(bounds, cursor: isVertical ? .resizeLeftRight : .resizeUpDown) }
 
         override func mouseDown(with event: NSEvent) {
-            guard let splitView, let sidebar = splitView.arrangedSubviews.first else { return }
-            dividerOffset = sidebar.frame.maxX - splitView.convert(event.locationInWindow, from: nil).x
+            start = event.locationInWindow
+            began()
         }
 
         override func mouseDragged(with event: NSEvent) {
-            guard let splitView else { return }
-            let place = splitView.convert(event.locationInWindow, from: nil).x + dividerOffset
-            // Held at the narrowest, where the split view would hide the sidebar instead.
-            let widest = SidebarWidth.maximum(inWindowWidth: splitView.bounds.width)
-            splitView.setPosition(min(max(place, SidebarWidth.minimum), widest), ofDividerAt: 0)
-        }
-
-        override func mouseUp(with event: NSEvent) {
-            guard let sidebar = splitView?.arrangedSubviews.first else { return }
-            UserDefaults.standard.set(Double(sidebar.frame.width), forKey: SidebarWidth.key)
+            let now = event.locationInWindow
+            moved(isVertical ? now.x - start.x : start.y - now.y)
         }
     }
 }

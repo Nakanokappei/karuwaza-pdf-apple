@@ -96,12 +96,12 @@ final class AnnotationPanels {
     @ObservationIgnored private(set) var windows: [AnnotationCategory: FloatingPanel] = [:]
     /// The docks of all windows and tabs, where a panel can be dropped.
     @ObservationIgnored private let docks = NSHashTable<AnnotationDockArea>.weakObjects()
-    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private var updates: FloatingWindowUpdates?
     /// From the dragged panel's top left corner to the pointer.
     @ObservationIgnored private var grabOffset = CGSize.zero
     /// What Escape brings back.
     @ObservationIgnored private var arrangementBeforeDrag = AnnotationPanelArrangement()
-    @ObservationIgnored private var dragMonitor: Any?
+    @ObservationIgnored private let dragMonitor = PanelDragMonitor()
 
     init(defaults: UserDefaults = .standard, keyDocument: KeyDocumentWindow = .shared) {
         self.defaults = defaults
@@ -113,26 +113,7 @@ final class AnnotationPanels {
 
     /// Shows the floating panels from now on, whenever there is a document for them.
     func start() {
-        // A sheet dims the panels, and a display taken away brings those on it onto another.
-        for name in [NSWindow.willBeginSheetNotification, NSWindow.didEndSheetNotification,
-                     NSApplication.didChangeScreenParametersNotification] {
-            observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                // On the next turn, when the window has or has lost its sheet.
-                DispatchQueue.main.async { self?.updateWindows() }
-            })
-        }
-        follow()
-    }
-
-    /// Updates the windows now and whenever something they depend on changes.
-    private func follow() {
-        withObservationTracking {
-            updateWindows()
-        } onChange: { [weak self] in
-            // On the next turn: when another window comes to the front there is no document for a
-            // moment, and the panels must not blink. It also lets go of a closed document's model.
-            DispatchQueue.main.async { self?.follow() }
-        }
+        updates = FloatingWindowUpdates { [weak self] in self?.updateWindows() }
     }
 
     /// Opens, closes and fills the windows of the floating panels for the document in front.
@@ -200,27 +181,14 @@ final class AnnotationPanels {
 
     func add(_ dock: AnnotationDockArea) { docks.add(dock) }
 
-    /// Starts dragging a panel by its heading, and follows the pointer until the button goes up. A
-    /// monitor follows it, as the heading's own view goes when the panel leaves the dock.
+    /// Starts dragging a panel by its heading, and follows the pointer until the button goes up.
     func beginDragging(_ category: AnnotationCategory, at pointer: CGPoint, panelTopLeft: CGPoint) {
         guard draggedPanel == nil else { return }
         draggedPanel = category
         arrangementBeforeDrag = arrangement
         grabOffset = CGSize(width: pointer.x - panelTopLeft.x, height: pointer.y - panelTopLeft.y)
-        dragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp, .keyDown]) { [weak self] event in
-            guard let self else { return event }
-            switch event.type {
-            // The window moves under the pointer, so the place is asked of the screen.
-            case .leftMouseDragged: dragMoved(to: NSEvent.mouseLocation)
-            case .leftMouseUp: endDragging()
-            default:
-                let escape: UInt16 = 53
-                guard event.keyCode == escape else { return event }
-                cancelDragging()
-                return nil
-            }
-            return event
-        }
+        dragMonitor.start(moved: { [weak self] in self?.dragMoved(to: $0) }, ended: { [weak self] in self?.endDragging() },
+                          cancelled: { [weak self] in self?.cancelDragging() })
     }
 
     /// The panel follows the pointer. Out of the docks, one from a dock begins to float; over a dock,
@@ -260,8 +228,7 @@ final class AnnotationPanels {
     }
 
     private func dragIsOver() {
-        if let dragMonitor { NSEvent.removeMonitor(dragMonitor) }
-        dragMonitor = nil
+        dragMonitor.stop()
         draggedPanel.flatMap { windows[$0] }?.alphaValue = 1
         draggedPanel = nil
         dropTarget = nil
@@ -271,17 +238,14 @@ final class AnnotationPanels {
 
     /// The dock under the pointer that can be seen there. A window with a sheet up takes nothing.
     private func dock(at pointer: CGPoint) -> AnnotationDockArea? {
-        let front = NSApp.orderedWindows.first {
-            !($0 is NSPanel) && $0.isVisible && $0.isOnActiveSpace && $0.frame.contains(pointer)
-        }
-        guard let front, front.attachedSheet == nil else { return nil }
+        guard let front = NSWindow.documentWindow(at: pointer), front.attachedSheet == nil else { return nil }
         return docks.allObjects.first {
             $0.window === front && !$0.isHiddenOrHasHiddenAncestor && $0.frameOnScreen?.contains(pointer) == true
         }
     }
 }
 
-/// A window that floats over the documents' windows: an annotation panel's or a toolbar's.
+/// A window that floats over the documents' windows: an annotation panel's, a toolbar's or a sidebar panel's.
 class FloatingPanel: NSPanel {
     init<Content: View>(_ content: Content, title: String) {
         super.init(contentRect: CGRect(x: 0, y: 0, width: AnnotationDock.width, height: 30),
@@ -360,8 +324,6 @@ final class AnnotationDockArea: NSView {
     /// From the top, as SwiftUI gives the frames.
     override var isFlipped: Bool { true }
 
-    var frameOnScreen: CGRect? { window?.convertToScreen(convert(bounds, to: nil)) }
-
     func topLeftOnScreen(of category: AnnotationCategory) -> CGPoint? {
         guard let window, let row = rows[category] else { return nil }
         return window.convertPoint(toScreen: convert(row.origin, to: nil))
@@ -389,20 +351,18 @@ struct AnnotationDockAreaView: NSViewRepresentable {
     func updateNSView(_ view: AnnotationDockArea, context: Context) {}
 }
 
-/// Lies over a panel's heading: a click folds the panel and a drag drags it.
+/// Lies over a panel's heading, or a tab of the sidebar's panels, and takes the mouse there.
 struct PanelHeadingDragArea: NSViewRepresentable {
-    let category: AnnotationCategory
-    let panels: AnnotationPanels
     let click: () -> Void
+    /// Told of the pointer and of the heading's top left corner, both on the screen.
+    let drag: (CGPoint, CGPoint) -> Void
 
     func makeNSView(context: Context) -> PanelHeadingDragView { PanelHeadingDragView() }
 
     func updateNSView(_ view: PanelHeadingDragView, context: Context) {
         view.isEnabled = context.environment.isEnabled
         view.click = click
-        view.drag = { [category, panels] pointer, topLeft in
-            panels.beginDragging(category, at: pointer, panelTopLeft: topLeft)
-        }
+        view.drag = drag
     }
 }
 
