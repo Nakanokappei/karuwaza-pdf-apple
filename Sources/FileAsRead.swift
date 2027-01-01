@@ -226,7 +226,8 @@ final class FileAsRead {
     private func add(_ changes: Changes, to save: inout AppendedSave) -> Bool {
         let document = changes.document
         // PDFKit writes the annotations, the fields and the pages, as they are now and as they were read, and what differs is
-        // taken over. That takes the time of writing the whole document, so it is done only for these.
+        // taken over, but for the looks written here (AnnotationLook.swift). That takes the time of writing the whole
+        // document, so it is done only for these.
         var now: (structure: PDFStructure, document: PDFDocument)?
         if !changes.annotations.isEmpty || !changes.fields.isEmpty || changes.pages.contains(where: { $0.placeInFile == nil || $0.isDrawnAgain }) {
             now = Self.writtenByPDFKit(document)
@@ -315,7 +316,11 @@ final class FileAsRead {
                 pageIndex: index, placeInFile: place, corner: originalPage.bounds(for: .mediaBox).origin, now: now.map { places[ObjectIdentifier($0)] }, changed: Set(changed.map(\.offset)),
                 removed: Set(asRead.indices.filter { !kept.contains(ObjectIdentifier(asRead[$0])) }),
                 kinds: now.map { $0.type ?? "" }, contents: now.map { $0.contents ?? "" },
-                popups: now.map { $0.popup.flatMap { placesNow[ObjectIdentifier($0)] } })
+                popups: now.map { $0.popup.flatMap { placesNow[ObjectIdentifier($0)] } },
+                looks: now.map { annotation in
+                    guard let place = places[ObjectIdentifier(annotation)] else { return .init(of: annotation, before: nil) }
+                    return changed.contains { $0.offset == place } ? .init(of: annotation, before: before[place]) : .asInFile
+                })
             if !change.isEmpty { changes.append(change) }
         }
         return changes

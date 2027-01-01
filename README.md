@@ -109,7 +109,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `TabbedWindow`, `TabBar`, `TabsMenu`, `TabDragging`, `TabbedWindowRestoration`, `OpenFileLimit` | Windows and tabs on the Mac |
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
 | `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
-| `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AppendedBookmarks`, `AppendedPages`, `AppendedForms`, `PDFStructure`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
+| `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AnnotationLook`, `AppendedBookmarks`, `AppendedPages`, `AppendedForms`, `PDFStructure`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
 | `JPEG2000Palettes` | Showing pictures PDFKit leaves out |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
 | `PanelHeading`, `PanelDragging`, `FloatingAnnotationPanels` | What all panels and toolbars of the Mac share: closing, options, dragging and floating |
@@ -128,7 +128,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `Fonts` | The fonts of the typefaces Clerical and Blackletter, with their terms |
 | `Localizable.xcstrings` | Interface text in English and Japanese |
 
-[CLAUDE.md](CLAUDE.md) describes the architecture and the PDFKit behavior worth knowing before a change. [docs/glossary.md](docs/glossary.md) lists the words of the interface that the code calls something else. [docs/versioning.md](docs/versioning.md) has the rule for version numbers.
+[CLAUDE.md](CLAUDE.md) describes the architecture and the PDFKit behavior worth knowing before a change. [docs/glossary.md](docs/glossary.md) lists the words of the interface that the code calls something else. [docs/file-format.md](docs/file-format.md) describes what the app writes into a PDF beyond what every PDF has. [docs/versioning.md](docs/versioning.md) has the rule for version numbers.
 
 The app icon is a placeholder, made with ChatGPT.
 
