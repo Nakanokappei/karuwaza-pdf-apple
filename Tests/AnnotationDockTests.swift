@@ -117,8 +117,8 @@ final class AnnotationDockTests: AnnotationPanelTestCase {
 
             setScreenReader(true)
             defer { setScreenReader(false) }
-            // Eight headings with a button to float each, six colors, and what the mode can use.
-            let fewestButtons = 22 + 6
+            // Eight buttons that close a panel, six colors, and what the mode can use.
+            let fewestButtons = 14 + 6
             wait { Self.buttons(in: host).count >= fewestButtons }
             var pressed: [String] = []
             for (id, name) in Self.buttons(in: host).map({ ($0.id, $0.name) }) {
@@ -136,10 +136,8 @@ final class AnnotationDockTests: AnnotationPanelTestCase {
                 try press()
                 wait { pagesHaveKeys }
                 XCTAssertTrue(pagesHaveKeys, "\(mode) \(name)")
-                // A panel folded by its heading is opened again, for the buttons in it.
-                if defaults.string(forKey: AnnotationDock.foldedPanelsKey)?.isEmpty == false { try press() }
-                // One that floats is put back, for the same reason.
-                for category in panels.arrangement.floating.keys { panels.returnToDock(category) }
+                // A panel closed is opened again, for the buttons in it.
+                for category in panels.arrangement.closed { panels.open(category) }
                 pressed.append(name)
             }
             XCTAssertGreaterThanOrEqual(pressed.count, fewestButtons, "\(mode) \(pressed)")

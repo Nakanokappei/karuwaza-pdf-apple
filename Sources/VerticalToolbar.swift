@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The vertical toolbar: the tools for shapes, texts, colors and measuring (PageObjectTools.swift), and the
 /// Fill and Stroke of what they draw. It is docked at the left or right of the window or floats
-/// (ToolbarDocking.swift), and View > Vertical Toolbar shows and hides it.
+/// (ToolbarDocking.swift), and View > Vertical Toolbar opens and closes it.
 struct VerticalToolbar: View {
     let model: ViewerModel
     /// The tool last picked in each group with several, which its button picks again.
@@ -13,6 +13,15 @@ struct VerticalToolbar: View {
 
     var body: some View {
         VStack(spacing: 4) {
+            PanelHeading(model: model, name: ToolbarKind.vertical.localizedName,
+                         close: { Toolbars.shared.setOpen(.vertical, false) }) {
+                Spacer(minLength: 0)
+            } options: {
+                SidesPicker(model: model, title: "Points of a Star", count: \.starPoints)
+                SidesPicker(model: model, title: "Sides of a Polygon", count: \.polygonSides)
+                Divider()
+                ToolbarMoves(model: model, toolbar: .vertical)
+            }
             ToolbarGrip(toolbar: .vertical)
             ForEach(PageObjectTool.groups, id: \.self) { group in
                 // The tools that draw nothing stand apart from those that do.
@@ -27,6 +36,7 @@ struct VerticalToolbar: View {
         .buttonStyle(.borderless)
         .padding(.vertical, 6)
         .frame(width: 40)
+        .coordinateSpace(.named(ToolbarGrip.space))
         .background(Color(nsColor: .windowBackgroundColor))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Vertical Toolbar"))
@@ -85,22 +95,29 @@ private struct ToolGroupButton: View {
         }
         if tools.contains(.star) {
             Divider()
-            sides("Points of a Star", \.starPoints)
+            SidesPicker(model: model, title: "Points of a Star", count: \.starPoints)
         }
-        if tools.contains(.polygon) { sides("Sides of a Polygon", \.polygonSides) }
-    }
-
-    private func sides(_ title: LocalizedStringKey, _ count: WritableKeyPath<PageObjectStyle, Int>) -> some View {
-        Picker(title, selection: Binding(get: { model.pageObjectStyle[keyPath: count] },
-                                         set: { model.pageObjectStyle[keyPath: count] = $0 })) {
-            ForEach(PageObjectStyle.sideCounts, id: \.self) { Text(verbatim: "\($0)").tag($0) }
-        }
-        .pickerStyle(.menu)
+        if tools.contains(.polygon) { SidesPicker(model: model, title: "Sides of a Polygon", count: \.polygonSides) }
     }
 
     private func pick(_ tool: PageObjectTool) {
         model.pick(tool)
         model.returnKeysToPages()
+    }
+}
+
+/// How many points stars, or sides polygons, have that are drawn from now on: a submenu.
+private struct SidesPicker: View {
+    let model: ViewerModel
+    let title: LocalizedStringKey
+    let count: WritableKeyPath<PageObjectStyle, Int>
+
+    var body: some View {
+        Picker(title, selection: Binding(get: { model.pageObjectStyle[keyPath: count] },
+                                         set: { model.pageObjectStyle[keyPath: count] = $0 })) {
+            ForEach(PageObjectStyle.sideCounts, id: \.self) { Text(verbatim: "\($0)").tag($0) }
+        }
+        .pickerStyle(.menu)
     }
 }
 
@@ -231,13 +248,6 @@ private struct PaintChoice: View {
             guard let color = PageObjectColor(color), color != model.pageObjectStyle[paint] else { return }
             model.setColor(color, for: paint)
         }
-    }
-}
-
-/// Shows and hides the vertical toolbar, in the View menu.
-struct VerticalToolbarToggle: View {
-    var body: some View {
-        Toggle("Vertical Toolbar", isOn: Bindable(Toolbars.shared).isVerticalShown)
     }
 }
 #endif

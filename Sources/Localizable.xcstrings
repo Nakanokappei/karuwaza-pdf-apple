@@ -8060,6 +8060,56 @@
         }
       }
     },
+    "Dock Panel on the Left" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルを左に置く"
+          }
+        }
+      }
+    },
+    "Dock Panel on the Right" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルを右に置く"
+          }
+        }
+      }
+    },
+    "Combine with %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@とタブにまとめる"
+          }
+        }
+      }
+    },
+    "Drag to move the panels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドラッグしてパネルをまとめて動かします"
+          }
+        }
+      }
+    },
+    "Drag to change the height of the panels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドラッグしてパネルの高さを変えます"
+          }
+        }
+      }
+    },
     "Float Panel" : {
       "localizations" : {
         "ja" : {
@@ -9844,6 +9894,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "いつもの押し方に戻す"
+          }
+        }
+      }
+    },
+    "Options" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オプション"
+          }
+        }
+      }
+    },
+    "Panels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネル"
+          }
+        }
+      }
+    },
+    "Expand Panel" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルを開く"
+          }
+        }
+      }
+    },
+    "Collapse Panel" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルをたたむ"
+          }
+        }
+      }
+    },
+    "Close Panel" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルを閉じる"
+          }
+        }
+      }
+    },
+    "Close All Tabs" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのタブを閉じる"
+          }
+        }
+      }
+    },
+    "Float Toolbar" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーを切り離す"
+          }
+        }
+      }
+    },
+    "Dock Toolbar at the Top" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーを上に置く"
+          }
+        }
+      }
+    },
+    "Dock Toolbar at the Bottom" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーを下に置く"
+          }
+        }
+      }
+    },
+    "Dock Toolbar on the Left" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーを左に置く"
+          }
+        }
+      }
+    },
+    "Dock Toolbar on the Right" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーを右に置く"
           }
         }
       }

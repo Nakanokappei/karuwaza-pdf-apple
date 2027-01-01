@@ -628,20 +628,19 @@ final class WindowTabsTests: XCTestCase {
         XCTAssertEqual(restored.tabs.selectedTab?.file.pdf.isLocked, true)
     }
 
-    /// AppKit takes the first split view of a window for one that reaches under the title bar, and
-    /// kept the top of its sidebar clear of it: an empty band over the thumbnails (SidebarHandle).
+    /// The top of the sidebar is not kept clear of a title bar: the tab bar is above it already.
     func testNoEmptyBandOverTheSidebarOfTheFirstTab() async throws {
         let window = TabbedWindowController.openNewWindow()
         controllers.append(window)
         let tab = try open(makeFile("a.pdf"), in: window).tab
         try await Task.sleep(for: .seconds(1))
-        func splitView(in view: NSView) -> NSSplitView? {
-            view as? NSSplitView ?? view.subviews.lazy.compactMap { splitView(in: $0) }.first
+        func groupArea(in view: NSView) -> SidebarGroupArea? {
+            view as? SidebarGroupArea ?? view.subviews.lazy.compactMap { groupArea(in: $0) }.first
         }
         let tabView = try XCTUnwrap(tab.view)
-        let sidebar = try XCTUnwrap(splitView(in: tabView)?.arrangedSubviews.first)
+        let sidebar = try XCTUnwrap(groupArea(in: tabView))
         XCTAssertGreaterThan(sidebar.frame.width, 0)
-        XCTAssertEqual(sidebar.additionalSafeAreaInsets.top, 0)
+        XCTAssertEqual(sidebar.safeAreaInsets.top, 0)
     }
 
     /// A tab dropped outside the windows: its new window has the tab under the pointer where there

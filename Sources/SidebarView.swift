@@ -1,23 +1,34 @@
 import PDFKit
 import SwiftUI
 
-/// The two sidebar panels a person can switch between.
-enum SidebarPanel: String, CaseIterable, Identifiable {
+/// The panels of the sidebar. On iOS they share one sidebar and a person switches between them; on the
+/// Mac each is a panel of its own (SidebarPanels.swift). The names are kept with where the panels are.
+enum SidebarPanel: String, CaseIterable, Identifiable, Codable {
     case thumbnails = "Thumbnails"
     case bookmarks = "Bookmarks"
     case comments = "Comments"
 
     var id: Self { self }
     var title: LocalizedStringKey { LocalizedStringKey(rawValue) }
+
+    #if os(macOS)
+    var localizedName: String { String(localized: String.LocalizationValue(rawValue)) }
+
+    var systemImage: String {
+        switch self {
+        case .thumbnails: "square.grid.2x2"
+        case .bookmarks: "bookmark"
+        case .comments: "text.bubble"
+        }
+    }
+    #endif
 }
 
+#if os(iOS)
 /// Sidebar with page thumbnails, the document's bookmarks and its comments.
-/// `onChoose` runs after a page, bookmark or comment is chosen (iOS closes its sheet there).
-/// `isColumnShown` is false while the Mac's split view hides the sidebar's column, which keeps
-/// this view alive; on iOS the sidebar is there only while it is shown.
+/// `onChoose` runs after a page, bookmark or comment is chosen (an iPhone closes its sheet there).
 struct SidebarView: View {
     let model: ViewerModel
-    var isColumnShown = true
     var onChoose: () -> Void = {}
     @State private var panel: SidebarPanel = .thumbnails
 
@@ -32,20 +43,44 @@ struct SidebarView: View {
             .labelsHidden()
             .padding(8)
 
-            // Show the panel the person picked.
-            switch panel {
-            case .thumbnails:
-                ThumbnailList(model: model, isColumnShown: isColumnShown, onChoose: onChoose)
-            case .bookmarks:
-                BookmarkList(model: model, onChoose: onChoose)
-            case .comments:
-                CommentList(model: model, onChoose: onChoose)
-                    // Without comments the panel is an explanation, which on the Mac is only as tall
-                    // as its text. It must fill the height left, or the stack centers itself and
-                    // the picker above leaves the top of the sidebar.
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
+            SidebarPanelContent(model: model, panel: panel, onChoose: onChoose)
         }
+    }
+}
+#endif
+
+/// What one panel of the sidebar shows.
+struct SidebarPanelContent: View {
+    let model: ViewerModel
+    let panel: SidebarPanel
+    var onChoose: () -> Void = {}
+
+    var body: some View {
+        switch panel {
+        case .thumbnails:
+            ThumbnailList(model: model, onChoose: onChoose)
+        case .bookmarks:
+            BookmarkList(model: model, onChoose: onChoose)
+                .modifier(SidebarListLook())
+        case .comments:
+            CommentList(model: model, onChoose: onChoose)
+                .modifier(SidebarListLook())
+                // Without comments the panel is an explanation, which on the Mac is only as tall
+                // as its text. It must fill the height left, or the stack centers itself and
+                // what is above leaves the top of the sidebar.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// A list on the Mac looks as in a sidebar, which the panels are not to the system.
+private struct SidebarListLook: ViewModifier {
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.listStyle(.sidebar).scrollContentBackground(.hidden)
+        #else
+        content
+        #endif
     }
 }
 
@@ -60,10 +95,6 @@ private struct BookmarkList: View {
     /// The bookmark the Rename Bookmark alert is open for, or nil when it is closed.
     @State private var renamingPath: [Int]?
     @State private var renamingTitle = ""
-    /// The bookmarks whose nested bookmarks are shown. Held here rather than in each disclosure
-    /// group so that Indent can open the bookmark it moves into; otherwise the moved bookmark
-    /// would vanish inside a closed parent. Keyed by path, as the rows themselves are.
-    @State private var expandedPaths: Set<[Int]> = []
     #if os(iOS)
     @State private var editMode: EditMode = .inactive
     #endif
@@ -98,7 +129,7 @@ private struct BookmarkList: View {
         // The heading of the pages' bookmarks shows them from the start, and again when it comes
         // or moves; the person may still close it.
         .onChange(of: model.bookmarksHeadingPath, initial: true) { _, path in
-            if let path { expandedPaths.insert(path) }
+            if let path { model.expandedBookmarkPaths.insert(path) }
         }
         #if os(iOS)
         // Finish Editing goes away with the last bookmark that can be moved, as when Editing is
@@ -120,7 +151,7 @@ private struct BookmarkList: View {
 
     private var bookmarkTree: some View {
         List(selection: $selectedID) {
-            BookmarkRows(model: model, items: model.bookmarks, parentPath: [], expandedPaths: $expandedPaths,
+            BookmarkRows(model: model, items: model.bookmarks, parentPath: [], expandedPaths: Bindable(model).expandedBookmarkPaths,
                          isEditing: isEditing, choose: choose, rename: startRenaming, edited: forgetSelection)
         }
         #if os(macOS)

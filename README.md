@@ -33,6 +33,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - A vertical toolbar with a Selection tool, rectangles, rounded rectangles, stars, lines, ellipses and polygons, text on a line or in an area, horizontal or vertical, and an eyedropper, a measuring tool, Fill and Stroke
 - What is drawn becomes part of the page, not an annotation, and can still be selected and changed when the file is opened again
 - The vertical toolbar docks at the left or right edge of the window and the horizontal toolbar at the top or bottom; dragged by its grip, either one floats
+- Every panel and toolbar has a button at its left that closes it and a menu at its right with its options; View > Panels opens a closed one where it was
 - Layers, among the panels on the right: what lies on the current page, the topmost first
 
 **Marking up and filling in**
@@ -106,6 +107,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AppendedBookmarks`, `AppendedPages`, `AppendedForms`, `PDFStructure`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
 | `JPEG2000Palettes` | Showing pictures PDFKit leaves out |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
+| `PanelHeading`, `PanelDragging`, `FloatingAnnotationPanels` | What all panels and toolbars of the Mac share: closing, options, dragging and floating |
 | `PageObject*`, `VerticalToolbar`, `LayersPanel` | The shapes and texts drawn into pages, their tools, and the Layers panel |
 | `HorizontalToolbar`, `ToolbarDocking` | The horizontal toolbar, and docking and floating both toolbars |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |

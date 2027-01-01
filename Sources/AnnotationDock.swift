@@ -2,8 +2,9 @@
 import SwiftUI
 
 // The annotation panels: one for each `AnnotationCategory`, in a dock to the right of the pages, as
-// Illustrator's. The button in the toolbar opens and closes the dock; a click on a panel's heading
-// folds it, and a drag moves it: to another place in the dock, or out of it to float over the windows
+// Illustrator's. The button in the toolbar opens and closes the dock. A panel's heading has the button that
+// closes it and the menu that folds it (PanelHeading.swift), and a drag of the heading moves the panel: to
+// another place in the dock, or out of it to float over the windows
 // (FloatingAnnotationPanels.swift). All are the same in every window and kept for the next time. The
 // menu bar's Annotate menu lists the same categories (`AnnotationActions`), but for Layers.
 
@@ -48,8 +49,10 @@ struct FoldedPanels: RawRepresentable, Equatable {
 struct AnnotationDockBeside: ViewModifier {
     let model: ViewerModel
     var panels = AnnotationPanels.shared
+    /// The width the sidebar's columns take beside the pages.
+    var sidebarWidth: CGFloat = 0
     @AppStorage(AnnotationDock.isOpenKey) private var isOpen = false
-    /// The width the pages and the dock share; nil until it is measured.
+    /// The width the pages, the sidebar's columns and the dock share; nil until it is measured.
     @State private var sharedWidth: CGFloat?
 
     func body(content: Content) -> some View {
@@ -59,7 +62,7 @@ struct AnnotationDockBeside: ViewModifier {
             // Focus shows the pages only (Focus.swift).
             if isOpen, !model.isInFocus, let sharedWidth {
                 Divider()
-                AnnotationDock(model: model, isIconColumn: AnnotationDock.isIconColumn(inWidth: sharedWidth), panels: panels)
+                AnnotationDock(model: model, isIconColumn: AnnotationDock.isIconColumn(inWidth: sharedWidth - sidebarWidth), panels: panels)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { sharedWidth = $0 }
@@ -109,6 +112,7 @@ struct AnnotationDock: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(12)
+                    PanelsMenu(model: model).fixedSize()
                 }
             }
             .padding(.vertical, isIconColumn ? 6 : 0)
@@ -149,7 +153,7 @@ private struct DropLine: View {
     }
 }
 
-/// A category's panel, in the dock or floating: its heading, which folds and drags it, and its contents.
+/// A category's panel, in the dock or floating: its heading, which drags it, and its contents.
 struct AnnotationPanel: View {
     let model: ViewerModel
     let category: AnnotationCategory
@@ -162,22 +166,21 @@ struct AnnotationPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
-                Button(action: fold) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.right")
-                            .font(.caption2.weight(.semibold))
-                            .rotationEffect(.degrees(isFolded ? 0 : 90))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 10)
-                        Text(category.title).font(.subheadline.weight(.semibold))
+            PanelHeading(model: model, name: category.localizedName, close: { panels.close(category) }) {
+                Text(category.title)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(1)
+                    .padding(.horizontal, 4)
+                    .frame(maxWidth: .infinity, minHeight: 24, alignment: .leading)
+                    .accessibilityValue(isFolded ? Text("Collapsed") : Text("Expanded"))
+                    .accessibilityAddTraits(.isHeader)
+                    .overlay {
+                        PanelHeadingDragArea(click: model.returnKeysToPages) {
+                            panels.beginDragging(category, at: $0, panelTopLeft: $1)
+                        }
                     }
-                }
-                .buttonStyle(PanelRowStyle())
-                .accessibilityValue(isFolded ? Text("Collapsed") : Text("Expanded"))
-                .accessibilityAddTraits(.isHeader)
-                // Takes the mouse; the button is for the keyboard and VoiceOver.
-                .overlay { PanelHeadingDragArea(category: category, panels: panels, click: fold) }
+            } options: {
+                Button(isFolded ? "Expand Panel" : "Collapse Panel", action: fold)
                 FloatOrDockButton(model: model, category: category, panels: panels, dock: dock)
             }
             if !isFolded {
@@ -196,7 +199,7 @@ struct AnnotationPanel: View {
     }
 }
 
-/// Lets a panel float, or returns it to the dock, for those who do not drag.
+/// Lets a panel float, or returns it to the dock, for those who do not drag: among its options.
 private struct FloatOrDockButton: View {
     let model: ViewerModel
     let category: AnnotationCategory
@@ -207,22 +210,11 @@ private struct FloatOrDockButton: View {
     var beforeMove: () -> Void = {}
 
     var body: some View {
-        let title: LocalizedStringKey = dock == nil ? "Return Panel to Dock" : "Float Panel"
-        Button {
+        Button(dock == nil ? "Return Panel to Dock" : "Float Panel") {
             beforeMove()
             if let dock { panels.float(category, from: dock) } else { panels.returnToDock(category) }
             model.returnKeysToPages()
-        } label: {
-            Image(systemName: dock == nil ? "sidebar.right" : "macwindow.on.rectangle")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .help(Text(title))
-        // Which panel, as there is a button like this in each.
-        .accessibilityLabel(Text(title) + Text(verbatim: ": ") + Text(category.title))
     }
 }
 
@@ -249,10 +241,16 @@ private struct AnnotationPanelIcon: View {
         .help(Text(category.title))
         .popover(isPresented: $isPanelShown, arrowEdge: .leading) {
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
+                PanelHeading(model: model, name: category.localizedName) {
                     Text(category.title).font(.subheadline.weight(.semibold)).padding(.leading, 6)
                     Spacer(minLength: 0)
+                } options: {
                     FloatOrDockButton(model: model, category: category, panels: panels, dock: dock) { isPanelShown = false }
+                    Button("Close Panel") {
+                        isPanelShown = false
+                        panels.close(category)
+                        model.returnKeysToPages()
+                    }
                 }
                 AnnotationPanelContents(model: model, category: category) {
                     // Out of the way of the pages, where the tool is used next.

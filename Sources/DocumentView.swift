@@ -16,9 +16,6 @@ struct DocumentView: View {
     @Environment(\.showsViewerModel) private var showsViewerModel
     /// Chooses this document's tab in its window, before asking about its file.
     @Environment(\.showsOwnTab) private var showsOwnTab
-    @State private var sidebarVisibility: NavigationSplitViewVisibility = .all
-    /// The sidebar as it was before Focus, which hides it.
-    @State private var sidebarVisibilityBeforeFocus: NavigationSplitViewVisibility = .all
     /// Puts the window into Focus or takes it out (`TabbedWindowController.setFocus`).
     @Environment(\.setsWindowFocus) private var setsWindowFocus
     #else
@@ -500,7 +497,7 @@ struct DocumentView: View {
 
     #if os(iOS)
     /// The Sidebar button in the touch control bar: shows or hides the column where there is one
-    /// (iPad), else opens the sheet (iPhone). The Mac uses the split view's own toggle.
+    /// (iPad), else opens the sheet (iPhone).
     private func toggleSidebar() {
         // A narrow window has no column; its sheet carries its own Done button to close it.
         guard usesSidebarColumn else {
@@ -527,20 +524,8 @@ struct DocumentView: View {
             }
         }
         .modifier(FocusExit(model: model))
-        // The toolbar that has the button may float in a window of its own.
-        .onChange(of: model.sidebarToggleRequests) {
-            withAnimation { sidebarVisibility = sidebarVisibility == .detailOnly ? .all : .detailOnly }
-        }
-        .onChange(of: model.isInFocus) { _, isInFocus in
-            // The sidebar goes for Focus and comes back as it was.
-            if isInFocus {
-                sidebarVisibilityBeforeFocus = sidebarVisibility
-                sidebarVisibility = .detailOnly
-            } else {
-                sidebarVisibility = sidebarVisibilityBeforeFocus
-            }
-            setsWindowFocus?(isInFocus)
-        }
+        .onChange(of: model.isInFocus) { _, isInFocus in setsWindowFocus?(isInFocus) }
+        .onAppear { model.inputPanels = inputPanels }
         #else
         content
             .modifier(FocusExit(model: model))
@@ -600,17 +585,10 @@ struct DocumentView: View {
             #endif
         } else {
             #if os(macOS)
-            NavigationSplitView(columnVisibility: $sidebarVisibility) {
-                HStack(spacing: 0) {
-                    SidebarView(model: model, isColumnShown: sidebarVisibility != .detailOnly)
-                    // Beside the thumbnails, not over them: a scroll bar may be there.
-                    SidebarHandle()
-                }
-                .navigationSplitViewColumnWidth(min: SidebarWidth.minimum, ideal: SidebarWidth.chosen, max: SidebarWidth.maximum)
-            } detail: {
-                // The panels come and go beside the page view, which stays the same view.
-                pageView.modifier(AnnotationDockBeside(model: model))
-            }
+            // The panels come and go beside the page view, which stays the same view.
+            pageView
+                .modifier(SidebarDocks(model: model))
+                .modifier(AnnotationDockBeside(model: model, sidebarWidth: model.isSidebarShown ? SidebarPanels.shared.dockedWidth : 0))
             #else
             pagesWithSidebar
             #endif
