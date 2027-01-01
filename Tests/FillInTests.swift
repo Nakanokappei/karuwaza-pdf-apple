@@ -195,6 +195,44 @@ final class FillInTests: XCTestCase {
         XCTAssertNil(model.fillInArea(on: page, from: CGPoint(x: 50, y: 50), to: CGPoint(x: 50, y: 50)))
     }
 
+    /// After a drag, taps with ■ and ● go on with its size: each with its own, as the page is shown,
+    /// and in this document only. The other marks keep their usual size.
+    func testTapsGoOnWithTheSizeDraggedInTheDocument() throws {
+        func tapped(_ tool: AnnotationTool, _ page: PDFPage, _ model: ViewerModel) -> CGRect? {
+            model.annotationTool = tool
+            return model.fillInArea(on: page, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 101, y: 100))
+        }
+        let usual = CGRect(x: 94, y: 94, width: 12, height: 12)
+        for data in [try XCTUnwrap(Fixtures.document(pages: [{ _ in }]).dataRepresentation()),
+                     RestrictedFixture.allowingContentChanges] {
+            let (model, undoManager, file) = try Fixtures.open(data)
+            let (other, _, otherFile) = try Fixtures.open(data)
+            func page() throws -> PDFPage { try XCTUnwrap(file.pdf.page(at: 0)) }
+
+            mark(.fillCircle, in: CGRect(x: 20, y: 20, width: 20, height: 10), on: try page(), model, undoManager)
+            let asDragged = CGRect(x: 90, y: 95, width: 20, height: 10)
+            XCTAssertEqual(tapped(.fillCircle, try page(), model), asDragged)
+            XCTAssertEqual(tapped(.fillSquare, try page(), model), usual)
+            XCTAssertEqual(tapped(.fillCircle, try XCTUnwrap(otherFile.pdf.page(at: 0)), other), usual)
+
+            // A tap places that size and does not change it.
+            model.annotationTool = .fillCircle
+            let target = try page()
+            Fixtures.asOneStep(undoManager) {
+                model.fillIn(on: target, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 101, y: 100))
+            }
+            XCTAssertTrue(try isInk(try page(), 93, 100))
+            XCTAssertEqual(tapped(.fillCircle, try page(), model), asDragged)
+
+            mark(.check, in: area, on: try page(), model, undoManager)
+            XCTAssertEqual(tapped(.check, try page(), model), CGRect(x: 92, y: 92, width: 16, height: 16))
+
+            // On a page turned a quarter it looks the same, so its sides are swapped in the page's space.
+            try page().rotation = 90
+            XCTAssertEqual(tapped(.fillCircle, try page(), model), CGRect(x: 95, y: 90, width: 10, height: 20))
+        }
+    }
+
     // MARK: - Into the page
 
     /// Where only the contents may be changed, marks and the signature become part of the page:

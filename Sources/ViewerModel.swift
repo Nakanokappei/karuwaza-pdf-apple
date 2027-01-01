@@ -96,6 +96,9 @@ final class ViewerModel {
     @ObservationIgnored var longestPrintedLinesSearch = Duration.seconds(1)
     /// The color new annotations get, picked in the Annotate menu.
     var annotationColor: AnnotationColor = .standard
+    /// The size last dragged of each mark that keeps it (`FillMark.keepsDraggedSize`), as the page is
+    /// shown. It belongs to this document while it is open, and is never saved.
+    var draggedMarkSizes: [FillMark: CGSize] = [:]
     /// The size new paper sticky notes get, picked with the tool.
     var paperStickyNoteSize = PaperStickyNote.Size.mm76x76
     /// The color new sticky notes of every kind get.

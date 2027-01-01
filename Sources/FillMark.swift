@@ -2,7 +2,8 @@ import PDFKit
 import SwiftUI
 
 /// The marks a person makes on a form they were given, picked in the Annotate menu under Fill In.
-/// A drag draws the mark over the area; a tap puts one of the usual size there.
+/// A drag draws the mark over the area; a tap puts one of the usual size there, or with ■ and ● one
+/// of the size last dragged in the document.
 enum FillMark: String, CaseIterable {
     case check = "Check"
     /// Fills in an answer, as on an optical mark sheet.
@@ -18,7 +19,7 @@ enum FillMark: String, CaseIterable {
     /// The room between a strike line and the edges of its annotation, to pick it by.
     static let strikeLineMargin: CGFloat = 5
 
-    /// The size a tap makes, as the page is shown.
+    /// The size a tap makes, as the page is shown, unless the mark keeps the size of a drag.
     var tappedSize: CGSize {
         switch self {
         case .check: CGSize(width: 16, height: 16)
@@ -27,6 +28,10 @@ enum FillMark: String, CaseIterable {
         case .roundedBoxAround, .strikeLine: CGSize(width: 48, height: 24)
         }
     }
+
+    /// Whether taps go on with the size last dragged: the answers of a mark sheet are all of one
+    /// size, which the first one filled in finds out.
+    var keepsDraggedSize: Bool { self == .fillSquare || self == .fillCircle }
 
     /// The name kept in the file. Not the menu's words, which may change.
     fileprivate var fileName: String {
