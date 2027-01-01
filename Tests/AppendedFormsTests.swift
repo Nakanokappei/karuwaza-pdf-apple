@@ -91,21 +91,7 @@ final class AppendedFormsTests: XCTestCase {
             XCTAssertEqual(written, value, "\(key) of \(number)")
         }
         // It looks as it does when PDFKit writes the whole file.
-        let ours = try XCTUnwrap(PDFDocument(data: data)?.page(at: 0)), theirs = try XCTUnwrap(file.pdf.dataRepresentation().flatMap(PDFDocument.init)?.page(at: 0))
-        let looks = try [ours, theirs].map { page in
-            try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(page.thumbnail(of: CGSize(width: 800, height: 800), for: .cropBox).tiffRepresentation)))
-        }
-        var different = 0, dark = 0
-        for x in stride(from: 0, to: looks[0].pixelsWide, by: 2) {
-            for y in stride(from: 0, to: looks[0].pixelsHigh, by: 2) {
-                let colors = looks.map { $0.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) }
-                guard let a = colors[0], let b = colors[1] else { continue }
-                if abs(a.redComponent - b.redComponent) + abs(a.blueComponent - b.blueComponent) > 0.4 { different += 1 }
-                if a.redComponent < 0.4 { dark += 1 }
-            }
-        }
-        XCTAssertGreaterThan(dark, 100)
-        XCTAssertLessThan(different, 160)
+        try assertAlike(try page(of: data), try page(of: try writtenByPDFKitAlone(file.pdf)), try fields(of: file.pdf), "as PDFKit writes it")
     }
 
     func testChecksAreTakenBack() throws {

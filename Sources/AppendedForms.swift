@@ -4,13 +4,12 @@ import PDFKit
 /// A form field on a page that holds something else than in the file. Where a field is on several pages, or a
 /// choice has several buttons, each of these is one.
 struct FormFieldChange {
-    /// The number of the page in the document as it is now, and in the file.
-    let pageIndex: Int
+    /// The number of the page in the file, and the place among its annotations there.
     let pageInFile: Int
-    /// The place among the annotations of the page, in the document as it is now and in the file.
-    let place: Int
     let placeInFile: Int
     let content: Content
+    /// What the field looks like now. Nil when that is not known.
+    let look: FormFieldLook?
 
     enum Content {
         case text(String)
@@ -21,7 +20,7 @@ struct FormFieldChange {
 
 /// Adds what was filled into a form to the file. A field keeps its object, with what PDFKit does not know or
 /// writes otherwise (its scripts, its name within others, its default). Only what it holds and how that looks is
-/// written, and the look is the one PDFKit draws.
+/// written, and the look is made by FormFieldLook.swift.
 ///
 /// A text that was taken out is not left to this: it would still be readable in the file.
 enum AppendedForms {
@@ -33,23 +32,29 @@ enum AppendedForms {
         return file.resolved(form).flatMap(PDFRawDictionary.init).map { $0["XFA"] == nil } ?? false
     }
 
-    /// Adds the changes. `now` is what PDFKit writes for the document. False when a field cannot be found again.
-    static func add(_ changes: [FormFieldChange], from now: PDFStructure, with copier: inout ObjectCopier, to save: inout AppendedSave) -> Bool {
-        guard canBeAdded(to: save.file), let pages = save.file.pages(), let nowPages = now.pages() else { return false }
+    /// Adds the changes. False when a field cannot be found again.
+    static func add(_ changes: [FormFieldChange], to save: inout AppendedSave) -> Bool {
+        guard canBeAdded(to: save.file), let pages = save.file.pages() else { return false }
+        /// What the looks have in common, such as a color space, which is in the file once then.
+        var parts: [Data: PDFStructure.Reference] = [:]
         let off = Data("/Off".utf8)
         /// The buttons that changed, by the field they belong to: how each was and is.
         var buttons: [PDFStructure.Reference: [(before: Data?, now: Data)]] = [:]
         for change in changes {
             guard let inFile = annotations(of: pages[change.pageInFile], in: save.file), change.placeInFile < inFile.count,
-                  let onNowPage = annotations(of: nowPages[change.pageIndex], in: now), change.place < onNowPage.count,
                   let reference = PDFStructure.Reference(inFile[change.placeInFile]),
                   let widget = save.file.dictionary(of: reference), widget.name("Subtype") == "Widget",
-                  let written = now.resolved(onNowPage[change.place]).flatMap(PDFRawDictionary.init), written.name("Subtype") == "Widget",
                   let field = field(of: reference, in: save.file), var result = save.dictionary(of: reference) else { return false }
             switch change.content {
             case let .text(text):
-                guard !text.isEmpty, let look = written["AP"].flatMap({ copier.copy($0, to: &save) }) else { return false }
-                result.set("AP", to: look)
+                guard !text.isEmpty, let fieldLook = change.look, let found = fieldLook.isTyped ? FormFieldBackground.find(for: widget, in: &save) : .noLook else { return false }
+                var background: FormFieldBackground.Placed?, hasLook = true
+                switch found {
+                case .noLook: hasLook = false
+                case .nothing: break
+                case let .drawing(placed): background = placed
+                }
+                guard let look = fieldLook.drawing(isOverBackground: hasLook), look.add(to: &result, over: background, sharing: &parts, in: &save) else { return false }
                 guard save.set(reference, to: result.written), var dictionary = save.dictionary(of: field) else { return false }
                 let choice = choice(shownAs: text, for: reference, in: save.file)
                 dictionary.set("V", to: AppendedSave.text(choice?.stored ?? text))
@@ -67,10 +72,10 @@ enum AppendedForms {
                     if let name = names?.first, names?.count == 1 {
                         state = name
                     } else {
-                        guard result["AP"] == nil, let name = written["AS"],
-                              let look = written["AP"].flatMap({ copier.copy($0, to: &save) }) else { return false }
-                        result.set("AP", to: look)
-                        state = name
+                        // A button without a look gets one, and with it the name PDFKit gives it.
+                        guard result["AP"] == nil, let look = change.look else { return false }
+                        state = Data("/Yes".utf8)
+                        guard add([(state, look.button(isOn: true)), (off, look.button(isOn: false))], to: &result, in: &save) else { return false }
                     }
                 }
                 buttons[field, default: []].append((result["AS"], state))
@@ -88,6 +93,19 @@ enum AppendedForms {
             }
             guard save.set(field, to: dictionary.written) else { return false }
         }
+        return true
+    }
+
+    /// Gives a button its looks, each by the name of its state.
+    private static func add(_ looks: [(state: Data, look: AnnotationLook?)], to button: inout PDFRawDictionary, in save: inout AppendedSave) -> Bool {
+        var states = Data()
+        for (state, look) in looks {
+            guard let form = look?.form else { return false }
+            let reference = save.newReference()
+            guard save.set(reference, to: form.dictionary.written, stream: form.content) else { return false }
+            states += Data(" ".utf8) + state + Data(" ".utf8) + reference.written
+        }
+        button.set("AP", to: Data("<< /N <<".utf8) + states + Data(" >> >>".utf8))
         return true
     }
 

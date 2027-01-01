@@ -4,7 +4,7 @@ import Foundation
 import PDFKit
 
 /// The look (`/AP` `/N`) of an annotation that brings a drawing of its own: what Fill In places, sticky notes,
-/// callouts, insertion marks and page objects (FillInStamp.make).
+/// callouts, insertion marks and page objects (FillInStamp.make); and of a form field with text (FormFieldLook.swift).
 ///
 /// It is drawn with Core Graphics as the only page of a PDF. What Quartz writes for a page, its content and the
 /// resources that needs, is all that a Form has too, so it is taken over as it is: the letters stay text, with the
@@ -17,7 +17,6 @@ final class QuartzLook {
     private let content: Data
 
     /// Draws into an area of this size whose corner is at zero. Nil when Quartz does not write it as expected.
-    @MainActor
     init?(size: CGSize, drawing: (CGContext, CGRect) -> Void) {
         let area = CGRect(origin: .zero, size: size)
         guard let pdf = NewPDF() else { return nil }
@@ -61,13 +60,24 @@ final class QuartzLook {
     }
 
     /// Gives an annotation this look and no other. `parts` are the objects that looks added before brought along,
-    /// by their content: many marks need the same color space, which is in the file once then.
-    func add(to annotation: inout PDFRawDictionary, sharing parts: inout [Data: PDFStructure.Reference], in save: inout AppendedSave) -> Bool {
+    /// by their content: many marks need the same color space, which is in the file once then. `background` is drawn first.
+    func add(to annotation: inout PDFRawDictionary, over background: FormFieldBackground.Placed? = nil,
+             sharing parts: inout [Data: PDFStructure.Reference], in save: inout AppendedSave) -> Bool {
         var copier = ObjectCopier(source: drawn, sharing: parts)
         let reference = save.newReference()
-        guard let form = copier.copy(form.written, to: &save), copier.finish(&save),
-              save.set(reference, to: form, stream: content) else { return false }
+        guard var form = copier.copy(form.written, to: &save).flatMap(PDFRawDictionary.init), copier.finish(&save) else { return false }
         parts = copier.parts
+        var content = content
+        if let background {
+            guard let resources = form["Resources"], form.name("Filter") == "FlateDecode", form["DecodeParms"] == nil, let drawing = Flate.decompress(content),
+                  var entries = PDFStructure.Reference(resources).map({ save.dictionary(of: $0) }) ?? PDFRawDictionary(resources), entries["XObject"] == nil else { return false }
+            var drawings = PDFRawDictionary()
+            drawings.set(FormFieldBackground.name, to: background.form.written)
+            entries.set("XObject", to: drawings.written)
+            form.set("Resources", to: entries.written)
+            content = Flate.compress(Data("q \(background.matrix.written) cm /\(FormFieldBackground.name) Do Q\n".utf8) + drawing)
+        }
+        guard save.set(reference, to: form.written, stream: content) else { return false }
         var looks = PDFRawDictionary()
         looks.set("N", to: reference.written)
         annotation.set("AP", to: looks.written)
