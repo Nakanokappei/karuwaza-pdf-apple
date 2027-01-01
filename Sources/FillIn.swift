@@ -65,20 +65,15 @@ extension FillInDrawing {
     }
 }
 
-/// Draws into a PDF of its own, from which the Stamp that is placed on a page is taken with the
-/// drawing already in its appearance, as every other reader shows it.
+/// Makes the annotations that bring a drawing of their own. Each is read from a PDF with the drawing already in
+/// its appearance (QuartzLook.swift), as every other reader shows it.
 ///
-/// This annotation is never placed itself. On a turned page PDFKit calls `draw(with:in:)` with two
-/// different spaces: for the screen and when it saves, that of the page itself; for a thumbnail, an
-/// exported image and printing, that of the page as it is shown. Nothing in the call tells which,
-/// so what is drawn here would lie right in one and wrong in the other.
+/// This annotation only has PDFKit write the other entries of that PDF. It is never placed itself: on a turned page
+/// PDFKit calls `draw(with:in:)` with two different spaces, for the screen and when it saves that of the page
+/// itself, for a thumbnail, an exported image and printing that of the page as it is shown. Nothing in the call
+/// tells which, so what is drawn here would lie right in one and wrong in the other.
 final class FillInStamp: PDFAnnotation {
-    /// Draws into the bounds; Sendable, as PDFKit may draw from any thread.
-    typealias DrawingInBounds = @Sendable (CGContext, CGRect) -> Void
-    private let drawing: DrawingInBounds
-
-    private init(size: CGSize, subtype: PDFAnnotationSubtype, drawing: @escaping DrawingInBounds) {
-        self.drawing = drawing
+    private init(size: CGSize, subtype: PDFAnnotationSubtype) {
         super.init(bounds: CGRect(origin: .zero, size: size), forType: subtype, withProperties: nil)
     }
 
@@ -88,8 +83,7 @@ final class FillInStamp: PDFAnnotation {
     }
 
     override func draw(with box: PDFDisplayBox, in context: CGContext) {
-        // It covers a page of its own size from the corner, so its bounds are right as they are.
-        drawing(context, bounds)
+        // Nothing, not PDFKit's picture of a stamp either: the look is put in once this is written.
     }
 
     /// A Stamp of the size with the drawing as its look, stretched with its bounds, and the PDF it
@@ -101,17 +95,20 @@ final class FillInStamp: PDFAnnotation {
     @MainActor
     static func make(size: CGSize, marker: PDFAnnotationKey, value: String, color: PlatformColor? = nil,
                      subtype: PDFAnnotationSubtype = .stamp, contents: String? = nil,
-                     drawing: @escaping DrawingInBounds) -> (annotation: PDFAnnotation, holder: PDFDocument)? {
-        guard let made = NewPages.blankPages(count: 1, size: size), let page = made.pages.first else { return nil }
-        let original = FillInStamp(size: size, subtype: subtype, drawing: drawing)
+                     drawing: (CGContext, CGRect) -> Void) -> (annotation: PDFAnnotation, holder: PDFDocument)? {
+        guard let look = QuartzLook(size: size, drawing: drawing),
+              let made = NewPages.blankPages(count: 1, size: size), let page = made.pages.first else { return nil }
+        let original = FillInStamp(size: size, subtype: subtype)
         original.setValue(value, forAnnotationKey: marker)
         if let color { original.color = color }
         if let contents { original.contents = contents }
         page.addAnnotation(original)
-        // Writing the PDF is what turns the drawing into an appearance; reading it back gives the stamp.
-        guard let holder = made.holder.dataRepresentation().flatMap(PDFDocument.init(data:)),
+        // PDFKit takes an appearance from a file only, so the stamp is read from one. What it shows is the very
+        // look that is saved.
+        guard let holder = made.holder.dataRepresentation().flatMap(look.given).flatMap(PDFDocument.init(data:)),
               let holderPage = holder.page(at: 0), let stamp = holderPage.annotations.first else { return nil }
         holderPage.removeAnnotation(stamp)
+        stamp.quartzLook = look
         return (stamp, holder)
     }
 

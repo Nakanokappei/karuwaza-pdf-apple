@@ -28,12 +28,15 @@ struct PageAnnotationChanges {
         /// The one it has in the file, or none if it has none there.
         case asInFile
         case drawn(AnnotationLook)
-        /// As PDFKit writes it: for the kinds `AnnotationLook` does not draw, and for a look that an added
-        /// annotation brought along.
+        /// The one an added annotation was made with here.
+        case brought(QuartzLook)
+        /// As PDFKit writes it: for what neither draws, such as a text box of another app in another color, and
+        /// for a look from another file.
         case fromPDFKit
 
         /// The look of `annotation`. `before` is the annotation as it was read, if the file has it.
         init(of annotation: PDFAnnotation, before: PDFAnnotation?) {
+            if before == nil, annotation.hasAppearanceStream, let look = annotation.quartzLook { self = .brought(look); return }
             guard let look = AnnotationLook(of: annotation) else { self = .fromPDFKit; return }
             // PDFKit drops the look that came with the file once the color or the size is changed, and shows
             // the annotation as it draws it itself.
@@ -86,8 +89,8 @@ struct PageAnnotationChanges {
 }
 
 /// Takes added and changed annotations out of a PDF that PDFKit wrote and adds them to the file. The looks of
-/// those without text are written here (AnnotationLook.swift); the others get the look PDFKit draws as it
-/// writes them.
+/// those without text are written here (AnnotationLook.swift), and those drawn with Core Graphics come with the
+/// annotation (QuartzLook.swift); the others get the look PDFKit draws as it writes them.
 ///
 /// A changed annotation keeps its object in the file, with every entry PDFKit does not know (who it
 /// answers, its name). Only the entries are taken over that PDFKit writes differently for the annotation
@@ -134,6 +137,8 @@ enum AppendedAnnotations {
             pagesToWrite.append((change, page, inFile, nowAnnotations, references))
         }
 
+        // What the looks of added annotations have in common.
+        var parts: [Data: PDFStructure.Reference] = [:]
         let nowSpelling = Spelling(now.structure)
         for (change, page, inFile, nowAnnotations, references) in pagesToWrite {
             let index = change.pageIndex
@@ -162,13 +167,19 @@ enum AppendedAnnotations {
                     guard let reference = references[place], let kind = annotation.name("Subtype"), kind == change.kinds[place],
                           kind != "Widget" else { return false }
                     var result = PDFRawDictionary()
-                    for (key, writtenKey, value) in annotation.entries where !links.contains(key) {
-                        if key == "AP", case .drawn = change.looks[place] { continue }
+                    var left = links
+                    switch change.looks[place] {
+                    case let .drawn(look):
+                        guard add(look, to: &result, in: &save) else { return false }
+                        left.insert("AP")
+                    case let .brought(look):
+                        guard look.add(to: &result, sharing: &parts, in: &save) else { return false }
+                        left.insert("AP")
+                    case .asInFile, .fromPDFKit: break
+                    }
+                    for (key, writtenKey, value) in annotation.entries where !left.contains(key) {
                         guard let value = entry(key, value) else { return false }
                         result.append(key: key, writtenKey: writtenKey, value: value)
-                    }
-                    if case let .drawn(look) = change.looks[place] {
-                        guard add(look, to: &result, in: &save) else { return false }
                     }
                     result.set("P", to: pages[index].written)
                     if let popup = change.popups[place].flatMap({ references[$0] }) { result.set("Popup", to: popup.written) }
@@ -191,7 +202,8 @@ enum AppendedAnnotations {
                     case let .drawn(look):
                         compared.remove("AP")
                         if !has(look, result, in: save.file) { newLook = look }
-                    case .fromPDFKit: break
+                    // Only an added annotation brings one.
+                    case .brought, .fromPDFKit: break
                     }
                     for key in compared {
                         // What cannot be compared must not pass for unchanged.
@@ -401,7 +413,8 @@ private final class Spelling {
         return scanner.string().map(PDFScanner.literal) ?? value
     }
 
-    private func digest(_ reference: PDFStructure.Reference) -> Data? {
+    /// The same for two objects that say the same, with all they refer to. Nil when that cannot be told.
+    func digest(_ reference: PDFStructure.Reference) -> Data? {
         if let known = digests[reference] { return known }
         if open.contains(reference) { return Data("(again)".utf8) }
         guard open.count < Self.longestChain else { return nil }
@@ -426,14 +439,28 @@ struct ObjectCopier {
     var copies: [PDFStructure.Reference: PDFStructure.Reference] = [:]
     /// The objects referred to that still have to be copied.
     private var pending: [PDFStructure.Reference] = []
+    /// What is in the file already, by its content (`Spelling`), where objects of several sources are to be shared.
+    private(set) var parts: [Data: PDFStructure.Reference] = [:]
+    private let spelling: Spelling?
 
-    init(source: PDFStructure) { self.source = source }
+    init(source: PDFStructure) { (self.source, spelling) = (source, nil) }
+
+    /// Copies no object that is among `parts`, and adds to them those it copies.
+    init(source: PDFStructure, sharing parts: [Data: PDFStructure.Reference]) {
+        (self.source, self.parts, spelling) = (source, parts, Spelling(source))
+    }
 
     /// The value with references into the file. What they lead to is copied by `finish`.
     mutating func copy(_ value: Data, to save: inout AppendedSave) -> Data? {
         PDFScanner.rewriting(value, reference: { reference, _ in
             if let copy = copies[reference] { return copy.written }
+            let content = spelling?.digest(reference)
+            if let content, let part = parts[content] {
+                copies[reference] = part
+                return part.written
+            }
             let new = save.newReference()
+            if let content { parts[content] = new }
             copies[reference] = new
             pending.append(reference)
             return new.written
