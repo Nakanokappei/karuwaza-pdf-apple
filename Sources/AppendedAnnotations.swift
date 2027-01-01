@@ -363,7 +363,7 @@ extension AnnotationLook.Icon {
 
 extension AnnotationLook.Paint {
     /// The numbers PDFKit writes in `/C`, whatever color space they are of.
-    fileprivate init?(_ color: PlatformColor) {
+    init?(_ color: PlatformColor) {
         // The last one is the opacity. A pattern has no others.
         guard let numbers = color.cgColor.components, numbers.count > 1 else { return nil }
         self.init(components: Array(numbers.dropLast()), opacity: numbers[numbers.count - 1])

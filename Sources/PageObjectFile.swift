@@ -59,9 +59,7 @@ enum PageObjectFile {
             while drawings["\(drawingName)\(number)"] != nil { number += 1 }
             let name = "\(drawingName)\(number)"
             drawings.set(name, to: object.look.written)
-            let m = object.matrix
-            let numbers = [m.a, m.b, m.c, m.d, m.tx, m.ty].map(PDFScanner.number).joined(separator: " ")
-            drawing += "q \(numbers) cm /\(name) Do Q\n"
+            drawing += "q \(object.matrix.written) cm /\(name) Do Q\n"
         }
         resources.set("XObject", to: drawings.written)
         page.set("Resources", to: resources.written)
@@ -96,20 +94,29 @@ enum PageObjectFile {
     /// drawn in, turned by its matrix, is stretched to the annotation's rectangle.
     private static func look(of annotation: PDFRawDictionary, in file: PDFStructure) -> (reference: PDFStructure.Reference, matrix: CGAffineTransform)? {
         guard let looks = file.resolved(annotation["AP"]).flatMap(PDFRawDictionary.init), let reference = looks.reference("N"),
-              let object = file.object(reference), object.stream != nil, let form = PDFRawDictionary(object.value),
+              let matrix = matrix(fitting: reference, into: annotation, in: file) else { return nil }
+        return (reference, matrix)
+    }
+
+    /// How a Form is shown as the look of an annotation: moved and stretched to its place on the page.
+    static func matrix(fitting reference: PDFStructure.Reference, into annotation: PDFRawDictionary, in file: PDFStructure) -> CGAffineTransform? {
+        guard let object = file.object(reference), object.stream != nil, let form = PDFRawDictionary(object.value),
               form.name("Subtype") == "Form",
-              let rect = numbers(annotation["Rect"], count: 4, in: file), let box = numbers(form["BBox"], count: 4, in: file) else { return nil }
+              let place = rect(of: annotation, in: file), let box = numbers(form["BBox"], count: 4, in: file) else { return nil }
         var matrix = CGAffineTransform.identity
         if let entry = form["Matrix"] {
             guard let m = numbers(entry, count: 6, in: file) else { return nil }
             matrix = CGAffineTransform(a: m[0], b: m[1], c: m[2], d: m[3], tx: m[4], ty: m[5])
         }
-        let place = CGRect(from: CGPoint(x: rect[0], y: rect[1]), to: CGPoint(x: rect[2], y: rect[3]))
         let drawn = CGRect(from: CGPoint(x: box[0], y: box[1]), to: CGPoint(x: box[2], y: box[3])).applying(matrix)
         guard drawn.width > 0, drawn.height > 0 else { return nil }
         let scale = (x: place.width / drawn.width, y: place.height / drawn.height)
-        return (reference, CGAffineTransform(a: scale.x, b: 0, c: 0, d: scale.y,
-                                             tx: place.minX - drawn.minX * scale.x, ty: place.minY - drawn.minY * scale.y))
+        return CGAffineTransform(a: scale.x, b: 0, c: 0, d: scale.y, tx: place.minX - drawn.minX * scale.x, ty: place.minY - drawn.minY * scale.y)
+    }
+
+    /// The place of an annotation on its page.
+    static func rect(of annotation: PDFRawDictionary, in file: PDFStructure) -> CGRect? {
+        numbers(annotation["Rect"], count: 4, in: file).map { CGRect(from: CGPoint(x: $0[0], y: $0[1]), to: CGPoint(x: $0[2], y: $0[3])) }
     }
 
     private static func numbers(_ value: Data?, count: Int, in file: PDFStructure) -> [CGFloat]? {
@@ -198,4 +205,9 @@ enum PageObjectFile {
               !document.isLocked || document.unlock(withPassword: password), document.pageCount == pages.count else { return contents }
         return data
     }
+}
+
+extension CGAffineTransform {
+    /// The six numbers the operator `cm` takes.
+    var written: String { [a, b, c, d, tx, ty].map(PDFScanner.number).joined(separator: " ") }
 }
