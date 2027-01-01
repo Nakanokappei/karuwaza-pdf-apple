@@ -220,7 +220,7 @@ final class FileAsRead {
         guard let info, let file = PDFStructure(contents, password: password) else { return nil }
         var save = AppendedSave(to: file)
         if let changes {
-            guard add(changes, to: &save) else { return nil }
+            guard add(changes, to: &save), save.raiseVersionForTextMarkup() else { return nil }
             // Edits that were all taken back leave nothing to add.
             if save.isEmpty, new == info { return contents }
         }
@@ -236,7 +236,7 @@ final class FileAsRead {
     private func add(_ changes: Changes, to save: inout AppendedSave) -> Bool {
         let document = changes.document
         // PDFKit writes the annotations, the fields and the pages, as they are now and as they were read, and what differs is
-        // taken over, but for the looks written here (AnnotationLook.swift). That takes the time of writing the whole
+        // taken over, but for the looks made here (AnnotationLook.swift, QuartzLook.swift). That takes the time of writing the whole
         // document, so it is done only for these.
         var now: (structure: PDFStructure, document: PDFDocument)?
         if !changes.annotations.isEmpty || !changes.fields.isEmpty || changes.pages.contains(where: { $0.placeInFile == nil || $0.isDrawnAgain }) {

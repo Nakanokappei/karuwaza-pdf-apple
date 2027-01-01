@@ -869,6 +869,17 @@ final class TabbedWindowController: NSWindowController, NSWindowDelegate {
         updateMenuTarget()
     }
 
+    /// The window with the keys is the one the menus act on. Started while another app was in front, with a file
+    /// and a window of the last time, AppKit took one window for the keys and the other for the main one, again
+    /// each time the app came to the front: the menus stayed with the Lounge behind the document.
+    func windowDidBecomeKey(_ notification: Notification) {
+        // On the next turn: as the app comes to the front, AppKit is still giving both out.
+        DispatchQueue.main.async { [weak self] in
+            guard let window = self?.window, window.isKeyWindow, !window.isMainWindow else { return }
+            window.makeMain()
+        }
+    }
+
     // MARK: Title bar
 
     /// Sets the tab bar to the window buttons: it starts right of them and is as high as puts the

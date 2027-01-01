@@ -287,13 +287,14 @@ struct SealSheet: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     #endif
 
-    init(model: ViewerModel, store: SealStore = .standard) {
+    /// Opens with the kept seals, or with the form if there are none or a seal to edit is given.
+    init(model: ViewerModel, store: SealStore = .standard, editing seal: Seal? = nil) {
         self.model = model
         self.store = store
         let kept = store.load()
         _seals = State(initialValue: kept)
         _selectedID = State(initialValue: kept.last?.id)
-        _draft = State(initialValue: kept.isEmpty ? Seal() : nil)
+        _draft = State(initialValue: seal ?? (kept.isEmpty ? Seal() : nil))
     }
 
     private var selected: Seal? { seals.first { $0.id == selectedID } }

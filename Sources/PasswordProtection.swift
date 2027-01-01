@@ -108,15 +108,15 @@ enum PasswordProtection: Equatable {
             // open password and restrictions included; given that password later, it is written
             // with every permission allowed. So an AES-256 document is written with the protection
             // it was opened with, which is kept only for those.
-            guard let asOpened else { return document.dataRepresentation() }
-            return document.dataRepresentation(options: asOpened.writeOptions)
+            guard let asOpened else { return document.writtenAnew() }
+            return document.writtenAnew(options: asOpened.writeOptions)
         case .removed:
             // PDFKit keeps the encryption of a document it read encrypted, and no write option
             // turns it off, so the pages are written from an unencrypted copy instead.
-            guard document.isEncrypted else { return document.dataRepresentation() }
-            return Self.unencryptedCopy(of: document).dataRepresentation()
+            guard document.isEncrypted else { return document.writtenAnew() }
+            return Self.unencryptedCopy(of: document).writtenAnew()
         case let .protected(settings):
-            return document.dataRepresentation(options: settings.writeOptions)
+            return document.writtenAnew(options: settings.writeOptions)
         }
     }
 
