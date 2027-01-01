@@ -52,14 +52,36 @@ final class SealTests: XCTestCase {
         XCTAssertTrue(made("", .square, around: "株式会社アルファ").isBlank, "a square seal has no text around")
     }
 
-    /// Columns run from the right and each is divided by its own number of characters.
-    func testColumnsRunFromTheRightAndFillTheHeight() {
-        let places = Seal.places(of: Seal.columns(of: "一二三四/五六"), in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        XCTAssertEqual(String(places.map(\.character)), "一二三四五六")
-        XCTAssertEqual(places.map { $0.center.x }, [0.75, 0.75, 0.75, 0.75, 0.25, 0.25])
-        XCTAssertEqual(places.map { $0.center.y }, [0.875, 0.625, 0.375, 0.125, 0.75, 0.25])
-        XCTAssertEqual(places[4].size.height, places[0].size.height * 2, accuracy: 0.001, "fewer characters are taller")
-        XCTAssertTrue(places.allSatisfy(\.isStretched))
+    /// Unless the text is fitted to the seal, all characters have one size, in columns from the right, as large as it gets
+    /// until one comes to the outer edge of the line around them.
+    func testTextKeepsOneSizeAndReachesTheLine() throws {
+        for (shape, hasOuterRing) in [(Seal.Shape.square, false), (.round, false), (.round, true)] {
+            for text in ["印", "中野", "佐々木", "中野勝平", "中野之印章", "中野商事/之印"] {
+                var seal = made(text, shape)
+                seal.hasOuterRing = hasOuterRing
+                let places = seal.places(on: .now), what = "\(text), \(shape), \(hasOuterRing)"
+                XCTAssertEqual(String(places.map(\.character)), text.replacingOccurrences(of: "/", with: ""), what)
+                let scales = try places.map { try XCTUnwrap($0.scale) }
+                XCTAssertTrue(scales.allSatisfy { $0 == scales[0] && $0.width == $0.height }, "\(what): one size, and not stretched")
+                for (place, next) in zip(places, places.dropFirst()) {
+                    XCTAssertTrue(next.center.y < place.center.y || next.center.x < place.center.x, what)
+                }
+                let edge = hasOuterRing ? seal.middleCircle.radius + Seal.frameWidth * 0.3 : Seal.extent / 2
+                let face: SealLayout.Face = shape == .square ? .square(half: edge) : .circle(radius: edge)
+                var nearest = Double.infinity
+                for place in places {
+                    let glyph = SealGlyph(of: place.character, isVertical: true, font: place.font), scale = try XCTUnwrap(place.scale)
+                    let added = glyph.addedLineWidth(scaledBy: scale)
+                    glyph.outline(at: place, scaled: scale).flattened(threshold: 0.0005).applyWithBlock { element in
+                        guard element.pointee.type != .closeSubpath else { return }
+                        let point = element.pointee.points[0]
+                        nearest = min(nearest, face.depth(of: SIMD2(Double(point.x) - 0.5, Double(point.y) - 0.5)) - Double(added) / 2)
+                    }
+                }
+                XCTAssertGreaterThan(nearest, -0.001, "\(what): does not go over the edge")
+                XCTAssertLessThan(nearest, edge * 0.015, "\(what): reaches the outer edge of the line")
+            }
+        }
     }
 
     /// The text around runs clockwise, evenly to both sides of the top, heads outward.
@@ -95,15 +117,6 @@ final class SealTests: XCTestCase {
         XCTAssertEqual(seal.name, "見本")
         XCTAssertEqual(seal.charactersWithoutOutline, [])
         XCTAssertNotEqual(try XCTUnwrap(seal.face()).covered, withRing)
-        for text in ["見", "見本", "見本印", "見本商店", "見本商店之印", "長い名前の一列/二"] {
-            seal.text = text
-            for place in seal.places(on: .now) {
-                for (x, y) in [(-0.5, -0.5), (-0.5, 0.5), (0.5, -0.5), (0.5, 0.5)] {
-                    let corner = hypot(place.center.x + place.size.width * x - 0.5, place.center.y + place.size.height * y - 0.5)
-                    XCTAssertLessThan(corner, Seal.extent / 2 - Seal.frameWidth, "\(text) stays inside the circle")
-                }
-            }
-        }
         seal.text = ""
         XCTAssertTrue(seal.isBlank, "the text around is not shown")
         XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)

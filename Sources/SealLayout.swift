@@ -2,31 +2,30 @@ import CoreGraphics
 import Foundation
 import os
 
-// How the text of a square seal, or in the middle of a round one, is laid out when it is fitted to the face (章法 and
-// 布字 to those who cut seals). The characters are never bent to the shape of the seal: each is only moved and made
-// wider, narrower, higher or lower, so that its strokes stay as they are written. What the seal's shape decides is how
-// large a part of the face each gets.
+// How the text of a square seal, or in the middle of a round one, is laid out on the face (章法 and 布字 to those who cut
+// seals). The characters are never bent to the shape of the seal: each is only moved and made
+// wider, narrower, higher or lower, so that its strokes stay as they are written.
 //
-// It goes in steps. Each way to divide the text into columns is tried; for each, the lines between columns
-// and between characters are moved to where the characters come out largest and least distorted; and then each
-// character grows into the room its neighbors' outlines leave, past the straight line between them. The division
-// that comes out best is taken. Last, its straight strokes are lengthened (SealStrokes.swift): in place of some of the
-// scaling, so that those of a wide or high character stay as thick as the others, and into the room that is still
-// empty. Nothing is left to chance, so the same text is always laid out alike, and nothing here
-// knows about ink.
+// It goes in steps. First all characters, as they are written and in one size, stand in their columns and are
+// enlarged together until one of them comes to the outer edge of the seal's line somewhere. That is the size of the
+// text, and where it ends unless the text is fitted to the seal. If it is, each character then grows into the room that is left around it, and none gets smaller. Each way to divide
+// the text into columns is laid out so, and the one that comes out best is taken. Last, straight strokes are lengthened
+// (SealStrokes.swift): in place of some of the growing to one side, so that the strokes of a wide or high character stay
+// as thick as the others, and into the room that is still empty; and all together are moved to the middle. Nothing is
+// left to chance, so the same text is always laid out alike, and nothing here knows about ink.
 
 /// The layout of one text on the face of one seal. All measures are for a picture of side 1, from the middle of the seal.
 struct SealLayout {
     typealias Vector = SIMD2<Double>
 
-    /// The part inside the seal's line.
+    /// The seal up to the outer edge of its line, which the strokes that reach it share.
     enum Face: Hashable, Sendable {
         case circle(radius: CGFloat)
         case square(half: CGFloat)
 
         var isCircle: Bool { if case .circle = self { true } else { false } }
 
-        /// From the middle to the nearest of the line.
+        /// From the middle to the nearest of the edge.
         var reach: Double {
             switch self {
             case .circle(let radius): Double(radius)
@@ -34,35 +33,40 @@ struct SealLayout {
             }
         }
 
-        /// How far a point is inside the line; negative outside.
+        /// How far a point is inside the edge; negative outside.
         func depth(of point: Vector) -> Double {
             switch self {
-            case .circle(let radius): Double(radius) - (point * point).sum().squareRoot()
-            case .square(let half): Double(half) - max(abs(point.x), abs(point.y))
-            }
-        }
-
-        /// How far the face goes up and down from its middle line at a distance from the middle.
-        func chord(at x: Double) -> Double {
-            switch self {
-            case .circle(let radius): max(Double(radius) * Double(radius) - x * x, 0).squareRoot()
-            case .square(let half): Double(half)
+            case .circle(let radius): return Double(radius) - (point * point).sum().squareRoot()
+            case .square(let half):
+                let inside = Vector(Double(half) - abs(point.x), Double(half) - abs(point.y))
+                let corner = Double(Seal.squareCorner + Seal.frameWidth / 2)
+                guard inside.max() < corner else { return inside.min() }
+                let way = Vector(repeating: corner) - inside
+                return corner - (way * way).sum().squareRoot()
             }
         }
     }
 
     // MARK: - What makes a layout good
 
-    /// Left free along the seal's line, as part of the way from the middle to it.
-    static let marginAtLine = 0.05
-    /// Left free between characters, likewise, for a seal with one; the more there are in a row, the less.
+    /// Left free between characters, as part of the way from the middle to the seal's edge, for a seal with one; the more
+    /// there are in a row, the less.
     static let gapBetweenCharacters = 0.1
+    /// How much of the gap stays free once the characters no longer have one size. Without this, one that reaches the
+    /// edge above could not get wider either, as the width of its strokes grows a little with it.
+    private static let gapAfterwards = 0.9
+    /// Left free along the edge, as part of the way to it, which is too little to be seen: as curves are measured in straight
+    /// pieces, something could go over it otherwise. While all have one size it is more, for the same reason as the gap.
+    private static let marginAtEdge = 0.003, marginAtEdgeInOneSize = 0.008
     /// A character never gets this many times as wide for its height as it is written, or the other way.
-    static let largestStretch = 2.0
+    static let largestStretch = 1.5
+    /// Nor does it get this many times as large as it was when all had one size: one alone in its column would dwarf the others.
+    private static let largestGrowth = 1.35
     /// What stretching a character costs against the size it wins.
     private static let costOfStretch = 0.5
-    /// What it costs to stand off the middle of its part: more to the side, where a column would no longer be straight.
-    private static let costOfStandingOff = Vector(10, 4)
+    /// What it costs to get away from where it stood among the others in one size: more to the side, where a column would
+    /// no longer be straight.
+    private static let costOfMovingAway = Vector(10, 4)
     /// What the largest empty place costs, and standing heavier on one side.
     private static let costOfEmptiness = 1.2, costOfImbalance = 1.5
     /// What it costs that some characters are much smaller than others.
@@ -92,11 +96,6 @@ struct SealLayout {
         private(set) var lengthening: StrokeLengthening?
         /// What these are when they are not, measured as the font does, and the box around them.
         private var written: (hull: [Vector], points: [Vector], box: CGRect) = ([], [], .zero)
-        /// How many points there were on its outline, about its length: a measure of how many strokes it has.
-        private(set) var strokes = 1.0
-        /// How much its size counts: a character with many strokes needs more room to stay legible.
-        var weight = 1.0
-
         init(of character: Character, font: String) {
             let glyph = SealGlyph(of: character, isVertical: true, font: font)
             addedLineWidth = glyph.addedLineWidth(scaledBy: CGSize(width: 1, height: 1))
@@ -116,7 +115,6 @@ struct SealLayout {
             let between = glyph.outline.points(every: 2).filter { point in
                 lengthening.across.contains { ($0.low...$0.high).contains(point.x) } || lengthening.upward.contains { ($0.low...$0.high).contains(point.y) }
             }
-            strokes = Double(outline.count)
             written = (Self.hull(of: outline), outline + between, box)
             points = written.points.map { $0 - middle }
             hull = written.hull.map { $0 - middle }
@@ -179,195 +177,123 @@ struct SealLayout {
         var stretch: Double { log(scale.x / scale.y) }
     }
 
-    /// A rectangle that one character has to itself. Where it ends at the seal's line it has no end of its own.
-    private struct Region {
-        var low: Vector, high: Vector
-        /// Its middle, as far as it is on the face.
-        var middle: Vector
-    }
-
     private let face: Face
     private var columns: [[Shape]]
     private let gap: Double
-    /// The lines between columns, from the right, and in each column those between its characters, from the top.
-    private var columnLines: [Double]
-    private var rowLines: [[Double]]
     private var placements: [[Placement]] = []
+    /// The size all had at first, and where the middle of each character was then.
+    private var oneSize = 0.0
+    private var starts: [[Vector]] = []
 
     private init(_ columns: [[Shape]], on face: Face) {
         self.face = face
         self.columns = columns
-        let count = columns.count, reach = face.reach
-        let most = Double(max(count, columns.map(\.count).max() ?? 1))
-        gap = reach * Self.gapBetweenCharacters / most.squareRoot() / (most > 1 ? 1.2 : 1)
-        columnLines = (1..<max(count, 1)).map { reach - 2 * reach * Double($0) / Double(count) }
-        rowLines = columns.enumerated().map { index, characters in
-            let chord = face.chord(at: reach - 2 * reach * (Double(index) + 0.5) / Double(count))
-            return (1..<max(characters.count, 1)).map { chord - 2 * chord * Double($0) / Double(characters.count) }
+        let most = Double(max(columns.count, columns.map(\.count).max() ?? 1))
+        gap = face.reach * Self.gapBetweenCharacters / most.squareRoot() / (most > 1 ? 1.2 : 1)
+        enlargeTogether()
+    }
+
+    // MARK: - All in one size
+
+    /// The characters in columns around the middle of the seal, all scaled alike, with only the gap between them. A column
+    /// with fewer is spread to this part of the height of the longest.
+    private func inOneSize(_ scale: Double, spread: [Double]) -> [[Placement]] {
+        let half = columns.map { $0.map { $0.half * scale + $0.addedLineWidth * scale / 2 } }
+        let widths = half.map { ($0.map(\.x).max() ?? 0) * 2 }
+        let heights = half.map { $0.reduce(0) { $0 + $1.y * 2 } + gap * Double(max($0.count - 1, 0)) }
+        let highest = heights.max() ?? 0
+        var right = (widths.reduce(0, +) + gap * Double(max(columns.count - 1, 0))) / 2
+        return columns.indices.map { column in
+            let room = (highest - heights[column]) * spread[column] / Double(max(columns[column].count, 1))
+            var top = heights[column] / 2 + room * Double(columns[column].count) / 2
+            defer { right -= widths[column] + gap }
+            return half[column].map { half in
+                defer { top -= half.y * 2 + room + gap }
+                return Placement(center: Vector(right - widths[column] / 2, top - room / 2 - half.y), scale: Vector(repeating: scale))
+            }
         }
-        placements = columns.indices.map { column in columns[column].indices.map { fitted(column, $0) } }
     }
 
-    // MARK: - Parts of the face
-
-    private func region(_ column: Int, _ row: Int) -> Region {
-        let reach = face.reach, rows = rowLines[column]
-        let right = column == 0 ? reach : columnLines[column - 1], left = column == columns.count - 1 ? -reach : columnLines[column]
-        let chord = face.chord(at: (left + right) / 2)
-        let top = row == 0 ? chord : rows[row - 1], bottom = row == rows.count ? -chord : rows[row]
-        return Region(low: Vector(column == columns.count - 1 ? -reach : left + gap / 2, row == rows.count ? -reach : bottom + gap / 2),
-                      high: Vector(column == 0 ? reach : right - gap / 2, row == 0 ? reach : top - gap / 2),
-                      middle: Vector(left + right, bottom + top) / 2)
+    private func isOnFace(_ placements: [Placement], in column: Int) -> Bool {
+        zip(columns[column], placements).allSatisfy { isOnFace($0, $1, margin: Self.marginAtEdgeInOneSize) }
     }
 
-    private func isOnFace(_ shape: Shape, _ placement: Placement) -> Bool {
-        let margin = face.reach * Self.marginAtLine + shape.addedLineWidth * (placement.scale.x * placement.scale.y).squareRoot() / 2
+    /// Makes all characters larger alike until one of them comes to the outer edge of the seal's line.
+    private mutating func enlargeTogether() {
+        var spread = columns.map { _ in 0.0 }
+        var fits = 0.0001, tooLarge = face.reach / 10
+        for _ in 0..<30 {
+            let scale = (fits + tooLarge) / 2
+            let tried = inOneSize(scale, spread: spread)
+            if columns.indices.allSatisfy({ isOnFace(tried[$0], in: $0) }) { fits = scale } else { tooLarge = scale }
+        }
+        // Then a shorter column is spread as far as the edge lets it.
+        for column in columns.indices {
+            for part in [1, 0.8, 0.6, 0.4, 0.2] {
+                spread[column] = part
+                if isOnFace(inOneSize(fits, spread: spread)[column], in: column) { break }
+                spread[column] = 0
+            }
+        }
+        oneSize = fits
+        placements = inOneSize(fits, spread: spread)
+        starts = placements.map { $0.map(\.center) }
+    }
+
+    private func isOnFace(_ shape: Shape, _ placement: Placement, margin: Double = marginAtEdge) -> Bool {
+        let margin = face.reach * margin + shape.addedLineWidth * (placement.scale.x * placement.scale.y).squareRoot() / 2
         return shape.hull.allSatisfy { face.depth(of: placement.center + $0 * placement.scale) >= margin }
     }
 
-    /// The largest and least distorted a character can be in its part of the face.
-    private func fitted(_ column: Int, _ row: Int) -> Placement {
-        let region = region(column, row), shape = columns[column][row]
-        let size = region.high - region.low
-        guard size.x > 0, size.y > 0 else { return Placement(center: region.middle, scale: Vector(0.0001, 0.0001)) }
-
-        func value(_ placement: Placement) -> Double? {
-            guard abs(placement.stretch) <= log(Self.largestStretch) else { return nil }
-            let half = shape.half * placement.scale + shape.addedLineWidth * (placement.scale.x * placement.scale.y).squareRoot() / 2
-            guard placement.center.x - half.x >= region.low.x, placement.center.x + half.x <= region.high.x,
-                  placement.center.y - half.y >= region.low.y, placement.center.y + half.y <= region.high.y,
-                  isOnFace(shape, placement) else { return nil }
-            return Self.value(of: shape, placement) - costOfStandingOff(placement, in: region)
-        }
-
-        // From a small one in the middle, always larger.
-        var best = Placement(center: region.middle, scale: Vector(repeating: size.min() * 0.3 / 100))
-        for _ in 0..<16 {
-            if let value = value(best) { best.value = value; break }
-            best.scale *= 0.6
-            best.center *= 0.95
-        }
-        guard best.value.isFinite else { return best }
-        for step in [0.3, 0.1, 0.03, 0.01] {
-            for _ in 0..<40 {
-                var next = best
-                for move in Self.moves {
-                    var tried = move.applied(to: best, of: shape.half, step: step, within: size)
-                    if let value = value(tried), value > next.value + 1e-6 { tried.value = value; next = tried }
-                }
-                if next.value == best.value { break }
-                best = next
-            }
-        }
-        return best
-    }
-
-    /// What it costs a character to stand off the middle of its part, so that those of a column keep to one line.
-    private func costOfStandingOff(_ placement: Placement, in region: Region) -> Double {
-        let size = region.high - region.low
-        // In a wide part as far off as in a narrow one shows as much.
-        let off = (placement.center - region.middle) / Vector(min(size.x, face.reach), min(size.y, face.reach))
-        return (Self.costOfStandingOff * off * off).sum()
+    /// What it costs a character to get away from where it started, so that those of a column keep to one line.
+    private func costOfMovingAway(_ placement: Placement, from start: Vector) -> Double {
+        let off = (placement.center - start) / face.reach
+        return (Self.costOfMovingAway * off * off).sum()
     }
 
     /// How good a character's size and proportions are.
-    private static func value(of shape: Shape, _ placement: Placement) -> Double {
+    private static func value(of placement: Placement) -> Double {
         // Logarithms, so that what one character gains never makes up for another that vanishes.
-        shape.weight * log(placement.scale.x * placement.scale.y) - costOfStretch * placement.stretch * placement.stretch
+        log(placement.scale.x * placement.scale.y) - costOfStretch * placement.stretch * placement.stretch
     }
 
-    /// One change to a placement: growing or shrinking each way while one side stays where it is, or moving.
-    private struct Move {
-        var growth = Vector.zero
-        /// The side that stays: -1 is the left or the bottom, 1 the right or the top.
-        var anchor = Vector.zero
-        var shift = Vector.zero
+    /// One way to grow: wider or higher, to one side or to both.
+    private struct Growth {
+        var growth: Vector
+        /// The side that stays: -1 is the left or the bottom, 1 the right or the top, and 0 neither.
+        var anchor: Vector
 
-        func applied(to placement: Placement, of half: Vector, step: Double, within size: Vector) -> Placement {
-            var moved = placement
-            moved.scale = placement.scale * Vector(exp(growth.x * step), exp(growth.y * step))
-            moved.center += anchor * half * (placement.scale - moved.scale) + shift * size * step / 2
-            return moved
+        func applied(to placement: Placement, of half: Vector, step: Double) -> Placement {
+            var grown = placement
+            grown.scale = placement.scale * Vector(exp(growth.x * step), exp(growth.y * step))
+            grown.center += anchor * half * (placement.scale - grown.scale)
+            return grown
         }
     }
 
-    private static let moves: [Move] = {
-        var moves: [Move] = []
-        for side in [-1.0, 1] {
-            for growth in [-1.0, 1] {
-                moves.append(Move(growth: Vector(growth, 0), anchor: Vector(side, 0)))
-                moves.append(Move(growth: Vector(0, growth), anchor: Vector(0, side)))
-                // Along a round line one way grows only if the other shrinks.
-                moves.append(Move(growth: Vector(growth, -growth), anchor: Vector(side, side)))
-                moves.append(Move(growth: Vector(growth, -growth), anchor: Vector(side, -side)))
-            }
-            moves.append(Move(shift: Vector(side, 0)))
-            moves.append(Move(shift: Vector(0, side)))
-        }
-        return moves
-    }()
+    private static let growths = [0.0, -1, 1].flatMap { side in
+        [Growth(growth: Vector(1, 0), anchor: Vector(side, 0)), Growth(growth: Vector(0, 1), anchor: Vector(0, side))]
+    }
 
-    // MARK: - Dividing the face
+    // MARK: - Into the room that is left
 
-    /// Moves the lines between columns and characters while the characters get better from it.
-    private mutating func moveLines(steps: [Double]) {
-        for step in steps.map({ $0 * face.reach }) {
-            for _ in 0..<12 {
+    /// Lets each character grow up to where the seal's edge or the strokes of another come near, all a little at a time,
+    /// so that none takes what others could have.
+    private mutating func growIntoRoom() {
+        for step in [0.03, 0.01] {
+            for _ in 0..<40 {
                 var isBetter = false
-                for column in columns.indices {
-                    for row in rowLines[column].indices {
-                        for change in [step, -step] where moveRowLine(column, row, by: change) { isBetter = true; break }
-                    }
-                }
-                for line in columnLines.indices {
-                    for change in [step, -step] where moveColumnLine(line, by: change) { isBetter = true; break }
-                }
-                if !isBetter { break }
-            }
-        }
-    }
-
-    private mutating func moveRowLine(_ column: Int, _ row: Int, by change: Double) -> Bool {
-        let before = self
-        rowLines[column][row] += change
-        for index in [row, row + 1] { placements[column][index] = fitted(column, index) }
-        return isKept(over: before, in: [column])
-    }
-
-    private mutating func moveColumnLine(_ line: Int, by change: Double) -> Bool {
-        let before = self
-        columnLines[line] += change
-        for column in [line, line + 1] { placements[column] = columns[column].indices.map { fitted(column, $0) } }
-        return isKept(over: before, in: [line, line + 1])
-    }
-
-    /// Goes back to the layout before unless this one is better in the columns that changed.
-    private mutating func isKept(over before: SealLayout, in changed: [Int]) -> Bool {
-        func value(_ layout: SealLayout) -> Double { changed.reduce(0) { $0 + layout.placements[$1].reduce(0) { $0 + $1.value } } }
-        if value(self) > value(before) + 1e-4 { return true }
-        self = before
-        return false
-    }
-
-    // MARK: - Into each other's room
-
-    /// Lets each character grow over the straight lines, up to where the strokes of another come near.
-    private mutating func interlock() {
-        let all = columns.indices.flatMap { column in columns[column].indices.map { (column, $0) } }
-        for step in [0.04, 0.015] {
-            for _ in 0..<8 {
-                var isBetter = false
-                for (column, row) in all where !columns[column][row].points.isEmpty {
-                    let shape = columns[column][row], region = region(column, row)
+                for (column, row) in drawn {
+                    let shape = columns[column][row], start = starts[column][row]
                     var best = placements[column][row]
-                    best.value = Self.value(of: shape, best) - costOfStandingOff(best, in: region)
+                    best.value = Self.value(of: best) - costOfMovingAway(best, from: start)
                     let before = best.value
-                    for move in Self.moves where move.growth.max() > 0 && move.growth.min() == 0 {
-                        var tried = move.applied(to: placements[column][row], of: shape.half, step: step, within: .zero)
-                        tried.value = Self.value(of: shape, tried) - costOfStandingOff(tried, in: region)
-                        guard tried.value > best.value + 1e-6, abs(tried.stretch) <= log(Self.largestStretch), isOnFace(shape, tried),
-                              all.allSatisfy({ $0 == (column, row) || isClear(tried, of: shape, from: $0.0, $0.1) })
-                        else { continue }
+                    for growth in Self.growths {
+                        var tried = growth.applied(to: placements[column][row], of: shape.half, step: step)
+                        tried.value = Self.value(of: tried) - costOfMovingAway(tried, from: start)
+                        guard tried.value > best.value + 1e-6, abs(tried.stretch) <= log(Self.largestStretch),
+                              (tried.scale.x * tried.scale.y).squareRoot() <= oneSize * Self.largestGrowth, isOnFace(shape, tried),
+                              isClear(tried, of: shape, at: column, row) else { continue }
                         best = tried
                     }
                     guard best.value > before else { continue }
@@ -379,12 +305,19 @@ struct SealLayout {
         }
     }
 
+    /// Whether the strokes of a character leave the gap to those of all others.
+    private func isClear(_ placement: Placement, of shape: Shape, at column: Int, _ row: Int) -> Bool {
+        columns.indices.allSatisfy { otherColumn in
+            columns[otherColumn].indices.allSatisfy { ($0 == row && otherColumn == column) || isClear(placement, of: shape, from: otherColumn, $0) }
+        }
+    }
+
     /// Whether the strokes of a character leave the gap to those of another.
     private func isClear(_ placement: Placement, of shape: Shape, from column: Int, _ row: Int) -> Bool {
         let other = columns[column][row], there = placements[column][row]
         let lines = (shape.addedLineWidth * (placement.scale.x * placement.scale.y).squareRoot()
             + other.addedLineWidth * (there.scale.x * there.scale.y).squareRoot()) / 2
-        let nearest = gap + lines
+        let nearest = gap * Self.gapAfterwards + lines
         let half = shape.half * placement.scale, otherHalf = other.half * there.scale
         let apart = placement.center - there.center
         let between = Vector(abs(apart.x), abs(apart.y)) - half - otherHalf
@@ -407,10 +340,9 @@ struct SealLayout {
         columns.indices.flatMap { column in columns[column].indices.map { (column, $0) } }.filter { !columns[$0.0][$0.1].points.isEmpty }
     }
 
-    /// Takes a character as it was changed, unless it would come too near to the line or to another.
+    /// Takes a character as it was changed, unless it would go over the edge or come too near to another.
     private mutating func take(_ shape: Shape, _ placement: Placement, at column: Int, _ row: Int) -> Bool {
-        guard isOnFace(shape, placement),
-              drawn.allSatisfy({ $0 == (column, row) || isClear(placement, of: shape, from: $0.column, $0.row) }) else { return false }
+        guard isOnFace(shape, placement), isClear(placement, of: shape, at: column, row) else { return false }
         columns[column][row] = shape
         placements[column][row] = placement
         return true
@@ -476,15 +408,32 @@ struct SealLayout {
         lengthening[keyPath: way][index].added += step
         var (longer, shift) = shape.lengthened(lengthening)
         if !isLowStill { shift -= isAcross ? Vector(step, 0) : Vector(0, step) }
-        longer.weight = shape.weight
         var placement = placements[column][row]
         placement.center += shift * placement.scale
         return take(longer, placement, at: column, row)
     }
 
+    /// Moves all characters together to the middle of the seal, as far as the edge lets them: some grew more than others.
+    private mutating func moveToMiddle() {
+        var low = Vector(repeating: .infinity), high = Vector(repeating: -.infinity)
+        for (column, row) in drawn {
+            let placement = placements[column][row], half = columns[column][row].half * placement.scale
+            low = pointwiseMin(low, placement.center - half)
+            high = pointwiseMax(high, placement.center + half)
+        }
+        guard low.x.isFinite else { return }
+        for part in [1, 0.75, 0.5, 0.25] {
+            let moved = placements.map { $0.map { Placement(center: $0.center - (low + high) / 2 * part, scale: $0.scale) } }
+            if drawn.allSatisfy({ isOnFace(columns[$0.column][$0.row], moved[$0.column][$0.row]) }) {
+                placements = moved
+                return
+            }
+        }
+    }
+
     // MARK: - Joining strokes
 
-    /// How far a stroke may reach out to join another, as part of the way from the middle to the seal's line.
+    /// How far a stroke may reach out to join another, as part of the way from the middle to the seal's edge.
     private static let farthestJoin = 0.3
     /// What is beyond the place where a stroke can be lengthened is its end only if it is no more than this.
     private static let longestEnd = 16.0
@@ -508,11 +457,12 @@ struct SealLayout {
         let ahead = Vector(0, isHigh ? 1 : -1)
         let tip = end.map { placement.center + $0 * placement.scale }
         let farthest = Self.farthestJoin * face.reach
-        // To the line, and into it but never through it.
+        // To the line, and into it but never through it, with the width that is added to its strokes.
+        let edge = shape.addedLineWidth * (placement.scale.x * placement.scale.y).squareRoot() / 2
         var wayToGo = Double.infinity
-        for step in 1...60 {
+        for step in 0...60 {
             let reached = Double(step) / 60 * farthest
-            if tip.contains(where: { face.depth(of: $0 + ahead * reached) < -line * 0.55 }) { wayToGo = reached; break }
+            if tip.contains(where: { face.depth(of: $0 + ahead * reached) < edge + line * 0.45 }) { wayToGo = reached; break }
         }
         // To another character straight ahead, and as far into its stroke as a thin one is wide.
         let beside = 2.5 * placement.scale.max()
@@ -527,12 +477,12 @@ struct SealLayout {
                 }
             }
         }
-        guard wayToGo <= farthest else { return }
+        // None, where it is in the line already.
+        guard wayToGo > 0, wayToGo <= farthest else { return }
         let added = wayToGo / placement.scale.y
         lengthening.upward[index].added += added
         var (longer, shift) = shape.lengthened(lengthening)
         if !isHigh { shift.y -= added }
-        longer.weight = shape.weight
         columns[column][row] = longer
         placements[column][row].center += shift * placement.scale
     }
@@ -543,7 +493,7 @@ struct SealLayout {
     /// of the strokes is off the middle.
     private var score: Double {
         let count = Double(columns.reduce(0) { $0 + $1.count })
-        let values = zip(columns, placements).flatMap { zip($0, $1).map { Self.value(of: $0, $1) } }.reduce(0, +)
+        let values = placements.flatMap { $0.map(Self.value) }.reduce(0, +)
         var drawn: [Vector] = []
         for (shapes, places) in zip(columns, placements) {
             for (shape, place) in zip(shapes, places) { drawn += shape.points.map { place.center + $0 * place.scale } }
@@ -576,17 +526,18 @@ struct SealLayout {
 
     // MARK: - The text
 
-    private struct Text: Hashable { let text: String, face: Face, font: String, line: CGFloat? }
+    private struct Text: Hashable { let text: String, face: Face, font: String, isFitted: Bool, line: CGFloat? }
 
     /// The layouts made last: a stamp is drawn again for each pressing and each change of its ink, with the same layout.
     private static let made = OSAllocatedUnfairLock(initialState: [Text: [Seal.Place]]())
 
-    /// Where the characters of a text go on a face in the middle of the picture, in the order they are read. With the
-    /// width of the seal's line, the ends of strokes are joined to the line and to other characters.
-    static func places(of text: String, inside face: Face, font: String, joinedTo line: CGFloat? = nil) -> [Seal.Place] {
-        let wanted = Text(text: text, face: face, font: font, line: line)
+    /// Where the characters of a text go on a face in the middle of the picture, in the order they are read. Unless the
+    /// text is fitted, all characters keep one size. With the width of the seal's line, the ends of strokes are joined to
+    /// the line and to other characters.
+    static func places(of text: String, inside face: Face, font: String, isFitted: Bool = true, joinedTo line: CGFloat? = nil) -> [Seal.Place] {
+        let wanted = Text(text: text, face: face, font: font, isFitted: isFitted, line: line)
         if let places = made.withLock({ $0[wanted] }) { return places }
-        let places = newPlaces(of: text, inside: face, font: font, line: line)
+        let places = newPlaces(of: text, inside: face, font: font, isFitted: isFitted, line: line)
         made.withLock {
             if $0.count >= 64 { $0.removeAll() }
             $0[wanted] = places
@@ -594,31 +545,22 @@ struct SealLayout {
         return places
     }
 
-    private static func newPlaces(of text: String, inside face: Face, font: String, line: CGFloat?) -> [Seal.Place] {
-        let divisions = Seal.possibleColumns(of: text, isRound: face.isCircle)
+    private static func newPlaces(of text: String, inside face: Face, font: String, isFitted: Bool, line: CGFloat?) -> [Seal.Place] {
+        let divisions = isFitted ? Seal.possibleColumns(of: text, isRound: face.isCircle) : [Seal.columns(of: text)]
         var shapes: [Character: Shape] = [:]
         for character in (divisions.first ?? []).flatMap({ $0 }) where shapes[character] == nil { shapes[character] = Shape(of: character, font: font) }
-        let usual = shapes.values.map(\.strokes).reduce(0, +) / Double(max(shapes.count, 1))
-        for character in shapes.keys {
-            shapes[character]!.weight = min(max((shapes[character]!.strokes / usual).squareRoot(), 0.75), 1.3)
-        }
-        // All are tried roughly, and the best few of them carefully.
-        var tried = divisions.map { division in
+        let best = divisions.map { division in
             var layout = SealLayout(division.map { $0.map { shapes[$0]! } }, on: face)
-            layout.moveLines(steps: [0.1])
-            return (division: division, layout: layout, score: layout.score)
-        }
-        tried.sort { $0.score > $1.score }
-        let best = tried.prefix(3).map { division, rough, _ in
-            var layout = rough
-            layout.moveLines(steps: [0.05, 0.02])
-            layout.interlock()
+            if isFitted { layout.growIntoRoom() }
             return (division: division, layout: layout, score: layout.score)
         }.max { $0.score < $1.score }
         guard var best else { return [] }
         // Only now, as longer strokes say nothing about which division suits the text.
-        best.layout.evenOutStrokes()
-        best.layout.lengthenStrokes()
+        if isFitted {
+            best.layout.evenOutStrokes()
+            best.layout.lengthenStrokes()
+            best.layout.moveToMiddle()
+        }
         if let line { best.layout.joinStrokes(line: Double(line)) }
         return zip(best.division, zip(best.layout.columns, best.layout.placements)).flatMap { characters, column in
             zip(characters, zip(column.0, column.1)).map { character, placed in

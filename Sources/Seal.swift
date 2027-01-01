@@ -152,7 +152,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var hasOuterRing = true
     var middleCircle = MiddleCircle.medium
     /// Whether the text in columns is fitted to the face character by character, as it is laid out for a seal cut by
-    /// hand (SealLayout), rather than in even rows and columns. Only square and round seals have the choice.
+    /// hand, rather than all in one size (SealLayout). Only square and round seals have the choice.
     var fitsTextToSeal = false
     /// Whether the ends of straight strokes are then lengthened until they join the seal's line or another character.
     var joinsStrokes = false
@@ -354,6 +354,8 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// no edge is cut.
     static let extent: CGFloat = 0.98
     static let frameWidth: CGFloat = 0.036
+    /// How round the corners of a square seal are, in the middle of its line.
+    static let squareCorner: CGFloat = 0.012
     /// The line of the circle in the middle.
     private static let middleLineWidth = frameWidth * 0.6
     /// How far around the text goes; the gap is at the bottom.
@@ -361,28 +363,13 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
 
     /// Where every character of the seal goes. `date` is what a date stamp says.
     func places(on date: Date) -> [Place] {
-        let middle = CGPoint(x: 0.5, y: 0.5)
         switch shape {
-        case .square where fitsTextToSeal:
-            return SealLayout.places(of: text, inside: .square(half: Self.extent / 2 - Self.frameWidth), font: usedFontName,
-                                     joinedTo: joinsStrokes ? Self.frameWidth : nil)
         case .square:
-            let side = (Self.extent - Self.frameWidth * 2) * 0.93
-            return Self.places(of: columns, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side),
-                               font: usedFontName)
-        case .round where fitsTextToSeal:
-            let line = hasOuterRing ? middleCircle.radius - Self.middleLineWidth / 2 : Self.extent / 2 - Self.frameWidth
-            return ringPlaces + SealLayout.places(of: text, inside: .circle(radius: line), font: usedFontName,
-                                                   joinedTo: joinsStrokes ? (hasOuterRing ? Self.middleLineWidth : Self.frameWidth) : nil)
-        case .round where !hasOuterRing:
-            return Self.places(of: columns, in: Self.area(for: columns, inCircleAround: middle), font: usedFontName)
+            return placesInColumns(inside: .square(half: Self.extent / 2), line: Self.frameWidth)
+        case .round where hasOuterRing:
+            return ringPlaces + placesInColumns(inside: .circle(radius: middleCircle.radius + Self.middleLineWidth / 2), line: Self.middleLineWidth)
         case .round:
-            // The largest square in the inner circle, a little over its line's inside: characters
-            // seldom reach into their corners.
-            let side = middleCircle.radius * 2.0.squareRoot() * 0.97
-            return ringPlaces + Self.places(of: columns, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2,
-                                                                    width: side, height: side),
-                                           font: usedFontName)
+            return placesInColumns(inside: .circle(radius: Self.extent / 2), line: Self.frameWidth)
         case .roundDateStamp, .rectangularDateStamp:
             return dateStampPlaces(on: date)
         case .waxSeal:
@@ -392,35 +379,17 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         }
     }
 
+    /// The text in columns, as large as the line around it allows. The face goes up to the outer edge of that line, which
+    /// is shared with the strokes that reach it.
+    private func placesInColumns(inside face: SealLayout.Face, line: CGFloat) -> [Place] {
+        SealLayout.places(of: text, inside: face, font: usedFontName, isFitted: fitsTextToSeal, joinedTo: fitsTextToSeal && joinsStrokes ? line : nil)
+    }
+
     /// The characters around the middle; none without the outer ring.
     private var ringPlaces: [Place] {
         guard hasOuterRing else { return [] }
         return Self.places(of: ringCharacters, around: CGPoint(x: 0.5, y: 0.5), from: middleCircle.radius + 0.01,
                            to: Self.extent / 2 - Self.frameWidth, font: usedFontName)
-    }
-
-    /// The area for the columns of a seal that is one circle. It reaches the circle with its corners, and is
-    /// as much higher than wide as the columns are longer than many: a surname in one column stands tall, as
-    /// on a personal seal, rather than being pulled wide.
-    private static func area(for columns: [[Character]], inCircleAround center: CGPoint) -> CGRect {
-        let longest = CGFloat(max(columns.map(\.count).max() ?? 1, 1))
-        let aspect = min(max((CGFloat(max(columns.count, 1)) / longest).squareRoot(), 0.55), 1.8)
-        let diagonal = (extent - frameWidth * 2) * 0.97
-        let height = diagonal / (1 + aspect * aspect).squareRoot()
-        return CGRect(x: center.x - height * aspect / 2, y: center.y - height / 2, width: height * aspect, height: height)
-    }
-
-    /// Columns from the right, each divided evenly by its own number of characters: a column of
-    /// two has larger characters than one of four, and all reach from the top to the bottom.
-    static func places(of columns: [[Character]], in area: CGRect, font: String = SealGlyph.mincho) -> [Place] {
-        columns.enumerated().flatMap { column, characters in
-            let width = area.width / CGFloat(columns.count), height = area.height / CGFloat(characters.count)
-            return characters.enumerated().map { row, character in
-                Place(character: character,
-                      center: CGPoint(x: area.maxX - width * (CGFloat(column) + 0.5), y: area.maxY - height * (CGFloat(row) + 0.5)),
-                      size: CGSize(width: width * 0.95, height: height * 0.95), isStretched: true, isVertical: true, font: font)
-            }
-        }
     }
 
     /// Characters clockwise on an arc whose middle is at the top, their heads outward.
@@ -480,7 +449,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         switch shape {
         case .square:
             // Corners of a cut stone are never quite sharp.
-            context.addPath(CGPath(roundedRect: frame, cornerWidth: 0.012, cornerHeight: 0.012, transform: nil))
+            context.addPath(CGPath(roundedRect: frame, cornerWidth: Self.squareCorner, cornerHeight: Self.squareCorner, transform: nil))
             context.strokePath()
         case .round:
             context.strokeEllipse(in: frame)
