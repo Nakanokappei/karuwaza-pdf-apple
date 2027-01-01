@@ -156,6 +156,8 @@ The four points are the upper left, upper right, lower left and lower right corn
 
 An annotation that has a look in the file keeps it, whoever wrote it, until its color or size is changed. Then the new look takes the place of the whole `/AP`. One that has none gets none when it is only moved or given another text.
 
+**The version of the file.** The looks of highlights, underlines and struck out text need transparency, which came with PDF 1.4. In a file that says it is older, PDFKit ignores them and shows a highlight in full color. So when such a look is added to a file whose header and catalog both say less than 1.4, the catalog gets `/Version` `/1.7`. Nothing else raises the version. A file that is written anew says 1.7 in its header where PDFKit wrote less than 1.4.
+
 In a file that is written anew, PDFKit still writes these looks. They look the same, but have other operators.
 
 ## Page objects

@@ -1086,7 +1086,7 @@ final class ViewerModel {
         guard !pages.isEmpty else { return nil }
         let copy = PDFDocument()
         for (offset, page) in pages.enumerated() { copy.insert(page, at: offset) }
-        return copy.dataRepresentation().map { PageObjectFile.drawnIntoPages($0) }
+        return copy.writtenAnew().map { PageObjectFile.drawnIntoPages($0) }
     }
 
     /// Whether the document's permissions let its pages be rotated, inserted, removed or moved;
