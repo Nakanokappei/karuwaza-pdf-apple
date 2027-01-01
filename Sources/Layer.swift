@@ -224,7 +224,7 @@ extension ViewerModel {
 
     /// What is listed as one layer: an arrow sticky note with its tab, a replacement with the text struck
     /// out, and a comment with its pop-up.
-    private func parts(of annotation: PDFAnnotation) -> [PDFAnnotation] {
+    func parts(of annotation: PDFAnnotation) -> [PDFAnnotation] {
         guard let page = annotation.page, !annotation.isPageObject else { return [annotation] }
         return [annotation, ArrowStickyNote.partner(of: annotation), Self.popup(of: annotation, on: page)].compactMap { $0 }
             + InsertionMark.struckText(of: annotation)

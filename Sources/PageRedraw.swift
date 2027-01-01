@@ -179,13 +179,14 @@ enum PageRedraw {
     /// into one PDF, so a font they share is stored once, not once per page. The page space is
     /// the page's own, unturned; see shownSpace(of:) to draw as the page is shown.
     /// `keepingAnnotations` false leaves the page's annotations behind, as Black Out needs:
-    /// a note or link over a painted area would keep what was there.
+    /// a note or link over a painted area would keep what was there. Those in `leavingOut` are left
+    /// behind alone, as they are drawn into the page.
     @MainActor
-    static func redraw(_ sources: [Source], keepingAnnotations: Bool = true,
+    static func redraw(_ sources: [Source], keepingAnnotations: Bool = true, leavingOut: Set<ObjectIdentifier> = [],
                        drawing draw: (Source, CGContext) -> Void) -> Result? {
         guard !sources.isEmpty, let copy = NewPDF() else { return nil }
         for source in sources { add(source, to: copy, drawing: draw) }
-        return finish(copy, copying: sources, keepingAnnotations: keepingAnnotations)
+        return finish(copy, copying: sources, keepingAnnotations: keepingAnnotations, leavingOut: leavingOut)
     }
 
     /// The same as redraw(_:keepingAnnotations:drawing:), a page at a time with the main thread
@@ -216,13 +217,16 @@ enum PageRedraw {
 
     /// Ends the copy and gives each page its original's crop box, rotation and annotations.
     @MainActor
-    private static func finish(_ copy: NewPDF, copying sources: [Source], keepingAnnotations: Bool) -> Result? {
-        guard let made = copy.finish() else { return nil }
+    private static func finish(_ copy: NewPDF, copying sources: [Source], keepingAnnotations: Bool,
+                               leavingOut: Set<ObjectIdentifier> = []) -> Result? {
+        // Annotations drawn into a page are often see-through.
+        guard let made = copy.finish(blendingInRGB: !leavingOut.isEmpty) else { return nil }
         for (redrawn, source) in zip(made.pages, sources) {
             redrawn.setBounds(source.page.bounds(for: .cropBox), for: .cropBox)
             redrawn.rotation = source.page.rotation
             // Notes, highlights, links and form fields carry over; popups are recreated by PDFKit as needed.
             for annotation in source.page.annotations where keepingAnnotations && annotation.type != "Popup" {
+                guard !leavingOut.contains(ObjectIdentifier(annotation)) else { continue }
                 guard let copy = annotation.copy() as? PDFAnnotation else { continue }
                 copy.takeStateHere(from: annotation)
                 copy.quartzLook = annotation.quartzLook

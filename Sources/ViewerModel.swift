@@ -930,6 +930,10 @@ final class ViewerModel {
     var blackOutAreas: [BlackOutArea]?
     /// True while the warning before Black Out is shown.
     var isConfirmingBlackOut = false
+    #if os(macOS)
+    /// The layers Flatten into Page asks about, while it does (Flattening.swift).
+    var layersToFlatten: [Layer]?
+    #endif
     #if os(iOS)
     /// True while the sheet of the OCR dialog is open; on the Mac it is a window (OCRDialog.swift).
     var isShowingOCR = false

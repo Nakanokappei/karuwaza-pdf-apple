@@ -99,11 +99,29 @@ final class NewPDF {
 
     /// Ends the PDF and opens it. The pages belong to `holder`, which must be kept while the
     /// pages may be in a document or on the undo stack (see PageRedraw.Result). Nil when
-    /// nothing was drawn or PDFKit does not read back every page.
-    func finish() -> (pages: [PDFPage], holder: PDFDocument)? {
-        guard drawnPages > 0, let holder = PDFDocument(data: finishedContents()), holder.pageCount == drawnPages
+    /// nothing was drawn or PDFKit does not read back every page. `blendingInRGB`: see below.
+    func finish(blendingInRGB: Bool = false) -> (pages: [PDFPage], holder: PDFDocument)? {
+        let contents = blendingInRGB ? Self.blendingInRGB(finishedContents()) : finishedContents()
+        guard drawnPages > 0, let holder = PDFDocument(data: contents), holder.pageCount == drawnPages
         else { return nil }
         let pages = (0..<drawnPages).compactMap { holder.page(at: $0) }
         return pages.count == drawnPages ? (pages, holder) : nil
+    }
+
+    /// The PDF with pages that say that what is see-through on them, such as a highlight, is mixed in RGB. Where
+    /// a page does not say how, PDFKit chooses Generic RGB when it writes the page again, and pure red or blue
+    /// comes out as another one (seen on macOS 26). The same bytes when nothing is see-through.
+    private static func blendingInRGB(_ contents: Data) -> Data {
+        // Quartz sets every blend mode and opacity by an entry among these.
+        guard contents.range(of: Data("/ExtGState".utf8)) != nil,
+              let file = PDFStructure(contents), let pages = file.pages() else { return contents }
+        var save = AppendedSave(to: file)
+        for reference in pages {
+            guard var page = file.dictionary(of: reference) else { return contents }
+            guard page["Group"] == nil else { continue }
+            page.set("Group", to: Data("<< /S /Transparency /CS /DeviceRGB /I true /K false >>".utf8))
+            guard save.set(reference, to: page.written) else { return contents }
+        }
+        return save.isEmpty ? contents : save.data() ?? contents
     }
 }
