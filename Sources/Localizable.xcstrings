@@ -6770,6 +6770,486 @@
         }
       }
     },
+    "Typeface" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書体"
+          }
+        }
+      }
+    },
+    "Mincho" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明朝"
+          }
+        }
+      }
+    },
+    "Gothic" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "角ゴシック"
+          }
+        }
+      }
+    },
+    "Round Gothic" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丸ゴシック"
+          }
+        }
+      }
+    },
+    "Clerical" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隷書"
+          }
+        }
+      }
+    },
+    "Not in Clerical, so in Mincho: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隷書にないので明朝にした文字: %@"
+          }
+        }
+      }
+    },
+    "Crown" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "王冠"
+          }
+        }
+      }
+    },
+    "Shield" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "盾"
+          }
+        }
+      }
+    },
+    "Fleur-de-lis" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フルール・ド・リス"
+          }
+        }
+      }
+    },
+    "Key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵"
+          }
+        }
+      }
+    },
+    "Anchor" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錨"
+          }
+        }
+      }
+    },
+    "Crossed Swords" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交差した剣"
+          }
+        }
+      }
+    },
+    "Sun" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太陽"
+          }
+        }
+      }
+    },
+    "Moon and Star" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月と星"
+          }
+        }
+      }
+    },
+    "Laurel Wreath" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月桂樹の輪"
+          }
+        }
+      }
+    },
+    "Rose" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "薔薇"
+          }
+        }
+      }
+    },
+    "Tree" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "木"
+          }
+        }
+      }
+    },
+    "Four-Leaf Clover" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四つ葉"
+          }
+        }
+      }
+    },
+    "Bee" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蜂"
+          }
+        }
+      }
+    },
+    "Feather" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "羽根"
+          }
+        }
+      }
+    },
+    "Horseshoe" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蹄鉄"
+          }
+        }
+      }
+    },
+    "Snowflake" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雪の結晶"
+          }
+        }
+      }
+    },
+    "Compass Rose" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "羅針盤"
+          }
+        }
+      }
+    },
+    "Cherry Blossom" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桜"
+          }
+        }
+      }
+    },
+    "Dove" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鳩"
+          }
+        }
+      }
+    },
+    "Paw Print" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "足あと"
+          }
+        }
+      }
+    },
+    "Roman" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローマン体"
+          }
+        }
+      }
+    },
+    "Script" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "筆記体"
+          }
+        }
+      }
+    },
+    "Copperplate" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カッパープレート"
+          }
+        }
+      }
+    },
+    "Blackletter" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラックレター"
+          }
+        }
+      }
+    },
+    "Custom" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタム"
+          }
+        }
+      }
+    },
+    "Choose Photo…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を選択…"
+          }
+        }
+      }
+    },
+    "Choose a picture, or drop it here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像を選ぶか、ここにドロップしてください。"
+          }
+        }
+      }
+    },
+    "The dark parts of the picture are pressed in the ink color. The light ground and the margins are left out. Its text cannot be changed here. The stamp keeps neither the colors of the picture nor where it was taken." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像の濃い部分を、朱肉の色で押します。明るい地と余白は取り除きます。文字は変えられません。元の画像の色や、写真の撮影場所は残しません。"
+          }
+        }
+      }
+    },
+    "The picture cannot be used." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画像は使えません。"
+          }
+        }
+      }
+    },
+    "Nothing in it is dark enough to stand out from the ground." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地の色と見分けられる濃い部分がありません。"
+          }
+        }
+      }
+    },
+    "It could not be read as a picture." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像として読めませんでした。"
+          }
+        }
+      }
+    },
+    "You can also drop a picture of your signature here. Its ink is taken in its own color. The light paper, the margins and where a photo was taken are left out." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインの画像をここにドロップすることもできます。インクは元の色のまま取り出します。明るい紙と余白は取り除き、写真の撮影場所は残しません。"
+          }
+        }
+      }
+    },
+    "Once" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1回"
+          }
+        }
+      }
+    },
+    "Continuously" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連続"
+          }
+        }
+      }
+    },
+    "How to Press" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押し方"
+          }
+        }
+      }
+    },
+    "Ink the Stamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朱肉をつける"
+          }
+        }
+      }
+    },
+    "Press Stamp" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタンプを押す"
+          }
+        }
+      }
+    },
+    "Press in the Middle of the Page" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページの中央に押す"
+          }
+        }
+      }
+    },
+    "Press where the stamp goes, or drag it there." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押したい場所をタップかクリックします。ドラッグで位置を合わせることもできます。"
+          }
+        }
+      }
+    },
+    "Next pressing since it was inked: %lld" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朱肉をつけてから、次は%lld回目"
+          }
+        }
+      }
+    },
+    "After this window closes, press the page where the stamp goes." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面を閉じたあと、ページの押したい場所をタップかクリックします。"
+          }
+        }
+      }
+    },
+    "After this window closes, press the pages as often as you like. The print gets fainter each time, until you choose Ink the Stamp." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面を閉じたあと、ページに続けて押せます。押すごとに薄くなり、「朱肉をつける」で元の濃さに戻ります。"
+          }
+        }
+      }
+    },
     "Vermilion" : {
       "localizations" : {
         "ja" : {
@@ -6780,32 +7260,12 @@
         }
       }
     },
-    "Dark Vermilion" : {
+    "Indigo" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "濃い朱"
-          }
-        }
-      }
-    },
-    "Bright Vermilion" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "明るい朱"
-          }
-        }
-      }
-    },
-    "Orange" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "橙"
+            "value" : "藍"
           }
         }
       }
@@ -6836,6 +7296,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字"
+          }
+        }
+      }
+    },
+    "Outer Ring" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外側のリング"
+          }
+        }
+      }
+    },
+    "Circle in the Middle" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真ん中の円"
           }
         }
       }
@@ -9284,66 +9764,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "材質"
-          }
-        }
-      }
-    },
-    "Pressing Since It Was Inked" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "朱肉をつけてから何回目"
-          }
-        }
-      }
-    },
-    "1st" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1回目"
-          }
-        }
-      }
-    },
-    "2nd" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "2回目"
-          }
-        }
-      }
-    },
-    "3rd" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "3回目"
-          }
-        }
-      }
-    },
-    "4th" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "4回目"
-          }
-        }
-      }
-    },
-    "There is less ink left each time." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "押すたびに、残る朱肉が減ります。"
           }
         }
       }

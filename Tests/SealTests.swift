@@ -85,6 +85,124 @@ final class SealTests: XCTestCase {
             .contains { $0.center.y < 0.2 })
     }
 
+    // MARK: - Outer ring
+
+    /// Without its ring a round seal is one circle with the text in it; the text around waits for the ring.
+    func testRoundSealWithoutOuterRing() throws {
+        var seal = made("見本", .round, around: "株式会社アルファ😀")
+        let withRing = try XCTUnwrap(seal.face()).covered
+        seal.hasOuterRing = false
+        XCTAssertEqual(seal.name, "見本")
+        XCTAssertEqual(seal.charactersWithoutOutline, [])
+        XCTAssertNotEqual(try XCTUnwrap(seal.face()).covered, withRing)
+        for text in ["見", "見本", "見本印", "見本商店", "見本商店之印", "長い名前の一列/二"] {
+            seal.text = text
+            for place in seal.places(on: .now) {
+                for (x, y) in [(-0.5, -0.5), (-0.5, 0.5), (0.5, -0.5), (0.5, 0.5)] {
+                    let corner = hypot(place.center.x + place.size.width * x - 0.5, place.center.y + place.size.height * y - 0.5)
+                    XCTAssertLessThan(corner, Seal.extent / 2 - Seal.frameWidth, "\(text) stays inside the circle")
+                }
+            }
+        }
+        seal.text = ""
+        XCTAssertTrue(seal.isBlank, "the text around is not shown")
+        XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
+        seal.hasOuterRing = true
+        XCTAssertFalse(seal.isBlank)
+    }
+
+    /// The larger the circle in the middle, the larger the text in it and the smaller the one around it.
+    func testCircleInTheMiddle() throws {
+        var seal = made("印", .round, around: "株")
+        var middle: [CGFloat] = [], around: [CGFloat] = []
+        for circle in Seal.MiddleCircle.allCases {
+            seal.middleCircle = circle
+            let places = seal.places(on: .now)
+            around.append(places[0].size.height)
+            middle.append(places[1].size.height)
+            XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
+        }
+        XCTAssertEqual(middle, middle.sorted())
+        XCTAssertEqual(around, around.sorted(by: >))
+        XCTAssertEqual(Set(middle).count, 3)
+        XCTAssertEqual(Seal.MiddleCircle.allCases.map(\.rawValue), ["small", "medium", "large"], "written into the kept files")
+    }
+
+    /// One kept before there was the choice has its ring, and the circle it had.
+    func testSealKeptBeforeTheRingWasAChoice() throws {
+        let kept = #"{"id":"11111111-2222-3333-4444-555555555555","ink":"black","madeAt":100,"pressing":77,"ringText":"株式会社アルファ","shape":"round","size":18,"text":"代表者印","texture":"even"}"#
+        let seal = try JSONDecoder().decode(Seal.self, from: Data(kept.utf8))
+        XCTAssertTrue(seal.hasOuterRing)
+        XCTAssertEqual(seal.middleCircle, .medium)
+    }
+
+    // MARK: - Typeface
+
+    /// Mincho, or Gothic on a date stamp, until another is chosen, which then stays whatever the shape.
+    func testTypefaceIsTheUsualOneOfTheShapeUntilChosen() throws {
+        for shape in Seal.Shape.allCases where shape != .waxSeal && shape != .custom {
+            var seal = made("代表者印", shape, around: "株式会社アルファ")
+            (seal.organization, seal.wording) = ("みほん商事", "受領")
+            XCTAssertEqual(seal.usedTypeface, shape.isDateStamp ? .gothic : .mincho)
+            XCTAssertEqual(Set(seal.places(on: .now).map(\.font)), [seal.usedTypeface.fontName])
+            var faces: [[UInt8]] = []
+            for typeface in Seal.Typeface.choices(for: shape) {
+                seal.typeface = typeface
+                XCTAssertEqual(Set(seal.places(on: .now).map(\.font)), [typeface.fontName], "\(shape)")
+                faces.append(try XCTUnwrap(seal.face()).covered)
+                XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
+            }
+            XCTAssertEqual(Set(faces).count, shape.isDateStamp ? 3 : 4, "\(shape)")
+        }
+    }
+
+    /// Each font is there, as the system would put another in its place without a word.
+    func testFontsOfTheTypefacesAreThere() {
+        for typeface in Seal.Typeface.allCases where typeface != .clerical {
+            XCTAssertEqual(CTFontCopyPostScriptName(CTFontCreateWithName(typeface.fontName as CFString, 20, nil)) as String, typeface.fontName)
+        }
+        XCTAssertEqual(Seal.Typeface.allCases.map(\.rawValue), ["mincho", "gothic", "roundGothic", "clerical"], "written into the kept files")
+    }
+
+    /// Clerical is there with its terms; a date stamp does not have it, but keeps it for another shape.
+    func testClericalIsForSealsOnly() throws {
+        for (name, type) in [("aoyagireisyosimo_ttf_2_01", "ttf"), ("フォントの使用方法", "txt"), ("フォントの解説", "pdf")] {
+            XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: type), name)
+        }
+        var seal = made("代表者印", .round, around: "株式会社アルファ")
+        seal.typeface = .clerical
+        XCTAssertEqual(seal.usedTypeface, .clerical)
+        XCTAssertEqual(seal.charactersInMinchoInstead, [])
+        seal.shape = .roundDateStamp
+        XCTAssertEqual(seal.usedTypeface, .gothic)
+        seal.shape = .square
+        XCTAssertEqual(seal.usedTypeface, .clerical)
+    }
+
+    /// A character Clerical lacks, or has with nothing in it, is named once and drawn in Mincho.
+    func testCharactersMissingInClericalAreInMincho() throws {
+        var seal = made("髙﨑髙橋", .round, around: "德山😀")
+        XCTAssertEqual(seal.charactersInMinchoInstead, [], "Mincho has them")
+        seal.typeface = .clerical
+        XCTAssertEqual(seal.charactersInMinchoInstead, ["德", "髙", "﨑"])
+        XCTAssertEqual(seal.charactersWithoutOutline, ["😀"])
+        for character: Character in ["髙", "德", "é"] {
+            XCTAssertEqual(SealGlyph(of: character, isVertical: true, font: SealGlyph.clerical).outline,
+                           SealGlyph(of: character, isVertical: true).outline)
+        }
+        XCTAssertNotEqual(SealGlyph(of: "橋", isVertical: true, font: SealGlyph.clerical).outline, SealGlyph(of: "橋", isVertical: true).outline)
+    }
+
+    /// A long vowel mark stands in a column and lies around the middle, in every typeface.
+    func testLongVowelMarkStandsInColumns() {
+        for typeface in Seal.Typeface.allCases {
+            let standing = SealGlyph(of: "ー", isVertical: true, font: typeface.fontName).outline.boundingBox
+            let lying = SealGlyph(of: "ー", isVertical: false, font: typeface.fontName).outline.boundingBox
+            XCTAssertGreaterThan(standing.height, standing.width * 2, "\(typeface)")
+            XCTAssertGreaterThan(lying.width, lying.height * 2, "\(typeface)")
+        }
+    }
+
     // MARK: - Picture
 
     /// Ink only where the seal has some, in its color, and nothing in between.
@@ -131,7 +249,7 @@ final class SealTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = SealStore(folder: folder)
         XCTAssertEqual(store.load(), [])
-        var first = made("代表者印", .round, around: "株式会社アルファ", nthPressing: 3, ink: .darkVermilion)
+        var first = made("代表者印", .round, around: "株式会社アルファ", ink: .indigo)
         first.pressing = 77
         first.size = 18
         first.madeAt = Date(timeIntervalSinceReferenceDate: 100)

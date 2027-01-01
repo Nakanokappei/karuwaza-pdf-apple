@@ -175,6 +175,8 @@ extension ViewerModel {
         } else if annotationTool.asksForText {
             // The text is asked for first; the area waits for it.
             askForFillInText(in: area, on: page)
+        } else if stampInHand != nil {
+            pressStamp(on: page, in: area)
         } else if let pictureToPlace {
             drawPicture(pictureToPlace, on: page, in: area)
             // One picture is placed at a time, as when it is an annotation.
@@ -190,8 +192,8 @@ extension ViewerModel {
         let box = page.shownArea
         // A seal has a size of its own. It goes under the finger or pointer, where a drag takes it.
         if annotationTool == .seal {
-            guard let pictureToPlace, box.contains(end) else { return nil }
-            return self.area(ofShownSize: pictureToPlace.largestSize, on: page, around: end)
+            guard let size = stampInHand?.seal.sizeInPoints ?? pictureToPlace?.largestSize, box.contains(end) else { return nil }
+            return self.area(ofShownSize: size, on: page, around: end)
         }
         // A strike line is only as thick as its stroke, so its box has room to be picked in; like a
         // drawn Line's, that room may reach past the page's edge, the line itself does not.
@@ -308,7 +310,7 @@ extension ViewerModel {
 }
 
 /// Shown over the pages while a tool is picked whose drawing becomes part of the page: that it
-/// cannot be moved afterwards. OK puts it away and keeps the tool, as it covers the top of the page.
+/// cannot be moved afterwards. With a stamp in hand it says what to do in any document. OK puts it away and keeps the tool, as it covers the top of the page.
 struct FillInNotice: View {
     let model: ViewerModel
     @Binding var isRead: Bool
@@ -330,6 +332,7 @@ struct FillInNotice: View {
     private var words: LocalizedStringKey {
         switch model.annotationTool {
         case .signature: "Drag where the signature goes. It becomes part of the page: Undo takes it back, but it cannot be moved."
+        case .seal where model.fillInPlacement == .annotation: "Press where the stamp goes, or drag it there."
         case .seal: "Press where the stamp goes, or drag it there. It becomes part of the page: Undo takes it back, but it cannot be moved."
         case .oneLineText, .textInBoxes: "Text becomes part of the page: Undo takes it back, but it cannot be moved or edited."
         default: "Marks become part of the page: Undo takes them back, but they cannot be moved."
@@ -376,6 +379,10 @@ struct FillInPreview: View {
                     .frame(width: rect.width, height: rect.height)
                     .border(Color.accentColor)
                     .position(x: rect.midX, y: rect.midY)
+            } else if model.stampInHand != nil {
+                Rectangle()
+                    .path(in: rect)
+                    .stroke(Color.accentColor, lineWidth: 1)
             }
         }
     }

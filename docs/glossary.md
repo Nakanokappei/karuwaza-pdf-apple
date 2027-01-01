@@ -13,10 +13,18 @@ The words the interface uses, and what they are called in the code where the two
 | Signature & Stamp | サインとスタンプ | `AnnotationCategory.signatureAndSeal` |
 | Square Seal | 角印 | `Seal.Shape.square` |
 | Round Seal | 丸印 | `Seal.Shape.round` |
+| Outer Ring | 外側のリング | `Seal.hasOuterRing`; its text, Text Around (周りの文字), is `ringText` |
+| Circle in the Middle: Small, Medium, Large | 真ん中の円: 小, 中, 大 | `Seal.MiddleCircle` |
 | Date Stamp (Round), Date Stamp (Rectangular) | 日付印（丸）, 日付印（四角） | `Seal.Shape.roundDateStamp`, `.rectangularDateStamp` |
 | Wax Seal | 封蝋 | `Seal.Shape.waxSeal` |
-| Material: Stone, Boxwood, Buffalo Horn, Rubber | 材質: 石, つげ, 水牛, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
-| Pressing Since It Was Inked | 朱肉をつけてから何回目 | `Seal.nthPressing` (`Seal.pressing` is something else: it picks what is left to chance) |
+| Design | 図柄 | `Seal.WaxDesign`; the cases have the English names, such as `crossedSwords` |
+| Typeface of initials: Roman, Script, Copperplate, Blackletter | 書体: ローマン体, 筆記体, カッパープレート, ブラックレター | `Seal.WaxTypeface` |
+| Custom | カスタム | `Seal.Shape.custom`; its face, made from a picture, is `FacePicture` |
+| Material: Stone, Buffalo Horn, Boxwood, Rubber | 材質: 石, 水牛, つげ, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
+| Typeface: Mincho, Gothic, Round Gothic, Clerical | 書体: 明朝, 角ゴシック, 丸ゴシック, 隷書 | `Seal.Typeface` |
+| Ink Color: Vermilion, Indigo, Black | 朱肉の色: 朱, 藍, 黒 | `Seal.Ink` |
+| Once, Continuously | 1回、連続 | `StampPressingMode`; the stamp being pressed is `StampInHand`. Which pressing it is since it was inked is `Seal.nthPressing` (`Seal.pressing` is something else: it picks what is left to chance) |
+| Ink the Stamp | 朱肉をつける | `ViewerModel.inkStamp()` |
 | Press Again | 押し直す | `Seal.pressing`, `SealSheet.nextPressing` |
 | Pressure and Lean | 押し方 | `InkPress`, `InkPressSettings` |
 | Pressure | 押す強さ | `InkPress.pressure` |
@@ -28,7 +36,7 @@ Why the code says `Seal`: the interface called all of these "Seal" (印影) befo
 
 These names are written into files and must not change, or what people have kept is lost:
 
-- the folder `Seals` in Application Support, and the names of the properties and cases of `Seal`; `texture` is what versions before the materials had instead, and is still written for them, and `resin` is what buffalo horn was called at first
+- the folder `Seals` in Application Support, and the names of the properties and cases of `Seal`; `texture` is what versions before the materials had instead, and is still written for them, and `resin` is what buffalo horn was called at first, and `blue` indigo
 - `/KaruwazaSeal`, the key that marks a placed stamp in a PDF
 - `"Signature & Seal"`, the raw value of `AnnotationCategory.signatureAndSeal`, kept with where its panel is
 

@@ -43,14 +43,16 @@ struct StampImpression: Sendable {
             ? face.covered.withUnsafeBufferPointer { Wax(color: seal.waxColor, pressing: seed).press($0, side: side) }
             : SealInk(ink: seal.ink, material: seal.usedMaterial, nthPressing: seal.nthPressing, press: seal.inkPress ?? .usual(pressing: seed),
                       faceSeed: seal.faceSeed, pressing: seed, isRound: shape == .round, width: seal.size).press(face)
-        // A shape less high than wide is in the middle of the square; the empty rows are left out.
-        let height = Int((CGFloat(side) * shape.aspect).rounded())
-        let above = (side - height) / 2
-        pixels = Array(pixels[above * side * 4..<(above + height) * side * 4])
+        // A shape that is not square is in the middle of the square; what is empty around it is left out.
+        let part = seal.extentInSquare
+        let width = Int((CGFloat(side) * part.width).rounded()), height = Int((CGFloat(side) * part.height).rounded())
+        let above = (side - height) / 2, left = (side - width) / 2
+        pixels = width == side ? Array(pixels[above * side * 4..<(above + height) * side * 4])
+            : (above..<above + height).flatMap { pixels[($0 * side + left) * 4..<($0 * side + left + width) * 4] }
         // The color is not multiplied by the alpha, which no bitmap context can hold but an image can:
         // it then stays the same over large areas and takes little room in the PDF.
         guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
-        return CGImage(width: side, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
                        space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }

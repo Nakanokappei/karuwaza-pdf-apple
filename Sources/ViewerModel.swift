@@ -63,6 +63,7 @@ final class ViewerModel {
                 returnsToSelectText = false
             }
             if annotationTool != pictureToPlace?.kind.tool { pictureToPlace = nil }
+            if annotationTool != .seal { stampInHand = nil }
         }
     }
     /// The tool picked in the vertical toolbar (PageObjectTools.swift); nil while the Annotate menu's is in use.
@@ -77,6 +78,8 @@ final class ViewerModel {
     @ObservationIgnored var restylingObject: Task<Void, Never>?
     /// The signature or seal waiting to be drawn where the person says; see placePictureOnCurrentPage.
     var pictureToPlace: FillInPicture?
+    /// The stamp picked up to be pressed on the pages (StampInHand.swift); `pictureToPlace` is its next pressing.
+    var stampInHand: StampInHand?
     /// The text being typed for Fit Text on One Line or in Boxes, or nil when the sheet is closed.
     var fillInTextEntry: FillInTextEntry?
     /// What the sheet of Insert Text or Replace Text is open for, or nil while it is closed (Proofreading.swift).

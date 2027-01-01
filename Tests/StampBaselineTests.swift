@@ -38,7 +38,7 @@ final class StampBaselineTests: XCTestCase {
         XCTAssertEqual(face.covered.count, face.side * face.side)
         XCTAssertTrue(face.covered.contains(255))
         var other = seal
-        (other.ink, other.material, other.nthPressing, other.pressing, other.size) = (.blue, .stone, 3, 77, 40)
+        (other.ink, other.material, other.nthPressing, other.pressing, other.size) = (.indigo, .stone, 3, 77, 40)
         XCTAssertEqual(other.face(on: day), face)
         XCTAssertNotEqual(seal.face(on: day.addingTimeInterval(86400 * 40)), face)
     }
@@ -69,8 +69,9 @@ final class StampBaselineTests: XCTestCase {
         let names: Set = ["id", "madeAt", "shape", "text", "ringText", "ink", "texture", "material", "nthPressing", "organization", "wording", "dateStyle",
                           "initials", "waxDesign", "waxColor", "pressing", "size"]
         XCTAssertTrue(names.isSubset(of: Set(kept.keys)), "missing: \(names.subtracting(kept.keys))")
-        XCTAssertEqual(Seal.Shape.allCases.map(\.rawValue), ["square", "round", "roundDateStamp", "rectangularDateStamp", "waxSeal"])
-        XCTAssertEqual(Seal.Material.allCases.map(\.rawValue), ["stone", "boxwood", "resin", "rubber"])
+        XCTAssertEqual(Seal.Shape.allCases.map(\.rawValue), ["square", "round", "roundDateStamp", "rectangularDateStamp", "waxSeal", "custom"])
+        XCTAssertEqual(Seal.Material.allCases.map(\.rawValue), ["stone", "resin", "boxwood", "rubber"])
+        XCTAssertEqual(Seal.Ink.allCases.map(\.rawValue), ["vermilion", "blue", "black"])
         XCTAssertEqual(FillInPicture.Kind.seal.markerKey.rawValue, "/KaruwazaSeal")
     }
 }

@@ -100,33 +100,42 @@ final class StampMaterialTests: XCTestCase {
 
     // MARK: - Kept before there were materials
 
-    /// The textures become boxwood at the pressing that looks most like them, a date stamp is rubber, and what
-    /// else was set is read as it was.
+    /// Those with a texture become boxwood, a date stamp is rubber, and what else was set is read as it was. The
+    /// texture, or the pressing kept later, is no longer part of a stamp: it is freshly inked.
     func testStampsWithATextureAreRead() throws {
         func kept(_ texture: String, shape: String = "square", more: String = "") throws -> Seal {
             try JSONDecoder().decode(Seal.self, from: Data(#"{"id":"11111111-2222-3333-4444-555555555555","ink":"blue","madeAt":100,"pressing":77,"ringText":"","shape":"\#(shape)","size":19,"text":"見本","texture":"\#(texture)"\#(more)}"#.utf8))
         }
-        for (texture, nthPressing) in [("even", 1), ("natural", 2), ("faint", 3)] {
+        for texture in ["even", "natural", "faint"] {
             let seal = try kept(texture)
             XCTAssertEqual([seal.material == .boxwood, seal.usedMaterial == .boxwood], [true, true])
-            XCTAssertEqual(seal.nthPressing, nthPressing, texture)
+            XCTAssertEqual(seal.nthPressing, 1, texture)
             XCTAssertEqual(seal.pressing, 77)
             XCTAssertEqual(try kept(texture, shape: "roundDateStamp").usedMaterial, .rubber)
         }
         let byHand = try kept("natural", more: #","inkPress":{"inkAmount":1.4,"pressure":0.7,"lean":[0.1,0.2],"edgeInk":1},"paper":{"roughness":2,"bleeding":0}"#)
         XCTAssertEqual(byHand.inkPress, InkPress(pressure: 0.7, lean: SIMD2(0.1, 0.2)))
-        XCTAssertEqual(try kept("even", more: #","material":"stone","nthPressing":90"#).nthPressing, 4)
+        XCTAssertEqual(try kept("even", more: #","material":"stone","nthPressing":3"#).nthPressing, 1)
     }
 
-    /// An earlier version still finds the texture it cannot do without.
+    /// The reds there were at first become vermilion, blue is indigo, and a color of a later version is not taken for another.
+    func testEarlierInkColorsAreRead() throws {
+        func ink(_ name: String) throws -> Seal.Ink { try JSONDecoder().decode([Seal.Ink].self, from: Data("[\"\(name)\"]".utf8))[0] }
+        for name in ["vermilion", "darkVermilion", "brightVermilion", "orange"] { XCTAssertEqual(try ink(name), .vermilion, name) }
+        XCTAssertEqual(try ink("blue"), .indigo)
+        XCTAssertEqual(try ink("black"), .black)
+        XCTAssertThrowsError(try ink("violet"))
+    }
+
+    /// An earlier version still finds the texture it cannot do without, and a stamp that is freshly inked.
     func testEarlierVersionsCanReadWhatIsKept() throws {
         func texture(_ seal: Seal) throws -> String? {
             (try JSONSerialization.jsonObject(with: JSONEncoder().encode(seal)) as? [String: Any])?["texture"] as? String
         }
-        XCTAssertEqual(try (1...4).map { try texture(stamp(.stone, $0)) }, ["even", "natural", "faint", "faint"])
+        XCTAssertEqual(try (1...4).map { try texture(stamp(.stone, $0)) }, ["even", "even", "even", "even"])
         XCTAssertEqual(try texture(stamp(.rubber, 3)), "even")
         for material in Seal.Material.allCases {
-            let seal = stamp(material, 2)
+            let seal = stamp(material)
             XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
         }
     }

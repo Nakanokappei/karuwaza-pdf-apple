@@ -1,4 +1,6 @@
+import ImageIO
 import PDFKit
+import UniformTypeIdentifiers
 import XCTest
 @testable import KaruwazaPDF
 
@@ -52,6 +54,64 @@ final class SignatureTests: XCTestCase {
         undoManager.undo()
         XCTAssertTrue(page.annotations.isEmpty, "Undo takes the signature off the page")
         XCTAssertNil(model.selectedAnnotation)
+    }
+
+    /// From a photo of a signature on unevenly lit paper: only its ink is left, cropped, in the color of the pen,
+    /// and nothing of where the photo was taken. It is kept and placed like a drawn one.
+    func testSignatureFromAPhoto() throws {
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try XCTUnwrap(CGContext(data: nil, width: 900, height: 600, bitsPerComponent: 8, bytesPerRow: 0,
+                                              space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(srgbRed: 0.95, green: 0.94, blue: 0.9, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 900, height: 600))
+        // A frame stands for the strokes: 400 by 100 pixels, 10 wide.
+        context.setStrokeColor(CGColor(srgbRed: 0.1, green: 0.2, blue: 0.7, alpha: 1))
+        context.setLineWidth(10)
+        context.stroke(CGRect(x: 305, y: 205, width: 390, height: 90))
+        context.setBlendMode(.multiply)
+        let shade = try XCTUnwrap(CGGradient(colorsSpace: CGColorSpaceCreateDeviceGray(),
+                                             colors: [CGColor(gray: 1, alpha: 1), CGColor(gray: 0.6, alpha: 1)] as CFArray, locations: nil))
+        context.drawLinearGradient(shade, start: .zero, end: CGPoint(x: 900, y: 0), options: [])
+        let photo = NSMutableData()
+        let destination = try XCTUnwrap(CGImageDestinationCreateWithData(photo, UTType.jpeg.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, try XCTUnwrap(context.makeImage()), [
+            kCGImagePropertyGPSDictionary: [kCGImagePropertyGPSLatitude: 12.5, kCGImagePropertyGPSLatitudeRef: "N"],
+        ] as CFDictionary)
+        XCTAssertTrue(CGImageDestinationFinalize(destination))
+
+        let signature = try DarkParts.signature(in: photo as Data)
+        XCTAssertEqual(Double(signature.width), 400, accuracy: 4)
+        XCTAssertEqual(Double(signature.height), 100, accuracy: 4)
+
+        let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = SignatureStore(fileURL: folder.appending(path: "Signature.png"))
+        try store.save(signature)
+        let kept = try XCTUnwrap(store.load())
+        // Read from a bitmap in sRGB, as colorAt answers in the color space of its own choice.
+        let bitmap = try XCTUnwrap(CGContext(data: nil, width: kept.width, height: kept.height, bitsPerComponent: 8, bytesPerRow: kept.width * 4,
+                                             space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        bitmap.draw(kept, in: CGRect(x: 0, y: 0, width: kept.width, height: kept.height))
+        let pixels = try XCTUnwrap(bitmap.data).assumingMemoryBound(to: UInt8.self)
+        func value(_ x: Int, _ channel: Int) -> Double { Double(pixels[(kept.height / 2 * kept.width + x) * 4 + channel]) / 255 }
+        for x in [5, kept.width - 6] {
+            XCTAssertGreaterThan(value(x, 3), 0.95)
+            XCTAssertEqual(value(x, 0), 0.1, accuracy: 0.08)
+            XCTAssertEqual(value(x, 1), 0.2, accuracy: 0.08)
+            XCTAssertEqual(value(x, 2), 0.7, accuracy: 0.1)
+        }
+        XCTAssertEqual(value(kept.width / 2, 3), 0, accuracy: 0.02, "the paper is gone")
+        let source = try XCTUnwrap(CGImageSourceCreateWithURL(store.fileURL as CFURL, nil))
+        XCTAssertNil((CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])?[kCGImagePropertyGPSDictionary])
+
+        let document = Fixtures.document(pages: [{ _ in }], mediaBox: Self.pageBox), page = try XCTUnwrap(document.page(at: 0))
+        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        Fixtures.asOneStep(undoManager) { model.placePicture(.signature(kept), on: page, centeredAt: CGPoint(x: 200, y: 200)) }
+        let saved = try XCTUnwrap(document.dataRepresentation().flatMap { PDFDocument(data: $0) })
+        let placed = try XCTUnwrap(saved.page(at: 0)?.annotations.first)
+        XCTAssertTrue(FillInPicture.Kind(of: placed) == .signature)
+        XCTAssertEqual(placed.bounds.width, 180, accuracy: 0.5)
+        XCTAssertEqual(placed.bounds.height, 45, accuracy: 2)
     }
 
     /// A Stamp that notes each change of `shouldDisplay` and whether it was on a page then.

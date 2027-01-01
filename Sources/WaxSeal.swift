@@ -1,4 +1,4 @@
-import CoreGraphics
+import CoreText
 import Foundation
 
 // The wax seal (封蝋): a lump of wax with initials or a simple design pressed into it. Unlike ink it
@@ -9,7 +9,37 @@ extension Seal {
     /// are written into the kept files, as those of the colors are.
     enum WaxDesign: String, Codable, CaseIterable, Identifiable, Sendable {
         case initials, star, heart, flower, leaf
+        case crown, shield, fleurDeLis, key, anchor, crossedSwords, sun, moonAndStar, laurelWreath, rose
+        case tree, fourLeafClover, bee, feather, horseshoe, snowflake, compassRose, cherryBlossom, dove, pawPrint
         var id: Self { self }
+    }
+
+    /// The typeface of the initials. Japanese characters are in Mincho whichever it is, as none has them.
+    /// The names are written into the kept files.
+    enum WaxTypeface: String, Codable, CaseIterable, Identifiable, Sendable {
+        case roman, script, copperplate
+        /// As on old charters and coats of arms.
+        case blackletter
+        var id: Self { self }
+
+        /// The name of its font. Every Mac, iPhone and iPad has the first three; the last comes with the app.
+        var fontName: String {
+            switch self {
+            case .roman: "Baskerville-Bold"
+            case .script: "SnellRoundhand-Black"
+            case .copperplate: "Copperplate-Bold"
+            case .blackletter: BundledFont.blackletter.name
+            }
+        }
+
+        /// How much thicker its lines are made, for a picture of side 1, so that thin ones still catch the light.
+        fileprivate var addedLineWidth: CGFloat {
+            switch self {
+            case .roman, .blackletter: 0
+            case .script: 0.0065
+            case .copperplate: 0.0043
+            }
+        }
     }
 
     enum WaxColor: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -28,22 +58,65 @@ extension Seal {
         }
     }
 
-    /// Letters in the serif of engraved seals; anything else as on the other seals.
+    /// Whether the initials are letters the typefaces for them have.
+    var hasLatinInitials: Bool { initials.allSatisfy(\.isASCII) }
+
+    /// Roman letters, as on engraved seals, each in its place; anything that is not a letter as on the
+    /// other seals. The other typefaces are drawn as a line (drawWaxInitials), as their letters reach over one another.
     var waxInitialPlaces: [Place] {
         let letters = Array(initials.trimmingCharacters(in: .whitespacesAndNewlines))
-        let isLatin = letters.allSatisfy(\.isASCII)
+        let isLatin = hasLatinInitials
+        guard !isLatin || waxTypeface == .roman else { return [] }
         // A capital is lower than the square of a Japanese character, so its place is higher.
         let size = isLatin ? CGSize(width: 0.42, height: 0.42) : CGSize(width: 0.40, height: 0.32)
         return Self.places(ofLine: letters, in: CGRect(x: 0.5 - size.width / 2, y: 0.5 - size.height / 2, width: size.width,
-                                                       height: size.height), font: isLatin ? "Baskerville-Bold" : SealGlyph.mincho)
+                                                       height: size.height), font: isLatin ? waxTypeface.fontName : SealGlyph.mincho)
     }
 
+    /// Draws initials in a typeface other than Roman into a square of side 1, as large as fits the middle.
+    func drawWaxInitials(in context: CGContext) {
+        let text = initials.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard hasLatinInitials, waxTypeface != .roman, !text.isEmpty else { return }
+        let font = waxTypeface == .blackletter ? BundledFont.blackletter.font(size: 100) : nil
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .init(kCTFontAttributeName as String): font ?? CTFontCreateWithName(waxTypeface.fontName as CFString, 100, nil),
+        ]))
+        let outline = CGMutablePath()
+        for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+            guard let used = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName].map({ $0 as! CTFont }) else { continue }
+            var glyphs = [CGGlyph](repeating: 0, count: CTRunGetGlyphCount(run))
+            var positions = [CGPoint](repeating: .zero, count: glyphs.count)
+            CTRunGetGlyphs(run, CFRange(), &glyphs)
+            CTRunGetPositions(run, CFRange(), &positions)
+            for (glyph, position) in zip(glyphs, positions) {
+                guard let path = CTFontCreatePathForGlyph(used, glyph, nil) else { continue }
+                outline.addPath(path, transform: CGAffineTransform(translationX: position.x, y: position.y))
+            }
+        }
+        // By what is drawn and not by the letters' widths, over which a script reaches far.
+        let drawn = outline.boundingBoxOfPath
+        guard drawn.width > 0, drawn.height > 0 else { return }
+        let scale = min(0.43 / drawn.width, 0.32 / drawn.height, 0.46 / hypot(drawn.width, drawn.height))
+        context.saveGState()
+        context.translateBy(x: 0.5, y: 0.5)
+        context.scaleBy(x: scale, y: scale)
+        context.translateBy(x: -drawn.midX, y: -drawn.midY)
+        context.addPath(outline)
+        context.setLineJoin(.round)
+        context.setLineWidth(waxTypeface.addedLineWidth / scale)
+        context.drawPath(using: waxTypeface.addedLineWidth > 0 ? .fillStroke : .fill)
+        context.restoreGState()
+    }
+}
+
+extension Seal.WaxDesign {
+
     /// Draws the design, but for initials, into the middle of a square of side 1.
-    func drawWaxDesign(in context: CGContext) {
+    func draw(in context: CGContext) {
         context.saveGState()
         defer { context.restoreGState() }
         context.translateBy(x: 0.5, y: 0.5)
-        switch waxDesign {
+        switch self {
         case .initials: break
         case .star:
             context.addLines(between: (0..<10).map { index in
@@ -81,6 +154,9 @@ extension Seal {
                 for side in [-1.0, 1.0] { veins += [CGPoint(x: 0, y: y), CGPoint(x: side * 0.065, y: y + 0.06)] }
             }
             context.strokeLineSegments(between: veins)
+        default:
+            context.scaleBy(x: 0.215, y: 0.215)
+            drawFigure(in: context)
         }
     }
 }

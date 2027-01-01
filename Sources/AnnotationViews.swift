@@ -112,6 +112,8 @@ struct AnnotationCategoryItems: View {
     /// Runs after each press; the panels give the keys back to the pages. It is part of every
     /// button's own action and not of a button style, as VoiceOver's press runs the action only.
     var afterPress: @MainActor () -> Void = {}
+    /// Whether Ink the Stamp is among them; the panel has it under its list of stamps.
+    var hasInkButton = true
 
     var body: some View {
         // Both lists are made by `@Sendable` closures, which belong to no actor: in the iOS tool strip
@@ -131,6 +133,7 @@ struct AnnotationCategoryItems: View {
                 .environment(\.isPickedTool, model.annotationTool == .signature)
             SealButton(model: model, afterPress: afterPress)
                 .environment(\.isPickedTool, model.annotationTool == .seal)
+            if hasInkButton { InkStampButton(model: model, afterPress: afterPress) }
         }
     }
 }
@@ -306,6 +309,8 @@ struct AnnotationCanvas: View {
             .pageDrag(model: model) { _, location in
                 points.append(location)
             } onEnded: { _, _ in
+                // What to do with a stamp is clear once it was pressed; that it cannot be moved stays said.
+                if model.stampInHand != nil, model.fillInPlacement == .annotation { isNoticeRead = true }
                 model.addDrawing(from: points)
                 points = []
             } onDiscarded: {
@@ -316,9 +321,23 @@ struct AnnotationCanvas: View {
             .accessibilityLabel(Text("Drawing Area"))
             .accessibilityValue(Text(model.annotationTool.title))
             .accessibilityHint(Text("Tap or drag to add the annotation."))
+            .accessibilityActions {
+                if model.stampInHand != nil {
+                    Button("Press in the Middle of the Page") { model.pressStampInTheMiddle() }
+                }
+            }
+            .background {
+                // Esc puts the stamp down.
+                if model.stampInHand != nil {
+                    Button("Stop Using Tool") { model.endAnnotationTool() }
+                        .keyboardShortcut(.escape, modifiers: [])
+                        .opacity(0)
+                        .accessibilityHidden(true)
+                }
+            }
             .overlay(alignment: .top) {
                 // Said before anything is drawn, as it cannot be moved afterwards.
-                if model.annotationTool.isFillIn, model.fillInPlacement == .page, !isNoticeRead {
+                if model.annotationTool.isFillIn, model.fillInPlacement == .page || model.stampInHand != nil, !isNoticeRead {
                     FillInNotice(model: model, isRead: $isNoticeRead).padding(.top, 8)
                 }
             }

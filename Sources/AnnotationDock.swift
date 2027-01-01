@@ -287,7 +287,8 @@ private struct AnnotationPanelContents: View {
                 } else if category == .layers {
                     LayerList(model: model, afterPress: afterPress)
                 } else {
-                    AnnotationCategoryItems(model: model, category: category, hasKeys: false, afterPress: afterPress)
+                    AnnotationCategoryItems(model: model, category: category, hasKeys: false, afterPress: afterPress, hasInkButton: false)
+                    if category == .signatureAndSeal { KeptStampList(model: model, afterPress: afterPress) }
                     if category == .stickyNotes {
                         Swatches(selection: Bindable(model).stickyNoteColor,
                                  choices: StickyNoteColor.allCases, title: \.title,

@@ -54,9 +54,12 @@ struct FillInPicture {
     /// A seal, as large as it is on paper, a date stamp's with `date`; nil without the memory to draw it.
     /// `seed` picks what is left to chance (Seal.pressed).
     static func seal(_ seal: Seal, on date: Date = .now, seed: UInt32? = nil) -> FillInPicture? {
-        seal.picture(on: date, seed: seed).map {
-            FillInPicture(kind: .seal, image: $0, largestSize: seal.sizeInPoints, showsPrint: seal.shape != .waxSeal)
-        }
+        seal.picture(on: date, seed: seed).map { .seal($0, of: seal) }
+    }
+
+    /// The same with the picture drawn already.
+    static func seal(_ picture: CGImage, of seal: Seal) -> FillInPicture {
+        FillInPicture(kind: .seal, image: picture, largestSize: seal.sizeInPoints, showsPrint: seal.shape != .waxSeal)
     }
 
     /// A Stamp showing a placed signature in another color, and the PDF it comes from, which must be
@@ -106,9 +109,9 @@ struct FillInPicture {
 extension ViewerModel {
     /// Adds the picture to the page as one undoable step, centered on `center` (page space),
     /// upright as the page is shown and kept inside the page, then selects it so it can be moved
-    /// and resized at once.
+    /// and resized at once; `keepsTool` leaves the tool picked, to place the next.
     @discardableResult
-    func placePicture(_ picture: FillInPicture, on page: PDFPage, centeredAt center: CGPoint) -> PDFAnnotation? {
+    func placePicture(_ picture: FillInPicture, on page: PDFPage, centeredAt center: CGPoint, keepsTool: Bool = false) -> PDFAnnotation? {
         let kind = picture.kind
         let showsPrint = picture.showsPrint
         let (image, size) = Self.placed(picture, on: page, within: picture.largestSize)
@@ -128,6 +131,10 @@ extension ViewerModel {
         let placed = PlacedAnnotation(annotation: annotation, page: page)
         // A refused picture is not on the page, so there is nothing to select.
         guard apply(.add([placed]), actionName: kind.actionName) else { return annotation }
+        if keepsTool {
+            selectPlaced(placed)
+            return annotation
+        }
         // Select Annotation is how a picture is moved and resized, so it starts selected.
         annotationTool = .selectAnnotation
         selectedAnnotation = placed
@@ -197,13 +204,16 @@ extension ViewerModel {
             return
         }
         guard let page = document.page(at: currentPageIndex) else { return }
+        placePicture(picture, on: page, centeredAt: middleInSight(of: page))
+    }
+
+    /// The middle of the part of a page that is in sight, or else of the page.
+    func middleInSight(of page: PDFPage) -> CGPoint {
         let pageBox = page.shownArea
-        var center = CGPoint(x: pageBox.midX, y: pageBox.midY)
-        // When the page is only partly in sight, aim for the part that is.
         if let view = pdfView {
             let visible = view.convert(view.bounds, to: page).standardized.intersection(pageBox)
-            if !visible.isNull, !visible.isEmpty { center = CGPoint(x: visible.midX, y: visible.midY) }
+            if !visible.isNull, !visible.isEmpty { return CGPoint(x: visible.midX, y: visible.midY) }
         }
-        placePicture(picture, on: page, centeredAt: center)
+        return CGPoint(x: pageBox.midX, y: pageBox.midY)
     }
 }
