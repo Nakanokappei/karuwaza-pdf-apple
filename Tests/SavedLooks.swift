@@ -38,6 +38,16 @@ extension XCTestCase {
         return try XCTUnwrap(document.page(at: 0))
     }
 
+    /// The first page of a file with its looks as they are in it. PDFKit draws the text of a field by itself, from what is
+    /// typed in it, whatever its look has; that of a stamp it draws as it is.
+    func pageWithLooksOfFields(in data: Data) throws -> PDFPage {
+        var data = data
+        while let place = data.range(of: Data("/Widget".utf8)) { data.replaceSubrange(place, with: Data("/Stamp ".utf8)) }
+        let page = try page(of: data)
+        XCTAssertFalse(page.annotations.contains { $0.type == "Widget" })
+        return page
+    }
+
     /// The document with the looks PDFKit draws.
     func writtenByPDFKitAlone(_ document: PDFDocument) throws -> Data {
         var data: Data?

@@ -3,7 +3,7 @@ import XCTest
 @testable import KaruwazaPDF
 
 /// What is filled into a form is saved with looks made here. They are those PDFKit draws on the page, and writes when it
-/// writes the whole file, so that nothing looks otherwise after saving.
+/// writes the whole file, so that nothing looks otherwise after saving, but for those in which PDFKit loses some of the text.
 @MainActor
 final class FormFieldLookTests: XCTestCase {
     private struct Sample {
@@ -29,6 +29,7 @@ final class FormFieldLookTests: XCTestCase {
         let (colors, button) = ("/MK << /BC [0 0 1] /BG [1 1 0.5] >>", "/FT /Btn /DA (/F0 12 Tf 0.4 g)")
         samples += [
             .init(name: "middle", entries: "/FT /Tx /Q 1 /DA (/F0 12 Tf 0 g)", text: "middle"),
+            .init(name: "letters with one sign for two", entries: "/FT /Tx /DA (/F1 12 Tf 0 g)", text: "fine office"),
             .init(name: "size left to the app", entries: "/FT /Tx /DA (/F0 0 Tf 0 g)", size: CGSize(width: 150, height: 40), text: "size"),
             .init(name: "size with a fraction", entries: "/FT /Tx /DA (/F0 13.6 Tf 0 g)", text: "size"),
             .init(name: "made smaller", entries: "/FT /Tx /DA (/F0 12 Tf 0 g)", text: longText),
@@ -104,6 +105,7 @@ final class FormFieldLookTests: XCTestCase {
             XCTAssertGreaterThan(plain.count, 10)
             try assertAlike(reread, shown, plain, "\(name), as before saving")
             try assertAlike(reread, oldPage, shown.annotations, "\(name), as PDFKit writes it")
+            try assertAlike(try pageWithLooksOfFields(in: data), try pageWithLooksOfFields(in: old), shown.annotations, "\(name), as other apps show it")
             XCTAssertEqual(reread.string, oldPage.string, name)
             XCTAssertEqual(reread.annotations.map(\.widgetStringValue), oldPage.annotations.map(\.widgetStringValue), name)
 
@@ -125,6 +127,82 @@ final class FormFieldLookTests: XCTestCase {
                 XCTAssertNotNil(now.annotation["KZ"], place)
             }
         }
+    }
+
+    /// What is in a field that is turned looks as in an upright one with its sides the other way around. PDFKit would
+    /// have the text run across the narrow field.
+    func testFieldsAreTurned() throws {
+        let list = "/FT /Ch /Opt [(One) (Two) <FEFF65E5672C>]"
+        let kinds = [("/FT /Tx", "Ag 山田 123"), ("/FT /Tx /Q 2", "right"), ("/FT /Tx /Ff 4096", "first\nsecond 二"), ("/FT /Tx /Ff 16777216 /MaxLen 8", "1234"),
+                     ("\(list) /Ff 131072", "Two"), (list, "Two"), ("/FT /Tx /AP << /N LOOK >>", "over")]
+        // The look of the last field comes after all of them.
+        func drawn(rotation: Int) throws -> (pixels: (bytes: [UInt8], width: Int, height: Int), fields: [CGRect], looks: [SavedLook]) {
+            let size = rotation % 180 == 0 ? CGSize(width: 110, height: 40) : CGSize(width: 40, height: 110)
+            let samples = kinds.enumerated().map { index, kind in
+                Sample(name: "field \(index)", entries: kind.0.replacingOccurrences(of: "LOOK", with: "\(8 + kinds.count) 0 R") + " /DA (/F0 12 Tf 0 g) /MK << /R \(rotation) /BC [0 0 1] >>", size: size, text: kind.1)
+            }
+            let content = "0.8 1 0.8 rg 0 0 200 200 re f BT /F0 12 Tf 2 5 Td (old) Tj ET"
+            let contents = Self.form(samples, further: ["<< /Type /XObject /Subtype /Form /BBox [0 0 \(Int(size.width)) \(Int(size.height))] /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream"])
+            let (_, _, file) = try Fixtures.open(contents)
+            fillIn(samples, on: try XCTUnwrap(file.pdf.page(at: 0)))
+            let data = try file.savedData(keepingFile: false), page = try pageWithLooksOfFields(in: data)
+            XCTAssertTrue(data.starts(with: contents))
+            return (try drawnPixels(of: page), page.annotations.map(\.bounds), try savedLooks(in: data))
+        }
+        let upright = try drawn(rotation: 0), scale = 4
+        for rotation in [90, 270, -90] {
+            let turned = try drawn(rotation: rotation)
+            XCTAssertEqual(turned.looks.map { $0.letters.joined() }, upright.looks.map { $0.letters.joined() })
+            for (index, (field, before)) in zip(turned.fields, upright.fields).enumerated() {
+                let (width, height) = (Int(before.width) * scale, Int(before.height) * scale)
+                // Counted from the lower left corner of each field.
+                func color(_ drawing: (bytes: [UInt8], width: Int, height: Int), _ field: CGRect, _ x: Int, _ y: Int) -> [UInt8] {
+                    let place = ((drawing.height - 1 - Int(field.minY) * scale - y) * drawing.width + Int(field.minX) * scale + x) * 4
+                    return Array(drawing.bytes[place..<place + 3])
+                }
+                func turnedColor(_ x: Int, _ y: Int) -> [UInt8] {
+                    rotation == 90 ? color(turned.pixels, field, height - 1 - y, x) : color(turned.pixels, field, y, width - 1 - x)
+                }
+                // Quartz draws the edges of upright letters otherwise than those of turned ones, so it is where the
+                // letters are that has to be the same.
+                func letters(_ color: (Int, Int) -> [UInt8]) -> CGRect {
+                    var area = CGRect.null
+                    for y in 0..<height {
+                        for x in 0..<width where color(x, y).allSatisfy({ $0 < 100 }) { area = area.union(CGRect(x: x, y: y, width: 1, height: 1)) }
+                    }
+                    return area
+                }
+                let (a, b) = (letters { color(upright.pixels, before, $0, $1) }, letters(turnedColor)), place = "\(rotation), \(index)"
+                XCTAssertGreaterThan(a.width, 40, place)
+                for (one, other) in [(a.minX, b.minX), (a.maxX, b.maxX), (a.minY, b.minY), (a.maxY, b.maxY)] {
+                    XCTAssertEqual(one, other, accuracy: 2, place)
+                }
+                XCTAssertEqual(color(upright.pixels, before, width - 12, 12), turnedColor(width - 12, 12), place)
+            }
+        }
+    }
+
+    /// In a font that is wider than that of the system, PDFKit breaks a text it takes to fit on one line, and only the
+    /// first line is seen.
+    func testATextOnOneLineIsSeenAsAWhole() throws {
+        let samples = [
+            Sample(name: "wide", entries: "/FT /Tx /DA (/F2 16 Tf 0 g)", size: CGSize(width: 92, height: 24), text: "0123 4567"),
+            Sample(name: "without the margin", entries: "/FT /Tx /Q 2 /DA (/F2 12 Tf 0 g)", size: CGSize(width: 60, height: 20), text: "12 34 56"),
+            // Two lines are seen here, as PDFKit has them, and stay so.
+            Sample(name: "room for two", entries: "/FT /Tx /DA (/F2 16 Tf 0 g)", size: CGSize(width: 72, height: 60), text: "01234 5678"),
+        ]
+        let (_, _, file) = try Fixtures.open(Self.form(samples)), shown = try XCTUnwrap(file.pdf.page(at: 0))
+        fillIn(samples, on: shown)
+        let data = try file.savedData(keepingFile: false), old = try writtenByPDFKitAlone(file.pdf)
+        func letters(_ data: Data) throws -> [Int] { try savedLooks(in: data).map { look in
+            // Courier is a font with Latin letters only, and its letters are written as they are.
+            look.operators.matches(of: /\(([^)]*)\)/).flatMap(\.output.1).filter { $0 != " " }.count
+        } }
+        let (now, before) = (try letters(data), try letters(old))
+        XCTAssertEqual(now, [8, 6, 9])
+        XCTAssertLessThan(before[0], now[0])
+        XCTAssertLessThan(before[1], now[1])
+        try assertAlike(try pageWithLooksOfFields(in: data), try pageWithLooksOfFields(in: old), [shown.annotations[2]], "room for two")
     }
 
     /// A button whose look is in the file keeps it, and a field that is as it was keeps all.
@@ -185,7 +263,9 @@ final class FormFieldLookTests: XCTestCase {
         let data = try file.savedData(keepingFile: false)
         XCTAssertTrue(data.starts(with: contents))
         try assertAlike(try page(of: data), shown, shown.annotations, "as before saving")
-        try assertAlike(try page(of: data), try page(of: try writtenByPDFKitAlone(file.pdf)), shown.annotations, "as PDFKit writes it")
+        let writtenAnew = try writtenByPDFKitAlone(file.pdf)
+        try assertAlike(try page(of: data), try page(of: writtenAnew), shown.annotations, "as PDFKit writes it")
+        try assertAlike(try pageWithLooksOfFields(in: data), try pageWithLooksOfFields(in: writtenAnew), shown.annotations, "as other apps show it")
         func backgroundsKept(in data: Data) throws -> [PDFStructure.Reference?] {
             let structure = try XCTUnwrap(PDFStructure(data))
             return try savedLooks(in: data).map { look in
@@ -207,6 +287,7 @@ final class FormFieldLookTests: XCTestCase {
         XCTAssertTrue(second.starts(with: data))
         XCTAssertEqual(try backgroundsKept(in: second), kept)
         try assertAlike(try page(of: second), shownAgain, shownAgain.annotations, "filled in again")
+        try assertAlike(try pageWithLooksOfFields(in: second), try pageWithLooksOfFields(in: try writtenByPDFKitAlone(again.pdf)), shownAgain.annotations, "filled in again, as other apps show it")
         XCTAssertFalse(try XCTUnwrap(try page(of: second).string).contains("new"))
     }
 
