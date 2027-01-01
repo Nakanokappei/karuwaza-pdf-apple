@@ -140,7 +140,7 @@ final class SealTests: XCTestCase {
 
     /// Mincho, or Gothic on a date stamp, until another is chosen, which then stays whatever the shape.
     func testTypefaceIsTheUsualOneOfTheShapeUntilChosen() throws {
-        for shape in Seal.Shape.allCases where shape != .waxSeal {
+        for shape in Seal.Shape.allCases where shape != .waxSeal && shape != .custom {
             var seal = made("代表者印", shape, around: "株式会社アルファ")
             (seal.organization, seal.wording) = ("みほん商事", "受領")
             XCTAssertEqual(seal.usedTypeface, shape.isDateStamp ? .gothic : .mincho)

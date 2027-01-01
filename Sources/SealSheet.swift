@@ -49,6 +49,7 @@ private extension Seal.Shape {
         case .roundDateStamp: "Date Stamp (Round)"
         case .rectangularDateStamp: "Date Stamp (Rectangular)"
         case .waxSeal: "Wax Seal"
+        case .custom: "Custom"
         }
     }
 }
@@ -109,8 +110,9 @@ private extension Seal.WaxColor {
 }
 
 private extension Seal {
-    /// What a kept seal is called when it is read out: its words, or for wax what it is.
+    /// What a kept seal is called when it is read out: its words, or for wax and a picture what it is.
     var spokenName: String {
+        if shape == .custom { return String(localized: "Custom") }
         guard shape == .waxSeal else { return name }
         return [String(localized: "Wax Seal"), waxDesign == .initials ? name : String(localized: waxDesign.title)].joined(separator: " ")
     }
@@ -273,6 +275,10 @@ struct SealSheet: View {
     /// opens, so no two are alike; the pictures show it, so what is seen is what is placed.
     @State private var nextPressing = UInt32.random(in: 1 ... .max)
     @State private var saveFailure: String?
+    /// Whether something is dragged over the form, where a picture for a custom stamp can be dropped.
+    @State private var isDropTarget = false
+    /// Why a picture did not become the face of a custom stamp.
+    @State private var pictureFailure: FacePicture.Failure?
     @Environment(\.dismiss) private var dismiss
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -304,6 +310,12 @@ struct SealSheet: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in today = .now }
+        .alert("The picture cannot be used.", isPresented: Binding(presenting: $pictureFailure)) {} message: {
+            switch pictureFailure {
+            case .hasNoDarkParts: Text("Nothing in it is dark enough to stand out from the ground.")
+            case .isUnreadable, nil: Text("It could not be read as a picture.")
+            }
+        }
         .alert("The stamp could not be kept.", isPresented: Binding(presenting: $saveFailure)) {} message: { Text(verbatim: saveFailure ?? "") }
     }
 
@@ -400,6 +412,20 @@ struct SealSheet: View {
             VStack(spacing: 8) {
                 SealPicture(seal: seal.wrappedValue, date: date)
                     .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        if seal.wrappedValue.shape == .custom, seal.wrappedValue.facePicture == nil {
+                            ZStack {
+                                // Covers the stamp shown before, which stays until the next is drawn. The
+                                // paper is white whatever the appearance is, and so the text is gray.
+                                Color.white
+                                Text("Choose a picture, or drop it here.")
+                                    .font(.callout)
+                                    .foregroundStyle(.gray)
+                                    .multilineTextAlignment(.center)
+                                    .padding()
+                            }
+                        }
+                    }
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(.secondary.opacity(0.5)))
                     .frame(maxWidth: 240, maxHeight: isWide ? 240 : 200)
@@ -424,6 +450,10 @@ struct SealSheet: View {
             .scrollBounceBehavior(.basedOnSize)
         }
         .padding()
+        .takesDroppedFiles(isTargeted: Binding(get: { isDropTarget && seal.wrappedValue.shape == .custom }, set: { isDropTarget = $0 }),
+                           isEnabled: seal.wrappedValue.shape == .custom) { files in
+            if let file = files.first { useAsFace(file.data) }
+        }
     }
 
     @ViewBuilder
@@ -455,6 +485,14 @@ struct SealSheet: View {
             dateStampSettings(of: seal)
         case .waxSeal:
             waxSettings(of: seal)
+        case .custom:
+            VStack(alignment: .leading, spacing: 4) {
+                PictureChoice(use: useAsFace)
+                Text("The dark parts of the picture are pressed in the ink color. The light ground and the margins are left out. Its text cannot be changed here. The stamp keeps neither the colors of the picture nor where it was taken.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         let missing = seal.wrappedValue.charactersWithoutOutline
         if !missing.isEmpty {
@@ -463,9 +501,11 @@ struct SealSheet: View {
                 .foregroundStyle(.red)
         }
         if shape != .waxSeal {
-            // The usual one of the shape until another is chosen.
-            segments("Typeface", selection: Binding(get: { seal.wrappedValue.usedTypeface }, set: { seal.wrappedValue.typeface = $0 })) {
-                ForEach(Seal.Typeface.choices(for: shape)) { Text($0.title).tag($0) }
+            if shape != .custom {
+                // The usual one of the shape until another is chosen.
+                segments("Typeface", selection: Binding(get: { seal.wrappedValue.usedTypeface }, set: { seal.wrappedValue.typeface = $0 })) {
+                    ForEach(Seal.Typeface.choices(for: shape)) { Text($0.title).tag($0) }
+                }
             }
             let replaced = seal.wrappedValue.charactersInMinchoInstead
             if !replaced.isEmpty {
@@ -598,6 +638,20 @@ struct SealSheet: View {
     }
 
     // MARK: Actions
+
+    /// Makes the dark parts of a picture the face of the stamp being made; one that cannot be used changes nothing.
+    private func useAsFace(_ picture: Data) {
+        guard let id = draft?.id else { return }
+        Task {
+            let made = await Task.detached(priority: .userInitiated) { Result { try FacePicture(ofDarkPartsIn: picture) } }.value
+            // The form may be about another stamp by now, or closed.
+            guard draft?.id == id else { return }
+            switch made {
+            case .success(let face): draft?.facePicture = face
+            case .failure(let error): pictureFailure = error as? FacePicture.Failure ?? .isUnreadable
+            }
+        }
+    }
 
     /// Keeps the seal being made and goes back to the kept ones, with it chosen.
     private func keep() {

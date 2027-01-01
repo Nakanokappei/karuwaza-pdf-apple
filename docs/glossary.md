@@ -19,6 +19,7 @@ The words the interface uses, and what they are called in the code where the two
 | Wax Seal | 封蝋 | `Seal.Shape.waxSeal` |
 | Design | 図柄 | `Seal.WaxDesign`; the cases have the English names, such as `crossedSwords` |
 | Typeface of initials: Roman, Script, Copperplate, Blackletter | 書体: ローマン体, 筆記体, カッパープレート, ブラックレター | `Seal.WaxTypeface` |
+| Custom | カスタム | `Seal.Shape.custom`; its face, made from a picture, is `FacePicture` |
 | Material: Stone, Buffalo Horn, Boxwood, Rubber | 材質: 石, 水牛, つげ, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
 | Typeface: Mincho, Gothic, Round Gothic, Clerical | 書体: 明朝, 角ゴシック, 丸ゴシック, 隷書 | `Seal.Typeface` |
 | Ink Color: Vermilion, Indigo, Black | 朱肉の色: 朱, 藍, 黒 | `Seal.Ink` |

@@ -25,6 +25,8 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         case rectangularDateStamp
         /// 封蝋: a lump of wax with initials or a simple design pressed into it.
         case waxSeal
+        /// A face made from a picture, such as one of a stamp the person has.
+        case custom
         var id: Self { self }
 
         var isDateStamp: Bool { self == .roundDateStamp || self == .rectangularDateStamp }
@@ -37,6 +39,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
             case .roundDateStamp: 27
             case .rectangularDateStamp: 40
             case .waxSeal: 25
+            case .custom: 21
             }
         }
 
@@ -47,6 +50,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
             case .roundDateStamp: 18...40
             case .rectangularDateStamp: 25...50
             case .waxSeal: 15...40
+            case .custom: 10...50
             }
         }
 
@@ -147,6 +151,8 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// Whether a round seal has a ring with a text around its middle, or is one circle only.
     var hasOuterRing = true
     var middleCircle = MiddleCircle.medium
+    /// The face of a custom stamp; the others keep it unused.
+    var facePicture: FacePicture?
     /// The typeface chosen for it; nil is the usual one of its shape.
     var typeface: Typeface?
     var ink = Ink.vermilion
@@ -170,7 +176,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var waxColor = WaxColor.red
     /// Picks where the ink is thin, or how the wax ran; another number is another pressing of the same seal.
     var pressing: UInt32 = 1
-    /// The length of its side, its width or its diameter on paper, in millimeters.
+    /// The length of its side, its width or its diameter on paper, or of a custom one's longer side, in millimeters.
     var size = Shape.square.usualSize
 
     /// Date stamps are always rubber.
@@ -193,8 +199,16 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         withUnsafeBytes(of: id.uuid) { $0.reduce(2_166_136_261) { ($0 ^ UInt32($1)) &* 16_777_619 } }
     }
 
+    /// The part of a square of side 1 its picture takes up, in the middle of it.
+    var extentInSquare: CGSize {
+        guard shape == .custom else { return CGSize(width: 1, height: shape.aspect) }
+        guard let proportions = facePicture?.proportions else { return CGSize(width: 1, height: 1) }
+        // With as much paper around it as the others have.
+        return CGSize(width: proportions.width * Self.extent + 1 - Self.extent, height: proportions.height * Self.extent + 1 - Self.extent)
+    }
+
     /// The size in points, 72 to an inch.
-    var sizeInPoints: CGSize { CGSize(widthMm: size, heightMm: size * shape.aspect) }
+    var sizeInPoints: CGSize { CGSize(widthMm: size * extentInSquare.width, heightMm: size * extentInSquare.height) }
 
     /// The texts this shape shows, as they are read; the others are kept unused.
     private var texts: [String] {
@@ -205,11 +219,14 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         case .roundDateStamp, .rectangularDateStamp:
             [organization, wording].map { Self.lines(of: $0).map { String($0) }.joined(separator: " ") }
         case .waxSeal: waxDesign == .initials ? [initials] : []
+        case .custom: []
         }
     }
 
-    /// Whether there is nothing to press: each shape needs one of its texts, but for a wax seal with a design.
+    /// Whether there is nothing to press: each shape needs one of its texts, but for a wax seal with a design
+    /// and a custom stamp, which needs its picture.
     var isBlank: Bool {
+        if shape == .custom { return facePicture == nil }
         if shape == .waxSeal, waxDesign != .initials { return false }
         return texts.joined().allSatisfy(\.isWhitespace)
     }
@@ -307,6 +324,8 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
             return dateStampPlaces(on: date)
         case .waxSeal:
             return waxDesign == .initials ? waxInitialPlaces : []
+        case .custom:
+            return []
         }
     }
 
@@ -404,6 +423,13 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
             drawDateStampFrame(in: context)
         case .waxSeal:
             if waxDesign == .initials { drawWaxInitials(in: context) } else { waxDesign.draw(in: context) }
+        case .custom:
+            if let image = facePicture?.image {
+                let part = extentInSquare, paper = 1 - Self.extent
+                context.interpolationQuality = .high
+                context.draw(image, in: CGRect(x: 0.5 - (part.width - paper) / 2, y: 0.5 - (part.height - paper) / 2,
+                                               width: part.width - paper, height: part.height - paper))
+            }
         }
         for place in places(on: date) {
             SealGlyph(of: place.character, isVertical: place.isVertical, font: place.font).draw(at: place, in: context)
@@ -551,7 +577,7 @@ struct SealGlyph {
 
 extension Seal {
     private enum CodingKeys: String, CodingKey {
-        case id, madeAt, shape, text, ringText, hasOuterRing, middleCircle, typeface, ink, material, nthPressing, inkPress, organization, wording, dateStyle
+        case id, madeAt, shape, text, ringText, hasOuterRing, middleCircle, facePicture, typeface, ink, material, nthPressing, inkPress, organization, wording, dateStyle
         case initials, waxTypeface, waxDesign, waxColor, pressing, size
         /// What earlier versions have instead of the material and the pressing.
         case texture
@@ -584,6 +610,7 @@ extension Seal {
         try kept.encode(ringText, forKey: .ringText)
         try kept.encode(hasOuterRing, forKey: .hasOuterRing)
         try kept.encode(middleCircle, forKey: .middleCircle)
+        try kept.encodeIfPresent(facePicture, forKey: .facePicture)
         try kept.encodeIfPresent(typeface, forKey: .typeface)
         try kept.encode(ink, forKey: .ink)
         try kept.encode(material, forKey: .material)
@@ -621,6 +648,7 @@ extension Seal {
         size = try kept.decode(Double.self, forKey: .size)
         hasOuterRing = try kept.decodeIfPresent(Bool.self, forKey: .hasOuterRing) ?? hasOuterRing
         middleCircle = try kept.decodeIfPresent(MiddleCircle.self, forKey: .middleCircle) ?? middleCircle
+        facePicture = try kept.decodeIfPresent(FacePicture.self, forKey: .facePicture)
         typeface = try kept.decodeIfPresent(Typeface.self, forKey: .typeface)
         organization = try kept.decodeIfPresent(String.self, forKey: .organization) ?? organization
         wording = try kept.decodeIfPresent(String.self, forKey: .wording) ?? wording

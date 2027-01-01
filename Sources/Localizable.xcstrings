@@ -7070,6 +7070,76 @@
         }
       }
     },
+    "Custom" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタム"
+          }
+        }
+      }
+    },
+    "Choose Photo…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "写真を選択…"
+          }
+        }
+      }
+    },
+    "Choose a picture, or drop it here." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像を選ぶか、ここにドロップしてください。"
+          }
+        }
+      }
+    },
+    "The dark parts of the picture are pressed in the ink color. The light ground and the margins are left out. Its text cannot be changed here. The stamp keeps neither the colors of the picture nor where it was taken." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像の濃い部分を、朱肉の色で押します。明るい地と余白は取り除きます。文字は変えられません。元の画像の色や、写真の撮影場所は残しません。"
+          }
+        }
+      }
+    },
+    "The picture cannot be used." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画像は使えません。"
+          }
+        }
+      }
+    },
+    "Nothing in it is dark enough to stand out from the ground." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "地の色と見分けられる濃い部分がありません。"
+          }
+        }
+      }
+    },
+    "It could not be read as a picture." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像として読めませんでした。"
+          }
+        }
+      }
+    },
     "Vermilion" : {
       "localizations" : {
         "ja" : {

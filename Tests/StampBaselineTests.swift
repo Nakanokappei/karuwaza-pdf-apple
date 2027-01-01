@@ -69,7 +69,7 @@ final class StampBaselineTests: XCTestCase {
         let names: Set = ["id", "madeAt", "shape", "text", "ringText", "ink", "texture", "material", "nthPressing", "organization", "wording", "dateStyle",
                           "initials", "waxDesign", "waxColor", "pressing", "size"]
         XCTAssertTrue(names.isSubset(of: Set(kept.keys)), "missing: \(names.subtracting(kept.keys))")
-        XCTAssertEqual(Seal.Shape.allCases.map(\.rawValue), ["square", "round", "roundDateStamp", "rectangularDateStamp", "waxSeal"])
+        XCTAssertEqual(Seal.Shape.allCases.map(\.rawValue), ["square", "round", "roundDateStamp", "rectangularDateStamp", "waxSeal", "custom"])
         XCTAssertEqual(Seal.Material.allCases.map(\.rawValue), ["stone", "resin", "boxwood", "rubber"])
         XCTAssertEqual(Seal.Ink.allCases.map(\.rawValue), ["vermilion", "blue", "black"])
         XCTAssertEqual(FillInPicture.Kind.seal.markerKey.rawValue, "/KaruwazaSeal")
