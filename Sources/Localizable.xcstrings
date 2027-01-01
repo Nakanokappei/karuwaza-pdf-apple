@@ -6880,6 +6880,26 @@
         }
       }
     },
+    "Outer Ring" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外側のリング"
+          }
+        }
+      }
+    },
+    "Circle in the Middle" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "真ん中の円"
+          }
+        }
+      }
+    },
     "Text Around" : {
       "localizations" : {
         "ja" : {

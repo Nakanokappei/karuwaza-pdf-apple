@@ -13,6 +13,8 @@ The words the interface uses, and what they are called in the code where the two
 | Signature & Stamp | サインとスタンプ | `AnnotationCategory.signatureAndSeal` |
 | Square Seal | 角印 | `Seal.Shape.square` |
 | Round Seal | 丸印 | `Seal.Shape.round` |
+| Outer Ring | 外側のリング | `Seal.hasOuterRing`; its text, Text Around (周りの文字), is `ringText` |
+| Circle in the Middle: Small, Medium, Large | 真ん中の円: 小, 中, 大 | `Seal.MiddleCircle` |
 | Date Stamp (Round), Date Stamp (Rectangular) | 日付印（丸）, 日付印（四角） | `Seal.Shape.roundDateStamp`, `.rectangularDateStamp` |
 | Wax Seal | 封蝋 | `Seal.Shape.waxSeal` |
 | Material: Stone, Buffalo Horn, Boxwood, Rubber | 材質: 石, 水牛, つげ, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |

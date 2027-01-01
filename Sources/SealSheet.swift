@@ -85,6 +85,16 @@ private extension Seal {
     }
 }
 
+private extension Seal.MiddleCircle {
+    var title: LocalizedStringKey {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .large: "Large"
+        }
+    }
+}
+
 private extension Seal.Typeface {
     var title: LocalizedStringKey {
         switch self {
@@ -343,7 +353,13 @@ struct SealSheet: View {
         case .square:
             columnsField(of: seal)
         case .round:
-            field("Text Around", text: seal.ringText, prompt: "Company name")
+            Toggle("Outer Ring", isOn: seal.hasOuterRing)
+            if seal.wrappedValue.hasOuterRing {
+                field("Text Around", text: seal.ringText, prompt: "Company name")
+                segments("Circle in the Middle", selection: seal.middleCircle) {
+                    ForEach(Seal.MiddleCircle.allCases) { Text($0.title).tag($0) }
+                }
+            }
             columnsField(of: seal)
         case .roundDateStamp, .rectangularDateStamp:
             dateStampSettings(of: seal)
@@ -482,7 +498,9 @@ struct SealSheet: View {
         }
     }
 
-    private func textTitle(for seal: Seal) -> LocalizedStringKey { seal.shape == .square ? "Seal Text" : "Text in the Middle" }
+    private func textTitle(for seal: Seal) -> LocalizedStringKey {
+        seal.shape == .round && seal.hasOuterRing ? "Text in the Middle" : "Seal Text"
+    }
 
     // MARK: Actions
 

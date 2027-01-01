@@ -85,6 +85,57 @@ final class SealTests: XCTestCase {
             .contains { $0.center.y < 0.2 })
     }
 
+    // MARK: - Outer ring
+
+    /// Without its ring a round seal is one circle with the text in it; the text around waits for the ring.
+    func testRoundSealWithoutOuterRing() throws {
+        var seal = made("見本", .round, around: "株式会社アルファ😀")
+        let withRing = try XCTUnwrap(seal.face()).covered
+        seal.hasOuterRing = false
+        XCTAssertEqual(seal.name, "見本")
+        XCTAssertEqual(seal.charactersWithoutOutline, [])
+        XCTAssertNotEqual(try XCTUnwrap(seal.face()).covered, withRing)
+        for text in ["見", "見本", "見本印", "見本商店", "見本商店之印", "長い名前の一列/二"] {
+            seal.text = text
+            for place in seal.places(on: .now) {
+                for (x, y) in [(-0.5, -0.5), (-0.5, 0.5), (0.5, -0.5), (0.5, 0.5)] {
+                    let corner = hypot(place.center.x + place.size.width * x - 0.5, place.center.y + place.size.height * y - 0.5)
+                    XCTAssertLessThan(corner, Seal.extent / 2 - Seal.frameWidth, "\(text) stays inside the circle")
+                }
+            }
+        }
+        seal.text = ""
+        XCTAssertTrue(seal.isBlank, "the text around is not shown")
+        XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
+        seal.hasOuterRing = true
+        XCTAssertFalse(seal.isBlank)
+    }
+
+    /// The larger the circle in the middle, the larger the text in it and the smaller the one around it.
+    func testCircleInTheMiddle() throws {
+        var seal = made("印", .round, around: "株")
+        var middle: [CGFloat] = [], around: [CGFloat] = []
+        for circle in Seal.MiddleCircle.allCases {
+            seal.middleCircle = circle
+            let places = seal.places(on: .now)
+            around.append(places[0].size.height)
+            middle.append(places[1].size.height)
+            XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
+        }
+        XCTAssertEqual(middle, middle.sorted())
+        XCTAssertEqual(around, around.sorted(by: >))
+        XCTAssertEqual(Set(middle).count, 3)
+        XCTAssertEqual(Seal.MiddleCircle.allCases.map(\.rawValue), ["small", "medium", "large"], "written into the kept files")
+    }
+
+    /// One kept before there was the choice has its ring, and the circle it had.
+    func testSealKeptBeforeTheRingWasAChoice() throws {
+        let kept = #"{"id":"11111111-2222-3333-4444-555555555555","ink":"black","madeAt":100,"pressing":77,"ringText":"株式会社アルファ","shape":"round","size":18,"text":"代表者印","texture":"even"}"#
+        let seal = try JSONDecoder().decode(Seal.self, from: Data(kept.utf8))
+        XCTAssertTrue(seal.hasOuterRing)
+        XCTAssertEqual(seal.middleCircle, .medium)
+    }
+
     // MARK: - Typeface
 
     /// Mincho, or Gothic on a date stamp, until another is chosen, which then stays whatever the shape.

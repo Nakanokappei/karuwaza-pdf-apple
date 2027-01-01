@@ -16,7 +16,8 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     enum Shape: String, Codable, CaseIterable, Identifiable, Sendable {
         /// 角印: a square frame, the text in columns from the right.
         case square
-        /// 丸印: two circles, one text around between them and another in columns inside.
+        /// 丸印: two circles, one text around between them and another in columns inside; or, without the
+        /// outer ring, one circle around the columns.
         case round
         /// 日付印（丸）: a circle in three bands, an organization's name, the date and a word such as 受領.
         case roundDateStamp
@@ -117,6 +118,21 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         var runsOutOfInk: Bool { self != .rubber }
     }
 
+    /// How large the circle in the middle of a round seal is, inside its outer ring.
+    enum MiddleCircle: String, Codable, CaseIterable, Identifiable, Sendable {
+        case small, medium, large
+        var id: Self { self }
+
+        /// For a picture of side 1. The larger it is, the smaller the characters around it are.
+        var radius: CGFloat {
+            switch self {
+            case .small: 0.2
+            case .medium: 0.245
+            case .large: 0.3
+            }
+        }
+    }
+
     /// How many pressings there are from one inking to the next.
     static let nthPressings = 1...4
 
@@ -126,8 +142,11 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var shape = Shape.square
     /// The text in columns: all of a square seal's, or the middle of a round one's.
     var text = ""
-    /// The text around the middle of a round seal. A square seal keeps it unused.
+    /// The text around the middle of a round seal. A seal without an outer ring keeps it unused.
     var ringText = ""
+    /// Whether a round seal has a ring with a text around its middle, or is one circle only.
+    var hasOuterRing = true
+    var middleCircle = MiddleCircle.medium
     /// The typeface chosen for it; nil is the usual one of its shape.
     var typeface: Typeface?
     var ink = Ink.vermilion
@@ -181,7 +200,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         let middle = columns.map { String($0) }.joined()
         return switch shape {
         case .square: [middle]
-        case .round: [String(ringCharacters), middle]
+        case .round: hasOuterRing ? [String(ringCharacters), middle] : [middle]
         case .roundDateStamp, .rectangularDateStamp:
             [organization, wording].map { Self.lines(of: $0).map { String($0) }.joined(separator: " ") }
         case .waxSeal: waxDesign == .initials ? [initials] : []
@@ -261,8 +280,6 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// no edge is cut.
     static let extent: CGFloat = 0.98
     static let frameWidth: CGFloat = 0.036
-    /// The radius of the round seal's inner circle.
-    private static let innerRadius: CGFloat = 0.245
     /// How far around the text goes; the gap is at the bottom.
     private static let sweep: CGFloat = 300 * .pi / 180
 
@@ -274,11 +291,13 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
             let side = (Self.extent - Self.frameWidth * 2) * 0.93
             return Self.places(of: columns, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side),
                                font: usedTypeface.fontName)
+        case .round where !hasOuterRing:
+            return Self.places(of: columns, in: Self.area(for: columns, inCircleAround: middle), font: usedTypeface.fontName)
         case .round:
             // The largest square in the inner circle, a little over its line's inside: characters
             // seldom reach into their corners.
-            let side = Self.innerRadius * 2.0.squareRoot() * 0.97
-            let ring = Self.places(of: ringCharacters, around: middle, from: Self.innerRadius + 0.01,
+            let side = middleCircle.radius * 2.0.squareRoot() * 0.97
+            let ring = Self.places(of: ringCharacters, around: middle, from: middleCircle.radius + 0.01,
                                    to: Self.extent / 2 - Self.frameWidth, font: usedTypeface.fontName)
             return ring + Self.places(of: columns, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2,
                                                               width: side, height: side),
@@ -288,6 +307,17 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         case .waxSeal:
             return waxDesign == .initials ? waxInitialPlaces : []
         }
+    }
+
+    /// The area for the columns of a seal that is one circle. It reaches the circle with its corners, and is
+    /// as much higher than wide as the columns are longer than many: a surname in one column stands tall, as
+    /// on a personal seal, rather than being pulled wide.
+    private static func area(for columns: [[Character]], inCircleAround center: CGPoint) -> CGRect {
+        let longest = CGFloat(max(columns.map(\.count).max() ?? 1, 1))
+        let aspect = min(max((CGFloat(max(columns.count, 1)) / longest).squareRoot(), 0.55), 1.8)
+        let diagonal = (extent - frameWidth * 2) * 0.97
+        let height = diagonal / (1 + aspect * aspect).squareRoot()
+        return CGRect(x: center.x - height * aspect / 2, y: center.y - height / 2, width: height * aspect, height: height)
     }
 
     /// Columns from the right, each divided evenly by its own number of characters: a column of
@@ -364,9 +394,11 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
             context.strokePath()
         case .round:
             context.strokeEllipse(in: frame)
-            context.setLineWidth(Self.frameWidth * 0.6)
-            context.strokeEllipse(in: CGRect(x: 0.5, y: 0.5, width: 0, height: 0)
-                .insetBy(dx: -Self.innerRadius, dy: -Self.innerRadius))
+            if hasOuterRing {
+                context.setLineWidth(Self.frameWidth * 0.6)
+                context.strokeEllipse(in: CGRect(x: 0.5, y: 0.5, width: 0, height: 0)
+                    .insetBy(dx: -middleCircle.radius, dy: -middleCircle.radius))
+            }
         case .roundDateStamp, .rectangularDateStamp:
             drawDateStampFrame(in: context)
         case .waxSeal:
@@ -503,7 +535,7 @@ struct SealGlyph {
 
 extension Seal {
     private enum CodingKeys: String, CodingKey {
-        case id, madeAt, shape, text, ringText, typeface, ink, material, nthPressing, inkPress, organization, wording, dateStyle
+        case id, madeAt, shape, text, ringText, hasOuterRing, middleCircle, typeface, ink, material, nthPressing, inkPress, organization, wording, dateStyle
         case initials, waxDesign, waxColor, pressing, size
         /// What earlier versions have instead of the material and the pressing.
         case texture
@@ -534,6 +566,8 @@ extension Seal {
         try kept.encode(shape, forKey: .shape)
         try kept.encode(text, forKey: .text)
         try kept.encode(ringText, forKey: .ringText)
+        try kept.encode(hasOuterRing, forKey: .hasOuterRing)
+        try kept.encode(middleCircle, forKey: .middleCircle)
         try kept.encodeIfPresent(typeface, forKey: .typeface)
         try kept.encode(ink, forKey: .ink)
         try kept.encode(material, forKey: .material)
@@ -568,6 +602,8 @@ extension Seal {
         nthPressing = min(max(nthPressing, Self.nthPressings.lowerBound), Self.nthPressings.upperBound)
         pressing = try kept.decode(UInt32.self, forKey: .pressing)
         size = try kept.decode(Double.self, forKey: .size)
+        hasOuterRing = try kept.decodeIfPresent(Bool.self, forKey: .hasOuterRing) ?? hasOuterRing
+        middleCircle = try kept.decodeIfPresent(MiddleCircle.self, forKey: .middleCircle) ?? middleCircle
         typeface = try kept.decodeIfPresent(Typeface.self, forKey: .typeface)
         organization = try kept.decodeIfPresent(String.self, forKey: .organization) ?? organization
         wording = try kept.decodeIfPresent(String.self, forKey: .wording) ?? wording
