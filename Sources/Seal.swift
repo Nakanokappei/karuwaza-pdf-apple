@@ -4,8 +4,8 @@ import Foundation
 // A stamp (スタンプ), called a seal in the code (docs/glossary.md): a company's square one with its
 // name, its round one with the name around
 // a title, a date stamp as an office receives papers with (DateStamp.swift), or a wax seal
-// (WaxSeal.swift). A seal is kept as what it is made from (SealStore), and its picture is drawn here
-// from that. It is only how a stamped seal looks; nothing here signs a file, and the sheet
+// (WaxSeal.swift). A seal is kept as what it is made from (SealStore), and its face is drawn here
+// from that; pressing it is in StampImpression.swift. It is only how a stamped seal looks; nothing here signs a file, and the sheet
 // (SealSheet.swift) says so. How it goes on a page is in FillInPicture.swift.
 
 /// A seal with all it takes to draw it, but for the date of a date stamp, which is given each time it
@@ -88,6 +88,10 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var ringText = ""
     var ink = Ink.vermilion
     var texture = Texture.natural
+    /// How it is inked and pressed, when that was set by hand; nil is as usual for its texture.
+    var inkPress: InkPress?
+    /// The paper it is made for, when that was set by hand; nil is as usual for its texture.
+    var paper: StampPaper?
     /// The name in the upper band of a date stamp.
     var organization = ""
     /// The word in the lower band of a date stamp, such as 受領 or RECEIVED.
@@ -103,6 +107,16 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var pressing: UInt32 = 1
     /// The length of its side, its width or its diameter on paper, in millimeters.
     var size = Shape.square.usualSize
+
+    /// How it is inked and pressed: as set by hand, or as usual for its texture.
+    var usedInkPress: InkPress { inkPress ?? .usual(for: texture, pressing: pressing) }
+
+    /// The paper it is pressed on: as set by hand, or as usual for its texture.
+    var usedPaper: StampPaper { paper ?? .usual(for: texture) }
+    /// Whether it looks a little different each time it is pressed.
+    var isLeftToChance: Bool {
+        shape == .waxSeal || texture != .even || usedPaper != .usual(for: .even)
+    }
 
     /// The size in points, 72 to an inch.
     var sizeInPoints: CGSize { CGSize(widthMm: size, heightMm: size * shape.aspect) }
@@ -241,9 +255,17 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// The picture's width in pixels: 720 dpi at 18 mm, 430 dpi at 30 mm and 260 dpi at 50 mm.
     static let pictureSide = 512
 
-    /// The seal as a picture with a transparent background, a date stamp's with `date`. It takes a
-    /// moment; the sheet draws it off the main thread.
-    func picture(on date: Date = .now) -> CGImage? {
+    /// The seal pressed once, a date stamp with `date`. `seed` picks what is left to chance; without one it
+    /// is pressed as it was seen when it was made.
+    func pressed(on date: Date = .now, seed: UInt32? = nil) -> StampImpression {
+        StampImpression(seal: self, date: date, seed: seed ?? pressing)
+    }
+
+    /// The picture of that.
+    func picture(on date: Date = .now, seed: UInt32? = nil) -> CGImage? { pressed(on: date, seed: seed).picture() }
+
+    /// What is cut into the seal, a date stamp's with `date`; nil without the memory to draw it.
+    func face(on date: Date = .now) -> SealFace? {
         let side = Self.pictureSide
         guard let shapes = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
                                      space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)
@@ -254,21 +276,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         shapes.setStrokeColor(gray: 1, alpha: 1)
         draw(in: shapes, on: date)
         guard let data = shapes.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        let covered = UnsafeBufferPointer(start: data, count: side * side)
-        var pixels = shape == .waxSeal
-            ? Wax(color: waxColor, pressing: pressing).press(covered, side: side)
-            : SealInk(ink: ink, texture: texture, pressing: pressing, isRound: shape == .round || shape == .roundDateStamp,
-                      aspect: Float(shape.aspect)).press(covered, side: side)
-        // A shape less high than wide is in the middle of the square; the empty rows are left out.
-        let height = Int((CGFloat(side) * shape.aspect).rounded())
-        let above = (side - height) / 2
-        pixels = Array(pixels[above * side * 4..<(above + height) * side * 4])
-        // The color is not multiplied by the alpha, which no bitmap context can hold but an image can:
-        // it then stays the same over large areas and takes little room in the PDF.
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
-        return CGImage(width: side, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
-                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        return SealFace(side: side, covered: Array(UnsafeBufferPointer(start: data, count: side * side)))
     }
 
     /// Draws the frame and the characters, evenly, into a square of side 1. Of a wax seal, what
@@ -400,161 +408,7 @@ extension Seal {
         initials = try kept.decodeIfPresent(String.self, forKey: .initials) ?? initials
         waxDesign = try kept.decodeIfPresent(WaxDesign.self, forKey: .waxDesign) ?? waxDesign
         waxColor = try kept.decodeIfPresent(WaxColor.self, forKey: .waxColor) ?? waxColor
-    }
-}
-
-/// Turns the seal's shapes into ink on paper: pressed harder on one side, missing in spots, worn at
-/// the edge, and nowhere quite the same color. After the old project's design (06-inkan.md).
-struct SealInk {
-    let ink: Seal.Ink
-    let texture: Seal.Texture
-    let pressing: UInt32
-    let isRound: Bool
-    /// The seal's height for a width of 1.
-    var aspect: Float = 1
-
-    /// How strongly each thing shows, 0 to 1.
-    private struct Strength {
-        /// How much thinner the ink is on the side pressed less.
-        let pressure: Float
-        /// How much of the area has spots without ink.
-        let gaps: Float
-        let wornEdge: Float
-        /// How much the color varies.
-        let unevenColor: Float
-    }
-
-    private var strength: Strength {
-        texture == .faint
-            ? Strength(pressure: 0.5, gaps: 0.34, wornEdge: 0.5, unevenColor: 0.35)
-            : Strength(pressure: 0.25, gaps: 0.25, wornEdge: 0.3, unevenColor: 0.3)
-    }
-
-    /// The ink's red, green, blue and alpha at each pixel. `covered` is how much of it the seal covers.
-    func press(_ covered: UnsafeBufferPointer<UInt8>, side: Int) -> [UInt8] {
-        let color = ink.components
-        var pixels = [UInt8]()
-        pixels.reserveCapacity(side * side * 4)
-        guard texture != .even else {
-            for amount in covered { Self.append(color, alpha: Float(amount) / 255, to: &pixels) }
-            return pixels
-        }
-        let strength = strength
-        var noise = SealNoise(seed: pressing)
-        let direction = Float(noise.next()) * 2 * .pi
-        let towards = SIMD2(cos(direction), sin(direction))
-        let broad = noise.layered(side: side, cells: 3, layers: 3)
-        let spots = noise.layered(side: side, cells: 14, layers: 4)
-        let grain = noise.layered(side: side, cells: 90, layers: 2)
-        let shade = noise.layered(side: side, cells: 5, layers: 2)
-        let coverage = Self.bled(covered, side: side)
-        let half = Float(side) / 2
-        for y in 0..<side {
-            for x in 0..<side {
-                let index = y * side + x
-                let position = SIMD2((Float(x) - half) / half, (Float(y) - half) / half)
-                // Pressed harder on one side, and not evenly across.
-                let lean = (position * towards).sum() * 0.5 + 0.5
-                let pressure = 1 - strength.pressure * (0.6 * lean + 0.5 * (1 - broad[index]))
-                // Spots the ink missed, more of them where it was pressed less.
-                let threshold = strength.gaps * (0.75 + 0.5 * lean)
-                let filled = min(1, max(0, (spots[index] - threshold) / 0.1 + 0.55))
-                // The outermost part wears first.
-                let distance = isRound ? (position * position).sum().squareRoot() : max(abs(position.x), abs(position.y) / aspect)
-                let worn = strength.wornEdge * max(0, (distance - 0.8) / 0.2) * (1 - broad[index])
-                // The paper's own roughness.
-                let rough = 1 - strength.gaps * 0.6 * max(0, 0.55 - grain[index]) * 2
-                let alpha = coverage[index] * pressure * filled * (1 - worn) * rough
-                // In steps too small to see, so that neighbors are the same and take little room in the file.
-                let change = ((shade[index] - 0.5) * 40).rounded() / 40 * strength.unevenColor
-                Self.append(color * SIMD3(1 + change * 0.55, 1 + change * 1.15, 1 + change * 1.15) + change * SIMD3(26, 16, 12),
-                            alpha: (min(1, max(0, alpha)) * 63).rounded() / 63, to: &pixels)
-            }
-        }
-        return pixels
-    }
-
-    private static func append(_ color: SIMD3<Float>, alpha: Float, to pixels: inout [UInt8]) {
-        for channel in 0..<3 { pixels.append(UInt8(min(255, max(0, color[channel])))) }
-        pixels.append(UInt8(alpha * 255))
-    }
-
-    /// Ink runs a little into the paper: corners fill and round off. Blurred, then made sharp again,
-    /// as a blur alone would only look out of focus.
-    private static func bled(_ covered: UnsafeBufferPointer<UInt8>, side: Int) -> [Float] {
-        blurred(covered.map { Float($0) / 255 }, side: side, reach: 2).map { min(1, max(0, ($0 - 0.32) / 0.32)) }
-    }
-
-    /// The mean of the values up to `reach` away in a square; those beyond its edge count as 0.
-    static func blurred(_ values: [Float], side: Int, reach: Int) -> [Float] {
-        // Along one row or column after another, adding the value that comes into reach and taking
-        // away the one that leaves it, so that a long reach takes no longer than a short one.
-        func blurred(_ values: [Float], step: Int, lineStep: Int) -> [Float] {
-            var means = [Float](repeating: 0, count: values.count)
-            let share = 1 / Float(reach * 2 + 1)
-            values.withUnsafeBufferPointer { values in
-                means.withUnsafeMutableBufferPointer { means in
-                    for line in 0..<side {
-                        let start = line * lineStep
-                        var sum: Float = 0
-                        for place in 0..<reach { sum += values[start + place * step] }
-                        for place in 0..<side {
-                            if place + reach < side { sum += values[start + (place + reach) * step] }
-                            if place > reach { sum -= values[start + (place - reach - 1) * step] }
-                            means[start + place * step] = max(0, sum * share)
-                        }
-                    }
-                }
-            }
-            return means
-        }
-        return blurred(blurred(values, step: 1, lineStep: side), step: side, lineStep: 1)
-    }
-}
-
-/// Smooth random values, the same for the same seed on every device.
-struct SealNoise {
-    private var state: UInt32
-
-    init(seed: UInt32) { state = seed }
-
-    /// The next random number, from 0 up to 1.
-    mutating func next() -> Float {
-        state = state &* 1_664_525 &+ 1_013_904_223
-        return Float(state >> 8) / Float(1 << 24)
-    }
-
-    /// Values from 0 to 1 over a square, changing about `cells` times along its side, with finer
-    /// and weaker layers of the same on top.
-    mutating func layered(side: Int, cells: Int, layers: Int) -> [Float] {
-        var sum = [Float](repeating: 0, count: side * side)
-        var cells = cells, strength: Float = 1, total: Float = 0
-        for _ in 0..<layers {
-            add(side: side, cells: cells, strength: strength, to: &sum)
-            total += strength
-            strength /= 2
-            cells = cells * 21 / 10
-        }
-        return sum.map { $0 / total }
-    }
-
-    /// Random values at the corners of cells, and smoothly in between.
-    private mutating func add(side: Int, cells: Int, strength: Float, to sum: inout [Float]) {
-        let corners = cells + 1
-        let values = (0..<corners * corners).map { _ in next() }
-        // The same cell and share along both sides.
-        let steps = (0..<side).map { position -> (cell: Int, share: Float) in
-            let place = Float(position) / Float(side) * Float(cells), cell = Int(place), t = place - Float(cell)
-            return (cell, t * t * (3 - 2 * t))
-        }
-        for y in 0..<side {
-            let row = steps[y].cell * corners, down = steps[y].share
-            for x in 0..<side {
-                let corner = row + steps[x].cell, share = steps[x].share
-                let above = values[corner] + (values[corner + 1] - values[corner]) * share
-                let below = values[corner + corners] + (values[corner + corners + 1] - values[corner + corners]) * share
-                sum[y * side + x] += (above + (below - above) * down) * strength
-            }
-        }
+        inkPress = try kept.decodeIfPresent(InkPress.self, forKey: .inkPress)
+        paper = try kept.decodeIfPresent(StampPaper.self, forKey: .paper)
     }
 }

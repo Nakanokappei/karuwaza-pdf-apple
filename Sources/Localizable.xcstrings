@@ -6620,6 +6620,106 @@
         }
       }
     },
+    "Ink at the Edges" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縁の朱肉だまり"
+          }
+        }
+      }
+    },
+    "Ink, Pressure and Paper" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朱肉・押し方・紙"
+          }
+        }
+      }
+    },
+    "Ink Amount" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朱肉の量"
+          }
+        }
+      }
+    },
+    "Pressure" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押す強さ"
+          }
+        }
+      }
+    },
+    "Lean: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押しの偏り: %@"
+          }
+        }
+      }
+    },
+    "Direction: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "向き: %@"
+          }
+        }
+      }
+    },
+    "Use the Texture’s Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "質感の設定に戻す"
+          }
+        }
+      }
+    },
+    "Drag toward the side that is pressed harder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "強く押す側へドラッグします。"
+          }
+        }
+      }
+    },
+    "Paper Roughness" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紙の粗さ"
+          }
+        }
+      }
+    },
+    "Bleeding" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "にじみ"
+          }
+        }
+      }
+    },
     "Add Stamp" : {
       "localizations" : {
         "ja" : {

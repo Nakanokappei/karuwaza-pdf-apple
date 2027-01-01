@@ -1,0 +1,78 @@
+import CryptoKit
+import XCTest
+@testable import KaruwazaPDF
+
+/// How stamps look and are kept: a change that is not meant to touch them must leave these values alone.
+@MainActor
+final class StampBaselineTests: XCTestCase {
+    /// A frame with a cross in it, made without a font, as fonts may change with the system.
+    private static let side = 128
+    private static let covered: [UInt8] = (0..<side * side).map { index in
+        let x = index % side, y = index / side
+        guard (9..<119).contains(x), (9..<119).contains(y) else { return 0 }
+        return x < 20 || y < 20 || x > 107 || y > 107 || abs(x - 64) < 8 || abs(y - 64) < 8 ? 255 : 0
+    }
+
+    private func digest(_ pixels: [UInt8]) -> String {
+        SHA256.hash(data: pixels).prefix(6).map { String(format: "%02x", $0) }.joined()
+    }
+
+    /// Every texture gives the same pixels as before for the same pressing.
+    func testInkIsTheSameAsBefore() {
+        let before: [(Seal.Texture, UInt32, String)] = [
+            (.even, 1, "aace34cfa004"), (.even, 2, "aace34cfa004"),
+            (.natural, 1, "ac182e9329d5"), (.natural, 2, "91a838c694cc"),
+            (.faint, 1, "f8b8992e235a"), (.faint, 2, "778d922f5998"),
+        ]
+        for (texture, pressing, expected) in before {
+            let ink = SealInk(ink: .vermilion, texture: texture, pressing: pressing, isRound: false)
+            let pixels = Self.covered.withUnsafeBufferPointer { ink.press($0, side: Self.side) }
+            XCTAssertEqual(digest(pixels), expected, "\(texture), pressing \(pressing)")
+        }
+    }
+
+    /// The face is what is cut into the stamp: neither the ink nor the pressing changes it, the date does.
+    func testFaceDoesNotDependOnThePressing() throws {
+        let day = Date(timeIntervalSince1970: 1_798_700_000)
+        var seal = Seal()
+        (seal.shape, seal.organization, seal.wording) = (.roundDateStamp, "みほん商事", "受領")
+        let face = try XCTUnwrap(seal.face(on: day))
+        XCTAssertEqual(face.covered.count, face.side * face.side)
+        XCTAssertTrue(face.covered.contains(255))
+        var other = seal
+        (other.ink, other.texture, other.pressing, other.size) = (.blue, .faint, 77, 40)
+        XCTAssertEqual(other.face(on: day), face)
+        XCTAssertNotEqual(seal.face(on: day.addingTimeInterval(86400 * 40)), face)
+    }
+
+    /// What is left to chance comes from the impression, and the stamp stays as it was kept.
+    func testChanceBelongsToTheImpression() throws {
+        var seal = Seal()
+        seal.text = "見本"
+        func pixels(_ impression: StampImpression) throws -> Data { try XCTUnwrap(impression.picture()?.dataProvider?.data as Data?) }
+        let day = Date(timeIntervalSince1970: 1_798_700_000)
+        let first = StampImpression(seal: seal, date: day, seed: 5)
+        XCTAssertEqual(try pixels(first), try pixels(first))
+        XCTAssertNotEqual(try pixels(first), try pixels(StampImpression(seal: seal, date: day, seed: 6)))
+        XCTAssertEqual(seal.pressed(on: day).seed, seal.pressing)
+        seal.pressing = 5
+        XCTAssertEqual(try pixels(seal.pressed(on: day)), try pixels(first))
+    }
+
+    /// Wax is not ink, and stays as it is.
+    func testWaxIsTheSameAsBefore() {
+        let pixels = Self.covered.withUnsafeBufferPointer { Wax(color: .red, pressing: 1).press($0, side: Self.side) }
+        XCTAssertEqual(digest(pixels), "7d3fe9fcd077")
+    }
+
+    /// The names in the kept files, which an earlier version has to find.
+    func testKeptNamesAreTheSameAsBefore() throws {
+        let kept = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(Seal())) as? [String: Any])
+        let names: Set = ["id", "madeAt", "shape", "text", "ringText", "ink", "texture", "organization", "wording", "dateStyle",
+                          "initials", "waxDesign", "waxColor", "pressing", "size"]
+        XCTAssertTrue(names.isSubset(of: Set(kept.keys)), "missing: \(names.subtracting(kept.keys))")
+        XCTAssertEqual(Seal.Shape.allCases.map(\.rawValue), ["square", "round", "roundDateStamp", "rectangularDateStamp", "waxSeal"])
+        XCTAssertEqual(Seal.Texture.allCases.map(\.rawValue), ["even", "natural", "faint"])
+        XCTAssertEqual(FillInPicture.Kind.seal.markerKey.rawValue, "/KaruwazaSeal")
+    }
+}

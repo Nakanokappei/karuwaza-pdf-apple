@@ -15,6 +15,13 @@ The words the interface uses, and what they are called in the code where the two
 | Round Seal | 丸印 | `Seal.Shape.round` |
 | Date Stamp (Round), Date Stamp (Rectangular) | 日付印（丸）, 日付印（四角） | `Seal.Shape.roundDateStamp`, `.rectangularDateStamp` |
 | Wax Seal | 封蝋 | `Seal.Shape.waxSeal` |
+| Ink, Pressure and Paper | 朱肉・押し方・紙 | `InkPress`, `StampPaper`, `InkPressSettings` |
+| Ink Amount, Pressure | 朱肉の量, 押す強さ | `InkPress.inkAmount`, `.pressure` |
+| Lean, Direction | 押しの偏り, 向き | `InkPress.lean`: `leanStrength`, `leanDirection` |
+| Ink at the Edges | 縁の朱肉だまり | `InkPress.edgeInk` |
+| Paper Roughness, Bleeding | 紙の粗さ, にじみ | `StampPaper.roughness`, `.bleeding` |
+
+Not in the interface, but used in the code: the *face* (印面, `SealFace`) is what is cut into a stamp, without ink; an *impression* (印影, `StampImpression`) is what one pressing of it leaves on the page.
 
 Why the code says `Seal`: the interface called all of these "Seal" (印影) before other kinds of stamps were planned. In the code "stamp" already means a PDF annotation of the type Stamp, which signatures, marks and filled-in text are as well (`FillInStamp`), so `Seal` keeps the two apart.
 

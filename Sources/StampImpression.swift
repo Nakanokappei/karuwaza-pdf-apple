@@ -1,0 +1,52 @@
+import CoreGraphics
+import Foundation
+
+// One pressing of a stamp. A kept stamp (Seal.swift) says what is cut into it; here is what
+// belongs to the one time it is pressed, and how the two become a picture:
+//
+//   Seal → its face on a day (SealFace) → ink or wax on paper → the picture placed on a page
+//
+// The face knows nothing of ink, and what turns it into ink knows nothing of the kinds of stamps.
+
+/// The face of a stamp (印面): what is cut into it, without any ink. The same stamp has the same face
+/// each time it is pressed, but for the date on a date stamp.
+struct SealFace: Equatable, Sendable {
+    /// The width and height of the square it is drawn in, in pixels.
+    let side: Int
+    /// How much of each pixel the face covers, 0 to 255, in rows from the top.
+    let covered: [UInt8]
+}
+
+/// A stamp pressed once: the stamp, the date it shows, and what is left to chance. The same values
+/// always give the same picture.
+struct StampImpression: Sendable {
+    let seal: Seal
+    /// What a date stamp says; the others show no date.
+    let date: Date
+    /// Picks where the ink is thin, or how the wax ran.
+    let seed: UInt32
+
+    /// The picture, with a transparent background. It takes a moment; the sheet draws it off the
+    /// main thread. Nil without the memory for it.
+    func picture() -> CGImage? {
+        guard let face = seal.face(on: date) else { return nil }
+        let side = face.side, shape = seal.shape
+        var pixels = face.covered.withUnsafeBufferPointer { covered in
+            shape == .waxSeal
+                ? Wax(color: seal.waxColor, pressing: seed).press(covered, side: side)
+                : SealInk(ink: seal.ink, texture: seal.texture, pressing: seed, isRound: shape == .round || shape == .roundDateStamp,
+                          aspect: Float(shape.aspect), press: seal.inkPress, paper: seal.paper,
+                          width: seal.size).press(covered, side: side)
+        }
+        // A shape less high than wide is in the middle of the square; the empty rows are left out.
+        let height = Int((CGFloat(side) * shape.aspect).rounded())
+        let above = (side - height) / 2
+        pixels = Array(pixels[above * side * 4..<(above + height) * side * 4])
+        // The color is not multiplied by the alpha, which no bitmap context can hold but an image can:
+        // it then stays the same over large areas and takes little room in the PDF.
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        return CGImage(width: side, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4,
+                       space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+}

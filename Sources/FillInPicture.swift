@@ -52,8 +52,9 @@ struct FillInPicture {
     }
 
     /// A seal, as large as it is on paper, a date stamp's with `date`; nil without the memory to draw it.
-    static func seal(_ seal: Seal, on date: Date = .now) -> FillInPicture? {
-        seal.picture(on: date).map {
+    /// `seed` picks what is left to chance (Seal.pressed).
+    static func seal(_ seal: Seal, on date: Date = .now, seed: UInt32? = nil) -> FillInPicture? {
+        seal.picture(on: date, seed: seed).map {
             FillInPicture(kind: .seal, image: $0, largestSize: seal.sizeInPoints, showsPrint: seal.shape != .waxSeal)
         }
     }
