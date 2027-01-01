@@ -7140,6 +7140,16 @@
         }
       }
     },
+    "You can also drop a picture of your signature here. Its ink is taken in its own color. The light paper, the margins and where a photo was taken are left out." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインの画像をここにドロップすることもできます。インクは元の色のまま取り出します。明るい紙と余白は取り除き、写真の撮影場所は残しません。"
+          }
+        }
+      }
+    },
     "Vermilion" : {
       "localizations" : {
         "ja" : {

@@ -109,7 +109,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `PageObject*`, `VerticalToolbar`, `LayersPanel` | The shapes and texts drawn into pages, their tools, and the Layers panel |
 | `HorizontalToolbar`, `ToolbarDocking` | The horizontal toolbar, and docking and floating both toolbars |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
-| `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `InkPressSettings`, `StampImpression`, `DateStamp`, `WaxSeal`, `WaxFigure`, `FacePicture`, `PictureChoice` | Filling in, signatures and stamps |
+| `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `InkPressSettings`, `StampImpression`, `DateStamp`, `WaxSeal`, `WaxFigure`, `FacePicture`, `DarkParts`, `PictureChoice` | Filling in, signatures and stamps |
 | `PageRedraw`, `BlackOut`, `PageNumbersAndWatermark`, `TextRecognition` | Changes that become part of the page |
 | `OCR*`, `PageStraightening` | OCR |
 | `OrganizePages*`, `PageDestinations` | Organize & Combine Pages |

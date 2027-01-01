@@ -28,3 +28,15 @@ struct PictureChoice: View {
         }
     }
 }
+
+extension View {
+    /// Says why nothing could be taken from a picture.
+    func alertOfUnusablePicture(_ failure: Binding<DarkParts.Failure?>) -> some View {
+        alert("The picture cannot be used.", isPresented: Binding(presenting: failure)) {} message: {
+            switch failure.wrappedValue {
+            case .hasNoDarkParts: Text("Nothing in it is dark enough to stand out from the ground.")
+            case .isUnreadable, nil: Text("It could not be read as a picture.")
+            }
+        }
+    }
+}

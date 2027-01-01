@@ -6,11 +6,11 @@ import UniformTypeIdentifiers
 import PencilKit
 #endif
 
-// Add Signature: a handwritten signature, drawn once and kept, placed on a page as a picture.
+// Add Signature: a handwritten signature, drawn once or taken from a picture, and kept, placed on a page as a picture.
 // It is only how the signature looks; nothing here signs the file cryptographically, and the
 // sheet says so. How the picture goes on a page is in FillInPicture.swift.
 
-/// Keeps the one drawn signature between launches, as a PNG with a transparent background.
+/// Keeps the one signature between launches, as a PNG with a transparent background.
 ///
 /// It lives in the app's Application Support folder (inside the app's container on the Mac and
 /// on iOS): data the app makes for the person, not a document of theirs, so it is not shown in
@@ -26,7 +26,7 @@ struct SignatureStore {
         return SignatureStore(fileURL: folder.appending(path: "Signature.png"))
     }
 
-    /// The kept signature, or nil when none has been drawn (or the file cannot be read).
+    /// The kept signature, or nil when there is none (or the file cannot be read).
     func load() -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil) else { return nil }
         return CGImageSourceCreateImageAtIndex(source, 0, nil)
@@ -48,6 +48,31 @@ struct SignatureStore {
     /// Forgets the kept signature; signatures already placed on pages stay.
     func delete() {
         try? FileManager.default.removeItem(at: fileURL)
+    }
+}
+
+// MARK: - A signature from a picture
+
+extension DarkParts {
+    /// The signature in a picture file, such as a photo of one on paper: its ink, in the color it has, on a
+    /// transparent background, without the paper and the margins. One pen wrote it, so it gets one color. It
+    /// is a new picture, and so says nothing of where and when a photo was taken. It takes a moment.
+    static func signature(in file: Data) throws -> CGImage {
+        // A signature is often a small part of a photo, so the photo is looked at closely.
+        let dark = try DarkParts(of: file, largestSide: 2400)
+        let (red, green, blue) = (UInt8(dark.color.x * 255), UInt8(dark.color.y * 255), UInt8(dark.color.z * 255))
+        var pixels = [UInt8]()
+        pixels.reserveCapacity(Int(dark.area.width * dark.area.height) * 4)
+        for y in Int(dark.area.minY)..<Int(dark.area.maxY) {
+            for x in Int(dark.area.minX)..<Int(dark.area.maxX) { pixels += [red, green, blue, dark.covered[y * dark.width + x]] }
+        }
+        let width = Int(dark.area.width), height = Int(dark.area.height)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB), let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let image = CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                                  space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.last.rawValue),
+                                  provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+        else { throw Failure.isUnreadable }
+        return image
     }
 }
 
@@ -193,7 +218,7 @@ private struct SignatureCanvas: View {
 
 // MARK: - The sheet
 
-/// Add Signature: shows the kept signature to place, or a pad to draw one.
+/// Add Signature: shows the kept signature to place, a pad to draw one, or one taken from a picture.
 struct SignatureSheet: View {
     let model: ViewerModel
     let store: SignatureStore
@@ -201,6 +226,12 @@ struct SignatureSheet: View {
     @State private var saved: CGImage?
     /// True while drawing a new signature instead of placing the kept one.
     @State private var isDrawing: Bool
+    /// The signature taken from a picture, shown instead of both; it is kept once it is placed.
+    @State private var taken: CGImage?
+    /// Counts the pictures chosen, so that one read slowly does not replace a later one.
+    @State private var choices = 0
+    @State private var isDropTarget = false
+    @State private var pictureFailure: DarkParts.Failure?
     @State private var pad = SignaturePad()
     @Environment(\.dismiss) private var dismiss
 
@@ -213,8 +244,8 @@ struct SignatureSheet: View {
     }
 
     var body: some View {
-        SheetFrame("Signature", confirm: "Place on Page", minimumSize: CGSize(width: 420, height: 360),
-                   isConfirmDisabled: isDrawing ? pad.isEmpty : saved == nil, onConfirm: place) {
+        SheetFrame("Signature", confirm: "Place on Page", minimumSize: CGSize(width: 440, height: 440),
+                   isConfirmDisabled: taken == nil && (isDrawing ? pad.isEmpty : saved == nil), onConfirm: place) {
             VStack(alignment: .leading, spacing: 12) {
                 paper
                     .frame(maxWidth: .infinity)
@@ -235,6 +266,10 @@ struct SignatureSheet: View {
                 Spacer(minLength: 0)
             }
             .padding()
+            .takesDroppedFiles(isTargeted: $isDropTarget) { files in
+                if let file = files.first { takeSignature(from: file.data) }
+            }
+            .alertOfUnusablePicture($pictureFailure)
         }
     }
 
@@ -242,6 +277,13 @@ struct SignatureSheet: View {
     private var actionsAndNotice: some View {
         VStack(alignment: .leading, spacing: 12) {
             actions
+            VStack(alignment: .leading, spacing: 4) {
+                PictureChoice(use: takeSignature)
+                Text("You can also drop a picture of your signature here. Its ink is taken in its own color. The light paper, the margins and where a photo was taken are left out.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             // A drawn signature only looks like one; say plainly what it does not do.
             Label("This places a picture of your handwriting on the page. It is not a digital signature: it does not prove who signed or that the file has not been changed.",
                   systemImage: "info.circle")
@@ -256,7 +298,13 @@ struct SignatureSheet: View {
     private var paper: some View {
         ZStack {
             Color.white
-            if isDrawing {
+            if let shown = taken ?? (isDrawing ? nil : saved) {
+                Image(decorative: shown, scale: 1)
+                    .resizable()
+                    .scaledToFit()
+                    .padding(16)
+                    .accessibilityLabel(Text("Your Signature"))
+            } else if isDrawing {
                 // The line and the hint are behind the pad's ink and are not part of the picture.
                 VStack {
                     Spacer()
@@ -270,21 +318,15 @@ struct SignatureSheet: View {
                 SignatureCanvas(pad: pad)
                     .accessibilityLabel(Text("Signature Pad"))
                     .accessibilityHint(Text("Draw your signature with a finger, Apple Pencil, trackpad or mouse."))
-            } else if let saved {
-                Image(decorative: saved, scale: 1)
-                    .resizable()
-                    .scaledToFit()
-                    .padding(16)
-                    .accessibilityLabel(Text("Your Signature"))
             }
         }
     }
 
-    /// Clear while drawing; otherwise draw a new signature or delete the kept one.
+    /// Clear while drawing; otherwise draw a new signature, or delete the kept one while it is the one shown.
     @ViewBuilder
     private var actions: some View {
         HStack {
-            if isDrawing {
+            if isDrawing, taken == nil {
                 Button("Clear", systemImage: "eraser") { pad.clear() }
                     .disabled(pad.isEmpty)
                 Spacer()
@@ -294,23 +336,51 @@ struct SignatureSheet: View {
             } else {
                 Button("Draw New Signature", systemImage: "signature") {
                     pad.clear()
+                    forgetPicture()
                     isDrawing = true
                 }
                 Spacer()
-                Button("Delete Signature", systemImage: "trash", role: .destructive) {
-                    store.delete()
-                    saved = nil
-                    isDrawing = true
+                if taken == nil {
+                    Button("Delete Signature", systemImage: "trash", role: .destructive) {
+                        store.delete()
+                        saved = nil
+                        isDrawing = true
+                    }
+                } else if saved != nil {
+                    Button("Use Kept Signature") {
+                        forgetPicture()
+                        isDrawing = false
+                    }
                 }
             }
         }
     }
 
-    /// Keeps a newly drawn signature for next time, then places it and closes the sheet.
+    /// Shows the signature in a picture, to be placed; a picture that has none changes nothing.
+    private func takeSignature(from picture: Data) {
+        choices += 1
+        let choice = choices
+        Task {
+            let made = await Task.detached(priority: .userInitiated) { Result { try DarkParts.signature(in: picture) } }.value
+            guard choice == choices else { return }
+            switch made {
+            case .success(let signature): taken = signature
+            case .failure(let error): pictureFailure = error as? DarkParts.Failure ?? .isUnreadable
+            }
+        }
+    }
+
+    /// Goes back from the picture, also from one still being read.
+    private func forgetPicture() {
+        choices += 1
+        taken = nil
+    }
+
+    /// Keeps a new signature, drawn or taken from a picture, for next time, then places it and closes the sheet.
     private func place() {
         let image: CGImage?
-        if isDrawing {
-            image = pad.image()
+        if isDrawing || taken != nil {
+            image = taken ?? pad.image()
             if let image {
                 // A signature that cannot be kept is still placed; the person is told.
                 do { try store.save(image) } catch {

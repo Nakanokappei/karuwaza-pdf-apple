@@ -278,7 +278,7 @@ struct SealSheet: View {
     /// Whether something is dragged over the form, where a picture for a custom stamp can be dropped.
     @State private var isDropTarget = false
     /// Why a picture did not become the face of a custom stamp.
-    @State private var pictureFailure: FacePicture.Failure?
+    @State private var pictureFailure: DarkParts.Failure?
     @Environment(\.dismiss) private var dismiss
     #if os(iOS)
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -310,12 +310,7 @@ struct SealSheet: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in today = .now }
-        .alert("The picture cannot be used.", isPresented: Binding(presenting: $pictureFailure)) {} message: {
-            switch pictureFailure {
-            case .hasNoDarkParts: Text("Nothing in it is dark enough to stand out from the ground.")
-            case .isUnreadable, nil: Text("It could not be read as a picture.")
-            }
-        }
+        .alertOfUnusablePicture($pictureFailure)
         .alert("The stamp could not be kept.", isPresented: Binding(presenting: $saveFailure)) {} message: { Text(verbatim: saveFailure ?? "") }
     }
 
@@ -648,7 +643,7 @@ struct SealSheet: View {
             guard draft?.id == id else { return }
             switch made {
             case .success(let face): draft?.facePicture = face
-            case .failure(let error): pictureFailure = error as? FacePicture.Failure ?? .isUnreadable
+            case .failure(let error): pictureFailure = error as? DarkParts.Failure ?? .isUnreadable
             }
         }
     }

@@ -109,10 +109,10 @@ final class CustomStampTests: XCTestCase {
         let blank = try file(size: size, frame: frame, ink: .white)
         let faint = try file(size: size, frame: frame, ink: CGColor(srgbRed: 0.95, green: 0.95, blue: 0.95, alpha: 1))
         for picture in [blank, faint] {
-            XCTAssertThrowsError(try FacePicture(ofDarkPartsIn: picture)) { XCTAssertEqual($0 as? FacePicture.Failure, .hasNoDarkParts) }
+            XCTAssertThrowsError(try FacePicture(ofDarkPartsIn: picture)) { XCTAssertEqual($0 as? DarkParts.Failure, .hasNoDarkParts) }
         }
         for data in [Data(), Data("not a picture".utf8)] {
-            XCTAssertThrowsError(try FacePicture(ofDarkPartsIn: data)) { XCTAssertEqual($0 as? FacePicture.Failure, .isUnreadable) }
+            XCTAssertThrowsError(try FacePicture(ofDarkPartsIn: data)) { XCTAssertEqual($0 as? DarkParts.Failure, .isUnreadable) }
         }
     }
 
