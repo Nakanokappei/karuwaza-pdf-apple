@@ -122,7 +122,10 @@ extension ViewerModel {
 
     /// Whether the mode lets this annotation edit through.
     func modePermits(_ edit: AnnotationEdit) -> Bool {
-        isUndoingOrRedoing || edit.annotations.allSatisfy(canChange)
+        if isUndoingOrRedoing { return true }
+        // The order is the page's: filling in does not change what others put there.
+        if case .arrange = edit, !canAnnotate { return false }
+        return edit.annotations.allSatisfy(canChange)
     }
 
     /// Whether the mode lets a change to the pages or the document's properties through.
@@ -151,6 +154,7 @@ extension AnnotationEdit {
         case let .setContents(texts): texts.map(\.annotation)
         case let .setBounds(annotation, _), let .setColor(annotation, _): [annotation]
         case let .swap(changes): changes.flatMap { [$0.old.annotation, $0.new.annotation] }
+        case let .arrange(annotation, _, _): [annotation]
         }
     }
 }

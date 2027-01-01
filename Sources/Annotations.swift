@@ -274,9 +274,9 @@ enum AnnotationColor: String, CaseIterable, Identifiable {
 struct PlacedAnnotation {
     let annotation: PDFAnnotation
     let page: PDFPage
-    /// For a page object that was taken off its page, those that lay over it, which it goes back under. Which
-    /// annotation covers which hardly matters, but for objects it is part of the drawing.
-    var objectsAbove: [PDFAnnotation] = []
+    /// For one that was taken off its page, the order of everything there before (`StackingOrder`), to put it
+    /// back where it lay.
+    var orderBefore: [PDFAnnotation] = []
 }
 
 /// How a drag with Select Annotation begins: what it does, and the selected annotation's outline
@@ -306,19 +306,25 @@ enum AnnotationEdit {
     /// was there: a mark, text or paper sticky note, both parts of an arrow sticky note, or an
     /// insertion mark with the text struck out for it.
     case swap([(old: PlacedAnnotation, new: PlacedAnnotation)])
+    /// Gives the page this stacking order, in which the annotation has another place.
+    case arrange(PDFAnnotation, on: PDFPage, order: [PDFAnnotation])
 
     @MainActor
     func apply() -> AnnotationEdit {
         switch self {
         case let .add(placed):
             for item in placed { Self.addToPage(item, among: placed) }
+            // Once for each page, as putting the annotations in order takes them off and on again.
+            for page in Set(placed.map(\.page)) {
+                let before = placed.first { $0.page === page && !$0.orderBefore.isEmpty }?.orderBefore
+                StackingOrder.arrange(page, as: before ?? StackingOrder.order(of: page))
+            }
             return .remove(placed)
         case let .remove(placed):
             // Looked for before any of them is gone.
-            let kept = placed.map(Self.withObjectsAbove)
+            let kept = placed.map { PlacedAnnotation(annotation: $0.annotation, page: $0.page, orderBefore: StackingOrder.order(of: $0.page)) }
             for item in placed { Self.removeFromPage(item) }
-            // The topmost comes back first, for those under it to find it.
-            return .add(kept.contains { !$0.objectsAbove.isEmpty } ? kept.reversed() : kept)
+            return .add(kept)
         case let .setContents(texts):
             // Read every text before changing any: PDFKit may pass a comment's text on to its pop-up.
             let previous = texts.map { (annotation: $0.annotation, contents: $0.annotation.contents) }
@@ -340,12 +346,16 @@ enum AnnotationEdit {
             return .setColor(annotation, previous)
         case let .swap(changes):
             for (old, new) in changes {
-                var new = new
-                new.objectsAbove = Self.withObjectsAbove(old).objectsAbove
+                let order = StackingOrder.order(of: old.page).map { $0 === old.annotation ? new.annotation : $0 }
                 Self.removeFromPage(old)
                 Self.addToPage(new, among: [new])
+                StackingOrder.arrange(new.page, as: order)
             }
             return .swap(changes.map { (old: $0.new, new: $0.old) })
+        case let .arrange(annotation, page, order):
+            let previous = StackingOrder.order(of: page)
+            StackingOrder.arrange(page, as: order)
+            return .arrange(annotation, on: page, order: previous)
         }
     }
 
@@ -357,28 +367,11 @@ enum AnnotationEdit {
     @MainActor
     private static func addToPage(_ item: PlacedAnnotation, among placed: [PlacedAnnotation]) {
         item.page.addAnnotation(item.annotation)
-        // PDFKit only adds on top, so what belongs over it is put there again.
-        for above in item.objectsAbove where above.page === item.page {
-            let object = PlacedAnnotation(annotation: above, page: item.page)
-            removeFromPage(object)
-            item.page.addAnnotation(above)
-        }
         // A new note, added alone, keeps the pop-up PDFKit gave it.
         guard placed.contains(where: { $0.annotation.type == "Popup" }), let extra = item.annotation.popup,
               !placed.contains(where: { $0.annotation === extra }),
               item.page.annotations.contains(where: { $0 === extra }) else { return }
         item.page.removeAnnotation(extra)
-    }
-
-    /// A page object with those that lie over it now.
-    @MainActor
-    private static func withObjectsAbove(_ item: PlacedAnnotation) -> PlacedAnnotation {
-        guard item.annotation.isPageObject else { return item }
-        let annotations = item.page.annotations
-        guard let place = annotations.firstIndex(where: { $0 === item.annotation }) else { return item }
-        var item = item
-        item.objectsAbove = annotations[(place + 1)...].filter(\.isPageObject)
-        return item
     }
 
     /// Takes an annotation off its page so that it also leaves the screen.
@@ -393,7 +386,7 @@ enum AnnotationEdit {
     /// stamp is visible when Undo puts it back. macOS PDFKit has no such layers; the round trip
     /// changes nothing there, and the tests run it on macOS.
     @MainActor
-    private static func removeFromPage(_ item: PlacedAnnotation) {
+    static func removeFromPage(_ item: PlacedAnnotation) {
         // A stamp the file already hides needs nothing; it must stay hidden when put back.
         guard item.annotation.type == "Stamp", item.annotation.shouldDisplay else {
             item.page.removeAnnotation(item.annotation)
@@ -449,7 +442,7 @@ enum AnnotationEdit {
     /// The annotations that stay on their page and change there.
     var changedInPlace: [PDFAnnotation] {
         switch self {
-        case .add, .remove, .swap: []
+        case .add, .remove, .swap, .arrange: []
         case let .setContents(texts): texts.map(\.annotation)
         case let .setBounds(annotation, _), let .setColor(annotation, _): [annotation]
         }
@@ -463,6 +456,7 @@ enum AnnotationEdit {
         case let .setBounds(annotation, _), let .setColor(annotation, _):
             annotation.page.map { [$0] } ?? []
         case let .swap(changes): changes.map(\.old.page)
+        case let .arrange(_, page, _): [page]
         }
     }
 
@@ -480,6 +474,7 @@ enum AnnotationEdit {
         case let .setColor(annotation, _):
             annotation.page.map { ($0, annotation.bounds) }
         case let .swap(changes): changes.last.map { ($0.new.page, $0.new.annotation.bounds) }
+        case let .arrange(annotation, page, _): (page, annotation.bounds)
         }
     }
 
