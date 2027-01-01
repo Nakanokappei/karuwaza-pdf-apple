@@ -6820,12 +6820,12 @@
         }
       }
     },
-    "Not in Clerical, so in Mincho: %@" : {
+    "Not in this typeface, so in Mincho: %@" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隷書にないので明朝にした文字: %@"
+            "value" : "この書体にないので明朝にした文字: %@"
           }
         }
       }
@@ -7306,6 +7306,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外側のリング"
+          }
+        }
+      }
+    },
+    "Font on This Mac" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの書体"
+          }
+        }
+      }
+    },
+    "Fonts with Kanji" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "漢字のある書体"
+          }
+        }
+      }
+    },
+    "Other Fonts" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の書体"
+          }
+        }
+      }
+    },
+    "The font of this stamp is not here, so it has the typeface above: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このスタンプの書体がここにないため、上の書体で表示しています: %@"
+          }
+        }
+      }
+    },
+    "Join Ends of Strokes" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画の端をつなげる"
+          }
+        }
+      }
+    },
+    "Fit Text to the Seal" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字を印面に合わせて配置する"
           }
         }
       }

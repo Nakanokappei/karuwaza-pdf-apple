@@ -15,6 +15,8 @@ The words the interface uses, and what they are called in the code where the two
 | Round Seal | 丸印 | `Seal.Shape.round` |
 | Outer Ring | 外側のリング | `Seal.hasOuterRing`; its text, Text Around (周りの文字), is `ringText` |
 | Circle in the Middle: Small, Medium, Large | 真ん中の円: 小, 中, 大 | `Seal.MiddleCircle` |
+| Fit Text to the Seal | 文字を印面に合わせて配置する | `Seal.fitsTextToSeal`, `SealLayout` |
+| Join Ends of Strokes | 画の端をつなげる | `Seal.joinsStrokes`; what makes a stroke longer is `StrokeLengthening` |
 | Date Stamp (Round), Date Stamp (Rectangular) | 日付印（丸）, 日付印（四角） | `Seal.Shape.roundDateStamp`, `.rectangularDateStamp` |
 | Wax Seal | 封蝋 | `Seal.Shape.waxSeal` |
 | Design | 図柄 | `Seal.WaxDesign`; the cases have the English names, such as `crossedSwords` |
@@ -22,6 +24,7 @@ The words the interface uses, and what they are called in the code where the two
 | Custom | カスタム | `Seal.Shape.custom`; its face, made from a picture, is `FacePicture` |
 | Material: Stone, Buffalo Horn, Boxwood, Rubber | 材質: 石, 水牛, つげ, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
 | Typeface: Mincho, Gothic, Round Gothic, Clerical | 書体: 明朝, 角ゴシック, 丸ゴシック, 隷書 | `Seal.Typeface` |
+| Font on This Mac | このMacの書体 | `Seal.fontOnThisMac`, `InstalledFontFamily` |
 | Ink Color: Vermilion, Indigo, Black | 朱肉の色: 朱, 藍, 黒 | `Seal.Ink` |
 | Once, Continuously | 1回、連続 | `StampPressingMode`; the stamp being pressed is `StampInHand`. Which pressing it is since it was inked is `Seal.nthPressing` (`Seal.pressing` is something else: it picks what is left to chance) |
 | Ink the Stamp | 朱肉をつける | `ViewerModel.inkStamp()` |
