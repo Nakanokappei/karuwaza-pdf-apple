@@ -54,7 +54,7 @@ extension PDFDocument {
     /// The document as PDFKit writes the whole of it, for a file that is saved. PDFKit calls nearly every file
     /// version 1.3, whatever is in it, and would not show the highlights it has just written.
     func writtenAnew(options: [PDFDocumentWriteOption: Any] = [:]) -> Data? {
-        dataRepresentation(options: options).map(PDFVersion.withTransparency)
+        writtenInOwnColors(options: options).map(PDFVersion.withTransparency)
     }
 }
 

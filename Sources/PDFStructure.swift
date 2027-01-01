@@ -51,8 +51,9 @@ struct PDFStructure {
     /// The largest number a file may give an object (ISO 32000, annex C).
     private static let largestObjectNumber = 8_388_607
 
-    /// The password is one that opens the file: the open or the permissions password, or an empty one.
-    init?(_ contents: Data, password: String = "") {
+    /// The password is one that opens the file: the open or the permissions password, or an empty one. Without any
+    /// (nil), texts and streams stay encrypted, and the rest can be read.
+    init?(_ contents: Data, password: String? = "") {
         // Positions in the file are counted from zero, which a slice's are not.
         bytes = contents.startIndex == 0 ? contents : Data(contents)
         guard let start = Self.newestSection(in: bytes) else { return nil }
@@ -74,7 +75,7 @@ struct PDFStructure {
             if next == nil, section.trailer["Prev"] != nil { return nil }
         }
         // Known before any object is read, as an object stream may be encrypted.
-        if trailer["Encrypt"] != nil {
+        if let password, trailer["Encrypt"] != nil {
             let dictionary = trailer.reference("Encrypt").flatMap { self.dictionary(of: $0) } ?? trailer.dictionary("Encrypt")
             var identifier = Data()
             if let written = trailer["ID"] {
@@ -189,6 +190,12 @@ struct PDFStructure {
     func dictionary(of reference: Reference) -> PDFRawDictionary? {
         guard let value = object(reference)?.value else { return nil }
         return PDFRawDictionary(value)
+    }
+
+    /// Where an object starts in the file. Nil for one that is packed into another.
+    func offset(of reference: Reference) -> Int? {
+        guard case let .inFile(offset, _) = places[reference.number], scanner(at: reference) != nil else { return nil }
+        return offset
     }
 
     /// The dictionaries with this text in them among all objects, those of streams too, by their numbers. Nothing in

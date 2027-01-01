@@ -129,7 +129,7 @@ extension ViewerModel {
         let printInfo = NSPrintInfo.shared.copy() as? NSPrintInfo ?? NSPrintInfo()
         pdfView.print(with: printInfo, autoRotate: true, pageScaling: .pageScaleToFit)
         #else
-        guard let data = document.dataRepresentation() else {
+        guard let data = document.writtenInOwnColors() else {
             editFailure = String(localized: "The document could not be prepared for printing.")
             return
         }

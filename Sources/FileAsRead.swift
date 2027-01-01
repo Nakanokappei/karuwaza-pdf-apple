@@ -291,7 +291,7 @@ final class FileAsRead {
             password = UUID().uuidString
             options = [.ownerPasswordOption: password, .userPasswordOption: password]
         }
-        guard let data = document.dataRepresentation(options: options), let structure = PDFStructure(data, password: password),
+        guard let data = document.writtenInOwnColors(options: options), let structure = PDFStructure(data, password: password),
               let written = PDFDocument(data: data), !written.isLocked || written.unlock(withPassword: password) else { return nil }
         return (structure, written)
     }
