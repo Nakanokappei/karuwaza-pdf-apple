@@ -50,7 +50,9 @@ A stamp another app put on a page is listed as "Stamp" too. A signature, mark or
 | Interface (English) | Interface (Japanese) | Code |
 |---|---|---|
 | Layers | レイヤー | `AnnotationCategory.layers`, `LayerList`, `Layer` |
-| Kinds, Stacking Order | 種類, 重なり順 | `LayerListing` |
+| Kinds, Stacking Order, PDF Layers | 種類, 重なり順, PDF レイヤー | `LayerListing` |
+| PDF Layers | PDF レイヤー | `PDFLayers`: the layers of the PDF itself, which the standard calls optional content. Not `Layer`, which is an annotation or an object |
+| Show as in the File | ファイルのとおりに表示 | `showPDFLayersAsInFile()` |
 | Bring to Front, Bring Forward, Send Backward, Send to Back | 最前面へ移動, 前面へ移動, 背面へ移動, 最背面へ移動 | `moveLayer(_:toPlace:)`, `StackingOrder` |
 | Digital Signatures | 電子署名 | `Layer.Group.digitalSignatures`: signature fields that have been signed. A Signature (サイン) is a picture |
 | Objects | オブジェクト | `PageObject`: what the vertical toolbar draws |
