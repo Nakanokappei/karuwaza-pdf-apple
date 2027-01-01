@@ -173,7 +173,7 @@ final class ProofreadingTests: XCTestCase {
     }
 
     /// The mark is placed with its text, so one Undo takes back both; closing the sheet or an empty
-    /// text places nothing. The tool stays for the next mistake.
+    /// text places nothing. The tool stays for the next mistake, and the mark is selected.
     func testInsertionIsOneUndoStep() throws {
         let window = try open(try data(["文字を直す"])), model = window.model
         let point = try place(of: "字", on: window.page)
@@ -189,7 +189,8 @@ final class ProofreadingTests: XCTestCase {
 
         try insert("追加", at: CGPoint(x: point.midX, y: point.midY), window)
         XCTAssertEqual(model.annotationTool, .insertText)
-        XCTAssertNil(model.selectedAnnotation)
+        let placed = try mark(on: window.page)
+        XCTAssertTrue(model.selectedAnnotation?.annotation === placed, "the Delete key removes what was just placed")
         XCTAssertEqual(window.undoManager.undoActionName, String(localized: "Insert Text"))
         window.undoManager.undo()
         XCTAssertTrue(window.page.annotations.isEmpty)
