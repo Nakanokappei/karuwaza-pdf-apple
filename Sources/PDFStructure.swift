@@ -191,6 +191,22 @@ struct PDFStructure {
         return PDFRawDictionary(value)
     }
 
+    /// The dictionaries with this text in them among all objects, those of streams too, by their numbers. Nothing in
+    /// them is decrypted.
+    func dictionaries(mentioning text: String) -> [(reference: Reference, dictionary: PDFRawDictionary)] {
+        places.keys.sorted().compactMap { number in
+            let reference: Reference
+            switch places[number] {
+            case let .inFile(_, generation): reference = .init(number: number, generation: generation)
+            case .inStream: reference = .init(number: number, generation: 0)
+            case .free, nil: return nil
+            }
+            guard var scanner = scanner(at: reference), let value = scanner.value(), value.range(of: Data(text.utf8)) != nil,
+                  let dictionary = PDFRawDictionary(value) else { return nil }
+            return (reference, dictionary)
+        }
+    }
+
     /// A value, or what it refers to.
     func resolved(_ value: Data?) -> Data? {
         guard let value else { return nil }
