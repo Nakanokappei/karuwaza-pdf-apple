@@ -1,6 +1,116 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Flatten into Page" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページに焼き込む"
+          }
+        }
+      }
+    },
+    "Flatten into Page…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ページに焼き込む…"
+          }
+        }
+      }
+    },
+    "Flatten All into Page…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてページに焼き込む…"
+          }
+        }
+      }
+    },
+    "Flatten" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "焼き込む"
+          }
+        }
+      }
+    },
+    "Flatten %lld Annotations into the Page?" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件の注釈をページに焼き込みますか？"
+          }
+        }
+      }
+    },
+    "The annotations could not be made part of the page." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "注釈をページに焼き込めませんでした。"
+          }
+        }
+      }
+    },
+    "What is seen of them becomes part of the page and can no longer be selected, changed or deleted. Text that is not drawn on the page, such as that of a note, is removed, as are the author and the date. Replies to them become comments of their own." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "見えているとおりにページの一部になり、あとから選択・変更・削除できなくなります。付箋の本文のようにページに描かれていない文字と、作成者、日付は消えます。返信は独立したコメントになります。"
+          }
+        }
+      }
+    },
+    "The saved file can still hold the annotations as they were. They are not shown, but can be recovered from it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存したファイルには、焼き込む前の注釈が残ることがあります。表示はされませんが、取り出すことができます。"
+          }
+        }
+      }
+    },
+    "Some of them are not printed now. As part of the page they will be." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今は印刷されない注釈が含まれています。ページの一部になると印刷されます。"
+          }
+        }
+      }
+    },
+    "Some of them lie over other annotations, objects or form fields, and will lie under these." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの注釈、オブジェクト、フォームの欄の上に重なっている注釈は、それらの下になります。"
+          }
+        }
+      }
+    },
+    "The PDF’s own layers can no longer be switched on this page. It keeps what the file shows of them." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このページでは PDF レイヤーを切り替えられなくなります。ファイルが表示しているとおりの内容が残ります。"
+          }
+        }
+      }
+    },
     "Bring Forward" : {
       "localizations" : {
         "ja" : {

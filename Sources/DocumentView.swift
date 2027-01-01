@@ -469,6 +469,9 @@ struct DocumentView: View {
             .noticeAlert("Digital Signature", message: Bindable(model).digitalSignatureNotice)
             .noticeAlert("Page Edit Failed", message: Bindable(model).editFailure)
             .noticeAlert("Link Not Opened", message: Bindable(model).linkNotice)
+            #if os(macOS)
+            .background { Color.clear.flattenAlert(model) }
+            #endif
     }
 
     /// The comment editor's presentation, given to the sheet that is on top: the sidebar sheet's

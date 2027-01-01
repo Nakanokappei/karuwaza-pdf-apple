@@ -237,9 +237,12 @@ final class AppendedPagesTests: XCTestCase {
             Fixtures.asOneStep(undoManager) { model.apply(.rotate(pageIndices: [0], degrees: 180), actionName: "Rotate") }
             let data = try saved(file)
             XCTAssertTrue(data.starts(with: contents), name)
-            // The drawing was made anew, and does not say any more what of it belongs to a layer.
+            // The drawing was made anew, and does not say any more what of it belongs to a layer. The reply is no
+            // longer the second annotation, as each note has a pop-up now, but still one to the first note.
             let missing = try InformationFixture.missing(in: data)
-            XCTAssertEqual(missing, ["Resources/Properties/Layer"], name)
+            XCTAssertEqual(missing, ["Resources/Properties/Layer", "Annots/1/IRT"], name)
+            let answered = try entry("IRT", of: 8, in: data)
+            XCTAssertEqual(answered, "7 0 R", name)
             XCTAssertEqual(PDFDocument(data: data)?.page(at: 0)?.rotation, 180, name)
         }
     }
