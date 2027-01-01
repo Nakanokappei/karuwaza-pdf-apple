@@ -306,6 +306,10 @@ enum AnnotationEdit {
     /// was there: a mark, text or paper sticky note, both parts of an arrow sticky note, or an
     /// insertion mark with the text struck out for it.
     case swap([(old: PlacedAnnotation, new: PlacedAnnotation)])
+    /// Gives what the Layers panel lists a name of the person's own, or takes it away.
+    case setName(PDFAnnotation, String?)
+    /// Sets what the file says of each annotation, to unlock it.
+    case setFlags([(annotation: PDFAnnotation, flags: AnnotationFlags)])
     /// Gives the page this stacking order, in which the annotation has another place.
     case arrange(PDFAnnotation, on: PDFPage, order: [PDFAnnotation])
 
@@ -348,10 +352,20 @@ enum AnnotationEdit {
             for (old, new) in changes {
                 let order = StackingOrder.order(of: old.page).map { $0 === old.annotation ? new.annotation : $0 }
                 Self.removeFromPage(old)
+                new.annotation.takeStateHere(from: old.annotation)
                 Self.addToPage(new, among: [new])
                 StackingOrder.arrange(new.page, as: order)
             }
             return .swap(changes.map { (old: $0.new, new: $0.old) })
+        // Neither changes what the annotation shows or says, so its date stays.
+        case let .setName(annotation, name):
+            let previous = annotation.layerName
+            annotation.layerName = name
+            return .setName(annotation, previous)
+        case let .setFlags(changes):
+            let previous = changes.map { (annotation: $0.annotation, flags: $0.annotation.flagsInFile) }
+            for (annotation, flags) in changes { annotation.flagsInFile = flags }
+            return .setFlags(previous)
         case let .arrange(annotation, page, order):
             let previous = StackingOrder.order(of: page)
             StackingOrder.arrange(page, as: order)
@@ -444,7 +458,8 @@ enum AnnotationEdit {
         switch self {
         case .add, .remove, .swap, .arrange: []
         case let .setContents(texts): texts.map(\.annotation)
-        case let .setBounds(annotation, _), let .setColor(annotation, _): [annotation]
+        case let .setFlags(changes): changes.map(\.annotation)
+        case let .setBounds(annotation, _), let .setColor(annotation, _), let .setName(annotation, _): [annotation]
         }
     }
 
@@ -453,7 +468,8 @@ enum AnnotationEdit {
         switch self {
         case let .add(placed), let .remove(placed): placed.map(\.page)
         case let .setContents(texts): texts.compactMap(\.annotation.page)
-        case let .setBounds(annotation, _), let .setColor(annotation, _):
+        case let .setFlags(changes): changes.compactMap(\.annotation.page)
+        case let .setBounds(annotation, _), let .setColor(annotation, _), let .setName(annotation, _):
             annotation.page.map { [$0] } ?? []
         case let .swap(changes): changes.map(\.old.page)
         case let .arrange(_, page, _): [page]
@@ -471,7 +487,9 @@ enum AnnotationEdit {
             texts.first.flatMap { text in text.annotation.page.map { ($0, text.annotation.bounds) } }
         case let .setBounds(annotation, bounds):
             annotation.page.map { ($0, bounds) }
-        case let .setColor(annotation, _):
+        case let .setFlags(changes):
+            changes.first.flatMap { change in change.annotation.page.map { ($0, change.annotation.bounds) } }
+        case let .setColor(annotation, _), let .setName(annotation, _):
             annotation.page.map { ($0, annotation.bounds) }
         case let .swap(changes): changes.last.map { ($0.new.page, $0.new.annotation.bounds) }
         case let .arrange(annotation, page, _): (page, annotation.bounds)

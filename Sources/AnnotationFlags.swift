@@ -16,12 +16,18 @@ struct AnnotationFlags: OptionSet {
     static let readOnly = AnnotationFlags(rawValue: 1 << 6)
     static let locked = AnnotationFlags(rawValue: 1 << 7)
     static let lockedContents = AnnotationFlags(rawValue: 1 << 9)
+
+    /// Any of these keeps an annotation from being changed here.
+    static let locks: AnnotationFlags = [.readOnly, .locked, .lockedContents]
 }
 
 extension PDFAnnotation {
     var flagsInFile: AnnotationFlags {
-        let value = value(forAnnotationKey: PDFAnnotationKey(rawValue: "/F"))
-        return AnnotationFlags(rawValue: (value as? NSNumber)?.intValue ?? 0)
+        get {
+            let value = value(forAnnotationKey: PDFAnnotationKey(rawValue: "/F"))
+            return AnnotationFlags(rawValue: (value as? NSNumber)?.intValue ?? 0)
+        }
+        set { setValue(newValue.rawValue, forAnnotationKey: PDFAnnotationKey(rawValue: "/F")) }
     }
 
     /// Whether the file says that it is not to be changed. The file can lock its place and its text apart;
@@ -31,7 +37,7 @@ extension PDFAnnotation {
         switch type {
         case "Widget": isReadOnly
         case "Popup": false
-        default: !flagsInFile.isDisjoint(with: [.readOnly, .locked, .lockedContents])
+        default: !flagsInFile.isDisjoint(with: .locks)
         }
     }
 
@@ -40,4 +46,30 @@ extension PDFAnnotation {
 
     /// Whether the file lets it be printed.
     var isPrintedFromFile: Bool { flagsInFile.contains(.print) && !flagsInFile.contains(.hidden) }
+}
+
+// MARK: - The name in the Layers panel
+
+extension PDFAnnotation {
+    private static let nameKey = PDFAnnotationKey(rawValue: "/KaruwazaName")
+
+    /// What the person calls it in the Layers panel, saved with it under a key of this app. The names PDF itself has
+    /// say something else: /NM is the annotation's identity, /Name the picture of a note and /T the author.
+    /// An object has it in its description, as it is no annotation in the file.
+    var layerName: String? {
+        get {
+            let name = PageObject(of: self)?.name ?? value(forAnnotationKey: Self.nameKey) as? String
+            return name.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        set {
+            if var object = PageObject(of: self) {
+                object.name = newValue
+                setValue(object.markerValue, forAnnotationKey: PageObject.markerKey)
+            } else if let newValue {
+                setValue(newValue, forAnnotationKey: Self.nameKey)
+            } else {
+                removeValue(forAnnotationKey: Self.nameKey)
+            }
+        }
+    }
 }

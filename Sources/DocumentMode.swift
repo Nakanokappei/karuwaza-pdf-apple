@@ -111,13 +111,22 @@ extension ViewerModel {
 
     /// Whether this annotation may be moved, resized, recolored, rewritten or deleted now: any
     /// annotation while annotating, and a mark, text, signature or seal while filling in. One that is
-    /// locked in the file never.
+    /// locked, in the file or here, never.
     func canChange(_ annotation: PDFAnnotation) -> Bool {
-        if annotation.isLockedInFile { return false }
+        // Read so that views ask again when something is locked here.
+        _ = layerStateCount
+        if annotation.isLockedInFile || annotation.isLockedHere { return false }
         // Page objects become part of the page, which only Editing changes.
         if annotation.isPageObject { return canEditDocument }
         if canAnnotate { return true }
         return !isLocked && documentMode.allowsFillingIn && FillInStamp.isFillIn(annotation)
+    }
+
+    /// Whether the lock the file has on this annotation can be taken off. A form field's is a setting of the form,
+    /// and a link cannot be changed here anyway.
+    func canUnlockInFile(_ annotation: PDFAnnotation) -> Bool {
+        annotation.isLockedInFile && !["Widget", "Link"].contains(annotation.type)
+            && (annotation.isPageObject ? canEditDocument : canAnnotate)
     }
 
     /// Whether the mode lets this annotation edit through.
@@ -125,6 +134,8 @@ extension ViewerModel {
         if isUndoingOrRedoing { return true }
         // The order is the page's: filling in does not change what others put there.
         if case .arrange = edit, !canAnnotate { return false }
+        // What is locked in the file is what this is for.
+        if case let .setFlags(changes) = edit { return changes.allSatisfy { canUnlockInFile($0.annotation) } }
         return edit.annotations.allSatisfy(canChange)
     }
 
@@ -152,7 +163,8 @@ extension AnnotationEdit {
         switch self {
         case let .add(placed), let .remove(placed): placed.map(\.annotation)
         case let .setContents(texts): texts.map(\.annotation)
-        case let .setBounds(annotation, _), let .setColor(annotation, _): [annotation]
+        case let .setFlags(changes): changes.map(\.annotation)
+        case let .setBounds(annotation, _), let .setColor(annotation, _), let .setName(annotation, _): [annotation]
         case let .swap(changes): changes.flatMap { [$0.old.annotation, $0.new.annotation] }
         case let .arrange(annotation, _, _): [annotation]
         }
