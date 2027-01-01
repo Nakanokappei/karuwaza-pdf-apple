@@ -69,7 +69,6 @@ extension CGImage {
 /// A new PDF that pages are drawn into one at a time, then opened with PDFKit. All pages go into
 /// one PDF, so a font or image they share is stored once. Shared by PageRedraw (copies of
 /// pages) and NewPages (pages from images, blank pages).
-@MainActor
 final class NewPDF {
     private let data = NSMutableData()
     private let context: CGContext

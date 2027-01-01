@@ -2,7 +2,7 @@ import CoreGraphics
 import Foundation
 
 /// The look (`/AP` `/N`) of the standard annotations that have no text in them: highlights, underlines, struck
-/// out text, freehand drawings, rectangles, ovals, lines, arrows and the icon of a note.
+/// out text, freehand drawings, rectangles, ovals, lines, arrows, the icon of a note, check boxes and radio buttons.
 ///
 /// A look is written from the shape alone, in the operators of PDF. Nothing here knows PDFKit or draws with
 /// Core Graphics, so that a version on another system can write the same: docs/file-format.md has the
@@ -18,6 +18,8 @@ struct AnnotationLook {
         case square, circle
         case line(from: CGPoint, to: CGPoint, startStyle: LineEnd, endStyle: LineEnd)
         case note(Icon)
+        /// The buttons of forms, with the color of their mark, or none while they are off.
+        case checkBox(mark: Paint?), radioButton(mark: Paint?)
     }
 
     /// The corners of one line of text, as the text is read: one place of `/QuadPoints`.
@@ -49,9 +51,9 @@ struct AnnotationLook {
 
     let size: CGSize
     let shape: Shape
-    /// The color of the lines, of a highlight and of a note's paper. Without one they are not drawn.
+    /// The color of the lines, of a highlight, of a note's paper and of a button's outline. Without one they are not drawn.
     var color: Paint?
-    /// The color inside a shape and the ends of a line.
+    /// The color inside a shape, the ends of a line and a button.
     var interiorColor: Paint?
     var lineWidth: CGFloat = 1
     /// The lengths of dashes and gaps in turn; none for a line without gaps.
@@ -122,6 +124,60 @@ struct AnnotationLook {
             drawing.add(operator: "1 J 1 j")
             // The outline is a point wide, and its outer half needs room.
             icon.draw(in: CGRect(origin: .zero, size: size).insetBy(dx: 0.5, dy: 0.5), into: &drawing)
+        case let .checkBox(mark):
+            drawCheckBox(mark: mark, into: &drawing)
+        case let .radioButton(mark):
+            drawRadioButton(mark: mark, into: &drawing)
+        }
+    }
+
+    /// The largest square in the middle of a button.
+    private var square: CGRect {
+        let side = min(size.width, size.height)
+        return CGRect(x: (size.width - side) / 2, y: (size.height - side) / 2, width: side, height: side)
+    }
+
+    /// A box as large as the button, with a tick in its middle. The outer half of the outline is cut off.
+    private func drawCheckBox(mark: Paint?, into drawing: inout Drawing) {
+        let box = CGPath(rect: CGRect(origin: .zero, size: size), transform: nil)
+        if let interiorColor {
+            drawing.setFill(interiorColor)
+            drawing.add(box)
+            drawing.add(operator: "f")
+        }
+        // The outline goes over the tick.
+        if let mark {
+            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: square.minX + x * square.width, y: square.minY + y * square.height) }
+            drawing.setStroke(mark, width: 1.5, dashes: [])
+            drawing.move(to: at(0.15, 0.45))
+            drawing.line(to: at(0.35, 0.25))
+            drawing.line(to: at(0.85, 0.75))
+            drawing.add(operator: "S")
+        }
+        if let color {
+            drawing.setStroke(color, width: 1, dashes: [])
+            drawing.add(box)
+            drawing.add(operator: "S")
+        }
+    }
+
+    /// A circle in the middle of the button, with a dot half as wide.
+    private func drawRadioButton(mark: Paint?, into drawing: inout Drawing) {
+        func circle(insetBy inset: CGFloat) -> CGPath { CGPath(ellipseIn: square.insetBy(dx: inset, dy: inset), transform: nil) }
+        if let interiorColor {
+            drawing.setFill(interiorColor)
+            drawing.add(circle(insetBy: 0))
+            drawing.add(operator: "f")
+        }
+        if let color, lineWidth < square.width {
+            drawing.setStroke(color, width: lineWidth, dashes: [])
+            drawing.add(circle(insetBy: lineWidth / 2))
+            drawing.add(operator: "S")
+        }
+        if let mark {
+            drawing.setFill(mark)
+            drawing.add(circle(insetBy: square.width / 4))
+            drawing.add(operator: "f")
         }
     }
 

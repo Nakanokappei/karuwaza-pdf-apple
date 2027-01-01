@@ -112,7 +112,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `TabbedWindow`, `TabBar`, `TabsMenu`, `TabDragging`, `TabbedWindowRestoration`, `OpenFileLimit` | Windows and tabs on the Mac |
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
 | `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
-| `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AnnotationLook`, `QuartzLook`, `AppendedBookmarks`, `AppendedPages`, `AppendedForms`, `PDFStructure`, `PDFVersion`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
+| `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AnnotationLook`, `QuartzLook`, `AppendedBookmarks`, `AppendedPages`, `AppendedForms`, `FormFieldLook`, `FormFieldBackground`, `PDFStructure`, `PDFVersion`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
 | `JPEG2000Palettes` | Showing pictures PDFKit leaves out |
 | `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
 | `PanelHeading`, `PanelDragging`, `FloatingAnnotationPanels` | What all panels and toolbars of the Mac share: closing, options, dragging and floating |

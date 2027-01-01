@@ -146,79 +146,6 @@ final class QuartzLookTests: XCTestCase {
         return try XCTUnwrap(document.writtenAnew())
     }
 
-    private func page(of data: Data) throws -> PDFPage {
-        let document = try XCTUnwrap(PDFDocument(data: data))
-        addTeardownBlock { withExtendedLifetime(document) {} }
-        return try XCTUnwrap(document.page(at: 0))
-    }
-
-    /// A font embedded with the letters it is used for.
-    private struct Font {
-        let tag: String
-        let name: String
-        let encoding: String?
-        let hasToUnicode: Bool
-        let program: Data
-
-        /// Whether both show the same and let the same be copied.
-        func isAlike(_ other: Font) -> Bool {
-            (name, encoding, hasToUnicode) == (other.name, other.encoding, other.hasToUnicode) && program == other.program
-        }
-    }
-
-    /// A look in a file: what it draws, and the fonts it does that with.
-    private struct Look {
-        let annotation: PDFRawDictionary
-        let form: PDFRawDictionary
-        let operators: String
-        let fonts: [Font]
-        let reference: PDFStructure.Reference
-
-        /// What is written, by the numbers of the letters in their fonts.
-        var letters: [Substring] { operators.matches(of: /<([0-9a-f]+)>/).map(\.output.1) }
-    }
-
-    private func dictionary(_ value: Data?, in file: PDFStructure) -> PDFRawDictionary? { file.resolved(value).flatMap(PDFRawDictionary.init) }
-
-    private func look(of annotation: PDFRawDictionary, in file: PDFStructure) throws -> Look {
-        let reference = try XCTUnwrap(dictionary(annotation["AP"], in: file)?.reference("N"))
-        let object = try XCTUnwrap(file.object(reference)), form = try XCTUnwrap(PDFRawDictionary(object.value))
-        let content = try XCTUnwrap(object.stream), decoded = form["Filter"] == nil ? content : try XCTUnwrap(Flate.decompress(content))
-        let resources = dictionary(form["Resources"], in: file)
-        let fonts = try (dictionary(resources?["Font"], in: file)?.entries ?? []).map { _, _, value in
-            let font = try XCTUnwrap(dictionary(value, in: file))
-            let descendant = try XCTUnwrap(file.resolved(font["DescendantFonts"]).flatMap(PDFScanner.elements)?.first)
-            let descriptor = try XCTUnwrap(dictionary(dictionary(descendant, in: file)?["FontDescriptor"], in: file))
-            let program = try XCTUnwrap((descriptor.reference("FontFile3") ?? descriptor.reference("FontFile2")).flatMap(file.object)?.stream)
-            let name = try XCTUnwrap(font.name("BaseFont"))
-            XCTAssertEqual(descriptor.name("FontName"), name)
-            XCTAssertEqual(dictionary(descendant, in: file)?.name("BaseFont"), name)
-            let parts = name.split(separator: "+")
-            XCTAssertEqual(parts.first?.count, 6, name)
-            return Font(tag: String(parts[0]), name: String(parts[1]), encoding: font.name("Encoding"), hasToUnicode: font["ToUnicode"] != nil, program: program)
-        }
-        // Lines are broken anywhere. PDFKit cuts each part off at the bounds, which the box of the look does by itself.
-        let words = String(decoding: decoded, as: UTF8.self).split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let cut = try NSRegularExpression(pattern: #"(?<= )0 0 [0-9.]+ [0-9.]+ re W n "#)
-        var operators = cut.stringByReplacingMatches(in: words, range: NSRange(words.startIndex..., in: words), withTemplate: "")
-        // PDFKit counts the resources of all looks together.
-        for kind in ["Cs", "C", "Gs", "Im"] {
-            let names = operators.split(separator: " ").filter { $0.hasPrefix("/\(kind)") && Int($0.dropFirst(kind.count + 1)) != nil }.map(String.init)
-            var known: [String: String] = [:]
-            for name in names where known[name] == nil { known[name] = "/\(kind)#\(known.count + 1)" }
-            operators = operators.split(separator: " ").map { known[String($0)] ?? String($0) }.joined(separator: " ")
-        }
-        return Look(annotation: annotation, form: form, operators: operators, fonts: fonts, reference: reference)
-    }
-
-    /// The looks on the first page of a file, those of page objects first.
-    private func looks(in data: Data, password: String = "") throws -> [Look] {
-        let file = try XCTUnwrap(PDFStructure(data, password: password)), page = try XCTUnwrap(file.pages()?.first.flatMap(file.dictionary))
-        let kept = dictionary(dictionary(dictionary(page["PieceInfo"], in: file)?["KaruwazaPDF"], in: file)?["Private"], in: file)
-        return try [kept?["Objects"], page["Annots"]].flatMap { file.resolved($0).flatMap(PDFScanner.elements) ?? [] }
-            .compactMap { dictionary($0, in: file) }.filter { $0["AP"] != nil }.map { try look(of: $0, in: file) }
-    }
-
     private func attach(_ data: Data, named name: String) {
         let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "com.adobe.pdf")
         (attachment.name, attachment.lifetime) = (name, .keepAlways)
@@ -240,7 +167,7 @@ final class QuartzLookTests: XCTestCase {
             try assertAlike(reread, firstPage, annotations, "\(name), as before saving")
             try assertAlike(reread, oldPage, annotations, "\(name), as PDFKit writes it")
 
-            let written = try looks(in: data), before = try looks(in: old)
+            let written = try savedLooks(in: data), before = try savedLooks(in: old)
             XCTAssertEqual(written.count, samples.count, name)
             XCTAssertEqual(before.count, samples.count, name)
             for (sample, (now, before)) in zip(samples, zip(written, before)) {
@@ -304,7 +231,7 @@ final class QuartzLookTests: XCTestCase {
         }
         func count(_ word: String, in data: Data) -> Int { String(decoding: data, as: UTF8.self).components(separatedBy: word).count - 1 }
         let one = try saved(1), many = try saved(20)
-        XCTAssertEqual(try looks(in: many).count, 20)
+        XCTAssertEqual(try savedLooks(in: many).count, 20)
         for word in ["/Alternate", "/CIDFontType0C", "/FontDescriptor "] {
             XCTAssertGreaterThan(count(word, in: one), 0, word)
             XCTAssertEqual(count(word, in: many), count(word, in: one), word)
@@ -319,7 +246,7 @@ final class QuartzLookTests: XCTestCase {
             model.documentMode = .editing
             let samples = try samples(on: try XCTUnwrap(file.pdf.page(at: 0)))
             _ = try place(samples, on: try XCTUnwrap(file.pdf.page(at: 0)), model, undoManager)
-            let contents = try file.savedData(keepingFile: false), before = try looks(in: contents)
+            let contents = try file.savedData(keepingFile: false), before = try savedLooks(in: contents)
 
             let (model2, undoManager2, file2) = try Fixtures.open(contents)
             model2.documentMode = .editing
@@ -334,7 +261,7 @@ final class QuartzLookTests: XCTestCase {
                 Fixtures.asOneStep(undoManager2) { model2.setBounds(ViewerModel.rect(annotation.bounds.insetBy(dx: -4, dy: -4), keptInside: firstPage.shownArea), of: annotation) }
             }
             XCTAssertGreaterThan(redrawn.count, 5)
-            let changed = try file2.savedData(keepingFile: false), after = try looks(in: changed)
+            let changed = try file2.savedData(keepingFile: false), after = try savedLooks(in: changed)
             XCTAssertTrue(changed.starts(with: contents), name)
             XCTAssertEqual(after.count, before.count)
             for index in after.indices {
@@ -356,13 +283,13 @@ final class QuartzLookTests: XCTestCase {
         model.documentMode = .editing
         let firstPage = try XCTUnwrap(file.pdf.page(at: 0)), samples = try samples(on: firstPage)
         _ = try place(samples, on: firstPage, model, undoManager)
-        let before = try looks(in: try file.savedData(keepingFile: false))
+        let before = try savedLooks(in: try file.savedData(keepingFile: false))
         let redrawn = try XCTUnwrap(PageRedraw.redraw(PageRedraw.sources(for: [firstPage], in: file.pdf)) { $0.draw(in: $1) })
         Fixtures.asOneStep(undoManager) { model.replacePages(redrawn, for: [firstPage], actionName: "Redraw") }
         let newPage = try XCTUnwrap(file.pdf.page(at: 0)), data = try file.savedData(keepingFile: false)
         XCTAssertFalse(newPage === firstPage)
         XCTAssertTrue(data.starts(with: contents))
-        let after = try looks(in: data)
+        let after = try savedLooks(in: data)
         XCTAssertEqual(after.map(\.operators), before.map(\.operators))
         XCTAssertEqual(after.map { $0.fonts.map(\.tag) }, before.map { $0.fonts.map(\.tag) })
         try assertAlike(try page(of: data), firstPage, firstPage.annotations, "drawn again")
@@ -380,7 +307,7 @@ final class QuartzLookTests: XCTestCase {
             Fixtures.asOneStep(undoManager) { XCTAssertTrue(model.apply(.add([PlacedAnnotation(annotation: annotation, page: firstPage)]), actionName: "Add"), fixture.kind) }
             let data = try file.savedData(keepingFile: false)
             XCTAssertTrue(data.starts(with: fixture.contents), fixture.kind)
-            let written = try XCTUnwrap(try looks(in: data, password: fixture.openPassword).first { $0.annotation["KaruwazaPaperStickyNote"] != nil })
+            let written = try XCTUnwrap(try savedLooks(in: data, password: fixture.openPassword).first { $0.annotation["KaruwazaPaperStickyNote"] != nil })
             XCTAssertEqual(written.fonts.count, 1, fixture.kind)
             XCTAssertTrue(written.operators.contains(" Tj "), fixture.kind)
             let document = try XCTUnwrap(PDFDocument(data: data))

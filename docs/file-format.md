@@ -184,6 +184,40 @@ These looks need no later version of the file, unlike those of text markup: PDFK
 
 The look is made once, when the annotation is placed or drawn anew. An annotation read from a file keeps its look there until the person gives it another size, color or wording. A moved one keeps it, except for a callout, whose tail is drawn anew. Pictures are never drawn from the file; a signature or a stamp that is resized has its look stretched. A signature given another color gets a new picture, made from the look it had.
 
+## Looks of form fields
+
+What is filled into a field is saved with a new look, unless it is a button whose look is in the file: a check box or radio button goes on using that, by the name of its state. A field that was not changed keeps everything it has. The look is a Form with the `/BBox` `[0 0 width height]` of the field and no `/Matrix`, and `/AP` has an `/N` and nothing else. The page's `/Rotate` does not turn it.
+
+The measures below are those of the looks PDFKit draws, so that a field looks the same before and after saving, but for two cases in which PDFKit loses a part of the text: a turned field, and a text that breaks on a single line. PDFKit draws typed text from the value of the field and not from its look, so in these two cases Apple systems go on showing it otherwise than other apps. All are in points, from the lower left corner of the field, which is *w* wide and *h* high. The font, its color and its size are those of `/DA`: the size is rounded to a whole number, and is 12 where it is 0 or missing. A color in CMYK is drawn black. Where a font cannot be had, another stands in for it, and which one is up to the system. The text stays text, with its letters embedded, to be found and copied.
+
+**Turned fields**: where `/R` of `/MK` is 90 or 270, everything below is drawn for a field that is as wide as this one is high, and as high as it is wide, and then turned counterclockwise by `/R` in the content, not by the Form. Check boxes and radio buttons are not turned, nor is a field with 180, in which no text is lost: PDFKit heeds no `/R`.
+
+**Fields with typed text**
+
+- The background of `/MK` is 1 inside the field, and its border 1 wide and as a whole inside the field, whatever `/BS` says. Both are drawn only for a field without a look in the file. Otherwise that look stays under the text, without its letters: every operator is kept but `Tj`, `TJ`, `'` and `"`. It is a Form called `/KaruwazaBackground` in the `/Resources` `/XObject` of the new look, which draws it first, fitted to the field as PDF says for annotations. A field filled in again goes on using the same one. There is none when nothing is left without the letters.
+- The text is 3 from the left and right edge, and placed by `/Q`. Each letter is written by itself, without ligatures, so that it is copied as it was typed.
+- On one line, the size is made smaller by 1 until the text is no wider than *w* and no higher than *h*, measured in the font of the system, but not smaller than 4. In its own font the text may still break into lines between the margins. Where not all of them are seen then, the size goes on getting smaller until they are, down to 4. Another system measures in the font it draws with from the start. The text is in the middle of the height, or begins at the top when it is higher than the field.
+- On several lines, the size stays. The first line begins 3 below the top, and lines break at the edge.
+- In boxes (`/Ff` Comb with a `/MaxLen`), each character is followed by the same additional space: the width of a box, *w* / `/MaxLen`, less the average width of the characters.
+
+**Menus**
+
+- The background covers the field. The border is as wide as `/BS` says, or 1, and as a whole inside the field; there is none with a width of 0.
+- The chosen text is 2 from the left, in its full size, whatever `/Q` says. Its top is (*h* − size) / 2 below that of the field, rounded up, and its baseline another 1 and the ascent, rounded up, below.
+- At the right end is a gray disk (0.5) with a diameter of 9, its center 8 from the edge, with a white triangle that points down.
+
+**Lists**
+
+- Background and border are as for a menu. Each choice has a row as high as the size and 2 more, from the top of the field on, as far as there is room. Its text is 1 from the left, and under it is a gray line (0.5), 0.2 wide.
+- The row of the choice that is made is light gray, 220 of 255, or on iOS 242, 242 and 247. It is the same in Dark Mode.
+
+**Check boxes and radio buttons** that have no look in the file get two, `/Yes` and `/Off`. They are written from the shape alone, as those of the [standard annotations](#looks-of-the-standard-annotations) are. The outline is black where `/MK` has no color for it, and the mark has the color of `/DA`. The caption (`/CA`) is not heeded.
+
+- A check box has a background and an outline on the edge of the field, 1 wide, so that its outer half is cut off. The tick is a line 1.5 wide in the largest square in the middle of the field, by (0.15, 0.45), (0.35, 0.25) and (0.85, 0.75) of its side.
+- A radio button is the circle in that square, with an outline inside it as wide as `/BS` says, but 1 for 0. Its dot is half as wide as the circle.
+
+The file is not added to when a field is emptied (see [Saving](#saving)).
+
 ## Page objects
 
 The shapes and texts of the vertical toolbar are part of the page's content in a file, and no annotations. To be changed again, they become Stamp annotations while a document is open.

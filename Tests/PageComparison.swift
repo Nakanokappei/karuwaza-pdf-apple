@@ -6,6 +6,12 @@ import XCTest
 extension XCTestCase {
     private static var scale: CGFloat { 4 }
 
+    /// Has PDFKit draw for the light mode. In Dark Mode it draws the choice made in a list on dark gray, and writes that
+    /// into a file too.
+    func inLightMode(_ draw: () -> Void) throws {
+        try XCTUnwrap(NSAppearance(named: .aqua)).performAsCurrentDrawingAppearance(draw)
+    }
+
     /// The page as it is drawn in its own space, one row after another from the top.
     func drawnPixels(of page: PDFPage) throws -> (bytes: [UInt8], width: Int, height: Int) {
         // Not turned, to find each annotation again by its bounds.
@@ -19,7 +25,7 @@ extension XCTestCase {
             let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
             context.scaleBy(x: Self.scale, y: Self.scale)
-            page.draw(with: .mediaBox, to: context)
+            try inLightMode { page.draw(with: .mediaBox, to: context) }
         }
         return (bytes, width, height)
     }

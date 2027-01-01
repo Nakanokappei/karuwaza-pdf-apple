@@ -151,7 +151,7 @@ final class FileAsRead {
     /// The form fields that hold something else than in the file, or nil when they cannot be told apart.
     private func fieldChanges(on pages: [AppendedPages.Page]) -> [(change: FormFieldChange, isEmptied: Bool)]? {
         var changes: [(FormFieldChange, Bool)] = []
-        for (index, page) in pages.enumerated() {
+        for page in pages {
             guard let place = page.placeInFile else { continue }
             let annotations = page.page.annotations, fields = annotations.filter { $0.type == "Widget" }
             guard place < fieldsAsRead.count, fields.count == fieldsAsRead[place].count else { return nil }
@@ -160,10 +160,9 @@ final class FileAsRead {
                 let now = FieldContent(field)
                 // The other buttons of a choice are told of the change, but do not look otherwise.
                 guard now.isButton ? now.state != before.state : now.text != before.text else { continue }
-                guard let nowPlace = annotations.firstIndex(where: { $0 === field }),
-                      let placeInFile = asRead.firstIndex(where: { $0 === field }) else { return nil }
-                changes.append((.init(pageIndex: index, pageInFile: place, place: nowPlace, placeInFile: placeInFile,
-                                      content: now.isButton ? .button(isOn: now.state == .onState) : .text(now.text)), !now.isButton && now.text.isEmpty))
+                guard let placeInFile = asRead.firstIndex(where: { $0 === field }) else { return nil }
+                changes.append((.init(pageInFile: place, placeInFile: placeInFile, content: now.isButton ? .button(isOn: now.state == .onState) : .text(now.text),
+                                      look: FormFieldLook(of: field)), !now.isButton && now.text.isEmpty))
             }
         }
         return changes
@@ -235,11 +234,11 @@ final class FileAsRead {
 
     private func add(_ changes: Changes, to save: inout AppendedSave) -> Bool {
         let document = changes.document
-        // PDFKit writes the annotations, the fields and the pages, as they are now and as they were read, and what differs is
+        // PDFKit writes the annotations and the pages, as they are now and as they were read, and what differs is
         // taken over, but for the looks made here (AnnotationLook.swift, QuartzLook.swift). That takes the time of writing the whole
         // document, so it is done only for these.
         var now: (structure: PDFStructure, document: PDFDocument)?
-        if !changes.annotations.isEmpty || !changes.fields.isEmpty || changes.pages.contains(where: { $0.placeInFile == nil || $0.isDrawnAgain }) {
+        if !changes.annotations.isEmpty || changes.pages.contains(where: { $0.placeInFile == nil || $0.isDrawnAgain }) {
             now = Self.writtenByPDFKit(document)
             guard now != nil else { return false }
         }
@@ -263,12 +262,9 @@ final class FileAsRead {
                 guard let before = Self.pagesBefore(changes.annotations, in: changes.original),
                       AppendedAnnotations.add(changes.annotations, from: now, before: before, pages: pages, with: &source, to: &save) else { return false }
             }
-            if !changes.fields.isEmpty {
-                guard AppendedForms.add(changes.fields, from: now.structure, with: &source, to: &save) else { return false }
-            }
             guard source.finish(&save) else { return false }
         }
-        return true
+        return changes.fields.isEmpty || AppendedForms.add(changes.fields, to: &save)
     }
 
     /// The pages with annotations changed in place, as they were read, each as PDFKit writes it. The other pages

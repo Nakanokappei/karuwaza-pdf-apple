@@ -180,7 +180,7 @@ struct ImagePlacement {
     }
 
     /// Passes over a picture written into the drawing itself, up to the EI that stands alone after it.
-    private static func skipInlineImage(_ reader: inout PDFObjectReader) {
+    static func skipInlineImage(_ reader: inout PDFObjectReader) {
         let bytes = reader.bytes
         reader.position += 1
         while reader.position + 2 < bytes.count {
