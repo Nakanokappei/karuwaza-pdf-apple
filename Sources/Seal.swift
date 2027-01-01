@@ -73,7 +73,9 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
 
     /// What it is cut from, which decides how its ink lies on the paper (InkTransfer).
     enum Material: String, Codable, CaseIterable, Identifiable, Sendable {
-        case stone, boxwood, resin
+        case stone, boxwood
+        /// Called resin at first, which stamps kept since then still have in their files.
+        case buffaloHorn = "resin"
         /// Soaked with its own ink, unlike the others, which are dabbed with it.
         case rubber
         var id: Self { self }

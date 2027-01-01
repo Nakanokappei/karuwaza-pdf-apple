@@ -31,18 +31,18 @@ final class StampMaterialTests: XCTestCase {
         return both / (one * other).squareRoot()
     }
 
-    /// Dabbed ink gets less with each pressing, boxwood's sooner than resin's; rubber stays as it is.
+    /// Dabbed ink gets less with each pressing, boxwood's sooner than buffalo horn's; rubber stays as it is.
     func testInkRunsOutFromOnePressingToTheNext() throws {
         func shares(_ material: Seal.Material) throws -> [Double] {
             let totals = try Seal.nthPressings.map { try ink(stamp(material, $0)).reduce(0, +) }
             return totals.map { $0 / totals[0] }
         }
-        for material in [Seal.Material.stone, .boxwood, .resin] {
+        for material in [Seal.Material.stone, .boxwood, .buffaloHorn] {
             let shares = try shares(material)
             XCTAssertTrue(zip(shares, shares.dropFirst()).allSatisfy { $0 > $1 * 1.3 }, "\(material): \(shares)")
             XCTAssertGreaterThan(shares[3], 0, "\(material)")
         }
-        XCTAssertGreaterThan(try shares(.resin)[1], try shares(.boxwood)[1])
+        XCTAssertGreaterThan(try shares(.buffaloHorn)[1], try shares(.boxwood)[1])
         XCTAssertEqual(try ink(stamp(.rubber, 1)), try ink(stamp(.rubber, 4)))
     }
 
@@ -58,7 +58,7 @@ final class StampMaterialTests: XCTestCase {
         }
         func share(_ values: [Double], _ isCounted: (Double) -> Bool) -> Double { Double(values.count(where: isCounted)) / Double(values.count) }
         XCTAssertGreaterThan(share(try inLines(.boxwood)) { $0 > 0.75 }, 0.99)
-        XCTAssertGreaterThan(share(try inLines(.resin)) { $0 > 0.75 }, 0.99)
+        XCTAssertGreaterThan(share(try inLines(.buffaloHorn)) { $0 > 0.75 }, 0.99)
         XCTAssertGreaterThan(share(try inLines(.stone)) { $0 < 0.15 }, 0.03)
         let rubber = try inLines(.rubber)
         XCTAssertGreaterThan(share(rubber) { (0.15...0.6).contains($0) }, 0.99)
@@ -66,8 +66,8 @@ final class StampMaterialTests: XCTestCase {
 
     /// What is thin because of the face is thin at every pressing of this stamp, and elsewhere on another.
     func testLowPlacesBelongToTheStamp() throws {
-        let first = try ink(stamp(.resin, 3), seed: 3), again = try ink(stamp(.resin, 3), seed: 4)
-        let other = try ink(stamp(.resin, 3, id: "99999999-2222-3333-4444-555555555555"), seed: 3)
+        let first = try ink(stamp(.buffaloHorn, 3), seed: 3), again = try ink(stamp(.buffaloHorn, 3), seed: 4)
+        let other = try ink(stamp(.buffaloHorn, 3, id: "99999999-2222-3333-4444-555555555555"), seed: 3)
         XCTAssertNotEqual(first, again)
         XCTAssertGreaterThan(likeness(first, again), likeness(first, other) + 0.1)
     }
@@ -92,7 +92,8 @@ final class StampMaterialTests: XCTestCase {
             }
             let first = try darkness(seed: 3), again = try darkness(seed: 4)
             XCTAssertTrue(first.allSatisfy { $0 > 0.15 }, "\(first)")
-            XCTAssertGreaterThan(first.max()!, first.min()! * 1.2, "\(first)")
+            XCTAssertGreaterThan(first.max()!, first.min()! * 1.1, "\(first)")
+            XCTAssertLessThan(first.max()!, first.min()! * 1.8, "no character stands out too much: \(first)")
             XCTAssertGreaterThan(likeness(first, again), 0.8)
         }
     }

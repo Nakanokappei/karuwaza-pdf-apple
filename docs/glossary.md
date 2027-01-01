@@ -15,7 +15,7 @@ The words the interface uses, and what they are called in the code where the two
 | Round Seal | 丸印 | `Seal.Shape.round` |
 | Date Stamp (Round), Date Stamp (Rectangular) | 日付印（丸）, 日付印（四角） | `Seal.Shape.roundDateStamp`, `.rectangularDateStamp` |
 | Wax Seal | 封蝋 | `Seal.Shape.waxSeal` |
-| Material: Stone, Boxwood, Resin, Rubber | 材質: 石, つげ, 樹脂, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
+| Material: Stone, Boxwood, Buffalo Horn, Rubber | 材質: 石, つげ, 水牛, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
 | Pressing Since It Was Inked | 朱肉をつけてから何回目 | `Seal.nthPressing` (`Seal.pressing` is something else: it picks what is left to chance) |
 | Press Again | 押し直す | `Seal.pressing`, `SealSheet.nextPressing` |
 | Pressure and Lean | 押し方 | `InkPress`, `InkPressSettings` |
@@ -28,7 +28,7 @@ Why the code says `Seal`: the interface called all of these "Seal" (印影) befo
 
 These names are written into files and must not change, or what people have kept is lost:
 
-- the folder `Seals` in Application Support, and the names of the properties and cases of `Seal`; `texture` is what versions before the materials had instead, and is still written for them
+- the folder `Seals` in Application Support, and the names of the properties and cases of `Seal`; `texture` is what versions before the materials had instead, and is still written for them, and `resin` is what buffalo horn was called at first
 - `/KaruwazaSeal`, the key that marks a placed stamp in a PDF
 - `"Signature & Seal"`, the raw value of `AnnotationCategory.signatureAndSeal`, kept with where its panel is
 

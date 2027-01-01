@@ -9258,12 +9258,12 @@
         }
       }
     },
-    "Resin" : {
+    "Buffalo Horn" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "樹脂"
+            "value" : "水牛"
           }
         }
       }
