@@ -889,8 +889,8 @@ final class ViewerModel {
     var revision = 0
     /// Whether the pages hold form fields, remembered for the revision it was worked out at.
     @ObservationIgnored var formFieldCache: (revision: Int, hasFields: Bool)?
-    /// Whether the document is digitally signed, read once it is open; see isDigitallySigned.
-    @ObservationIgnored var digitalSignatureCache: Bool?
+    /// The signature fields that have been signed, read once the document is open; see signedFieldNames.
+    @ObservationIgnored var signedFieldNamesCache: Set<String>?
     /// True while the file picker for Insert Pages is open.
     var isChoosingPagesToInsert = false
     /// True while the file picker for Insert from File, between two thumbnails, is open.
