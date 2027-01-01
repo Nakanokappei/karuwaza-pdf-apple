@@ -18,8 +18,9 @@ final class FileAsRead {
     /// does not always put everything back as it was.
     private(set) var hasOtherChanges = false
 
-    /// Called when Save had to write the whole file anew, for whatever reason.
-    var wasWrittenAnew: (@MainActor @Sendable () -> Void)?
+    /// Whether the file may be written anew where it is: Karuwaza PDF wrote it that way itself, when the document
+    /// was saved under another name. Any other file is left as it was (`PDFFileDocument.isOnlyWrittenAnew`).
+    var mayBeWrittenAnew = false
 
     /// The password the document was opened with, to read the file again and to encrypt what is added to
     /// it. Empty when it opened without one. It stays in memory only.
@@ -48,10 +49,6 @@ final class FileAsRead {
         self.password = password
         // What was found out about the locked file does not hold any more.
         info = readInfo()
-        knownToBeAddedTo = nil
-        knownToTakeAnnotations = nil
-        knownToTakeBookmarks = nil
-        knownToTakePages = nil
         fieldsAsRead = readFields()
     }
 
@@ -120,27 +117,6 @@ final class FileAsRead {
         }
     }
 
-    /// Why Save has to write the whole file anew.
-    enum Obstacle {
-        /// Nothing can be added to the file, or not this kind of change.
-        case structure
-        /// Something was removed that must be gone from the file.
-        case removal
-        /// Form fields came with inserted pages. The form of the file does not know them.
-        case insertedFields
-    }
-
-    /// What keeps the pages of the document, as they are now, from being added to the file.
-    func obstacle(toPagesOf document: PDFDocument) -> Obstacle? {
-        guard takesPages, let pages = pages(of: document), let pagesAsRead else { return .structure }
-        guard Set(pages.compactMap(\.placeInFile)).count == pagesAsRead.count else { return .removal }
-        guard pages.allSatisfy({ page in
-            !page.isDrawnAgain || page.placeInFile.map { AppendedPages.haveSameBoxes(page.page, pagesAsRead[$0]) } ?? true
-        }) else { return .structure }
-        let hasNewFields = pages.contains { $0.placeInFile == nil && $0.page.annotations.contains { $0.type == "Widget" } }
-        return hasNewFields ? .insertedFields : nil
-    }
-
     /// What the form fields of each page held when the file was read, in the order of the page's annotations.
     private lazy var fieldsAsRead = readFields()
 
@@ -183,26 +159,6 @@ final class FileAsRead {
         return changes
     }
 
-    /// What keeps what the form holds now from being added to the file.
-    func obstacle(toFormOf document: PDFDocument) -> Obstacle? {
-        guard let changes = pages(of: document).flatMap(fieldChanges) else { return .structure }
-        if changes.isEmpty { return nil }
-        guard takesForm else { return .structure }
-        return changes.contains(where: \.isEmptied) ? .removal : nil
-    }
-
-    /// Why the whole file was written anew. Nil for a change to Document Info, whose sheet says so before Done.
-    func obstacle(toSaving document: PDFDocument) -> Obstacle? {
-        if let info, DocumentInfo(attributes: document.documentAttributes ?? [:]).empties(info) { return nil }
-        if let obstacle = obstacle(toFormOf: document) { return obstacle }
-        if pagesAsRead != nil, let obstacle = obstacle(toPagesOf: document) { return obstacle }
-        return pagesAsRead == nil && bookmarksAsRead == nil && annotationsAsRead.isEmpty && canBeAddedTo ? nil : .structure
-    }
-
-    private var takesForm: Bool {
-        takesAnnotations && PDFStructure(contents, password: password).map(AppendedForms.canBeAdded) ?? false
-    }
-
     /// The PDF in a version of the file, opened. Nil when the password does not do that.
     private func opened(_ contents: Data) -> PDFDocument? {
         guard let document = PDFFileDocument.parsedPDF(from: contents),
@@ -217,66 +173,12 @@ final class FileAsRead {
     /// The Document Info the file was read with.
     private lazy var info = readInfo()
 
-    private var knownToBeAddedTo: Bool?
-    /// Whether the file can be added to, found out by doing it once.
-    private var canBeAddedTo: Bool {
-        if let knownToBeAddedTo { return knownToBeAddedTo }
-        let canBe = info.map { added($0) != nil } ?? false
-        knownToBeAddedTo = canBe
-        return canBe
-    }
-
-    private var knownToTakeAnnotations: Bool?
-    /// Whether changed annotations can be added to the file. False once Save writes it anew for another reason.
-    var takesAnnotations: Bool {
-        if hasOtherChanges { return false }
-        if let knownToTakeAnnotations { return knownToTakeAnnotations }
-        var takes = false
-        if canBeAddedTo, let original = opened(contents), let file = PDFStructure(contents, password: password) {
-            takes = AppendedAnnotations.canBeAdded(to: file, readAs: original)
-        }
-        knownToTakeAnnotations = takes
-        return takes
-    }
-
-    private var knownToTakeBookmarks: Bool?
-    /// Whether changed bookmarks can be added to the file.
-    var takesBookmarks: Bool {
-        if hasOtherChanges { return false }
-        if let knownToTakeBookmarks { return knownToTakeBookmarks }
-        var takes = false
-        if canBeAddedTo, let original = opened(contents), let file = PDFStructure(contents, password: password) {
-            takes = file.pages()?.count == original.pageCount && AppendedBookmarks.canBeAdded(to: file, readAs: original)
-        }
-        knownToTakeBookmarks = takes
-        return takes
-    }
-
-    private var knownToTakePages: Bool?
-    /// Whether changed pages can be added to the file.
-    private var takesPages: Bool {
-        if hasOtherChanges { return false }
-        if let knownToTakePages { return knownToTakePages }
-        var takes = false
-        if canBeAddedTo, let original = opened(contents), let file = PDFStructure(contents, password: password) {
-            takes = AppendedPages.canBeAdded(to: file, readAs: original)
-        }
-        knownToTakePages = takes
-        return takes
-    }
-
-    /// True when the document, whose Document Info becomes `new`, is saved with the file kept.
-    func isKept(_ document: PDFDocument, with new: DocumentInfo) -> Bool {
-        guard !hasOtherChanges, let info, pagesAsRead == nil || obstacle(toPagesOf: document) == nil else { return false }
-        // As it will be stored: without spaces around it, and so on.
-        let stored = DocumentInfo(attributes: new.applied(to: [:]))
-        return stored == info || !stored.empties(info) && canBeAddedTo
-    }
+    /// Whether Save can keep the file for the document as it is now. Found out by doing it.
+    func canBeKept(for document: PDFDocument) -> Bool { keptData(of: document) != nil }
 
     /// What Save writes for the document with the file kept, or nil when PDFKit has to write it.
     func savedData(of document: PDFDocument) -> Data? {
         let kept = keptData(of: document)
-        if kept == nil, let wasWrittenAnew { Task { @MainActor in wasWrittenAnew() } }
         // Unchanged, the file stays as it was before its page objects were lifted out.
         return kept == contents ? original : kept
     }

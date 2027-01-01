@@ -9,7 +9,7 @@ struct UnsavedChanges {
     /// (file coordination), and then writes over it in the same second.
     static let timeToSeeSave: TimeInterval = 2
 
-    private var hasChangedSinceSave = false
+    private(set) var hasChangedSinceSave = false
     /// When changes were last saved; nil while there have been none.
     private var changesSavedAt: Date?
 

@@ -9,7 +9,7 @@ import XCTest
 final class AppendedSaveTests: XCTestCase {
     private let fixtures = [("table", InformationFixture.withTable), ("streams", InformationFixture.withStreams)]
 
-    private func saved(_ file: PDFFileDocument) throws -> Data { try file.snapshot(contentType: .pdf) }
+    private func saved(_ file: PDFFileDocument) throws -> Data { try file.savedData(keepingFile: false) }
 
     func testTheFixtureHoldsItsInformation() throws {
         for (name, contents) in fixtures {
@@ -57,18 +57,16 @@ final class AppendedSaveTests: XCTestCase {
     }
 
     /// The version before stays in a file that is added to, so a field that was emptied is not saved
-    /// that way: its text has to be gone. The sheet says beforehand that the file is written anew.
+    /// that way: its text has to be gone.
     func testAnEmptiedFieldIsGoneFromTheFile() throws {
         for (name, contents) in fixtures {
             let (model, undoManager, file) = try Fixtures.open(contents)
             model.documentMode = .editing
             var info = model.documentInfo
-            XCTAssertFalse(model.savingRewritesFile(with: info), name)
             info.title = "Other"
-            XCTAssertFalse(model.savingRewritesFile(with: info), name)
             info.author = " "
-            XCTAssertTrue(model.savingRewritesFile(with: info), name)
             Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
+            XCTAssertTrue(file.isOnlyWrittenAnew, name)
             let data = try saved(file)
             XCTAssertFalse(data.starts(with: contents), name)
             let reread = try XCTUnwrap(PDFDocument(data: data))
@@ -105,7 +103,6 @@ final class AppendedSaveTests: XCTestCase {
             XCTAssertEqual(info.title, "Before", kind)
             info.title = "Secret title"
             info.subject = "秘密"
-            XCTAssertFalse(model.savingRewritesFile(with: info), kind)
             Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
             let data = try saved(file)
             XCTAssertTrue(data.starts(with: contents), kind)

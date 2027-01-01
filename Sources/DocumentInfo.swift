@@ -75,14 +75,6 @@ extension ViewerModel {
         }
     }
 
-    /// True when saving with this Document Info writes the whole file anew, which leaves out what
-    /// PDFKit does not know. False when nothing was changed, and for a new document, which has no
-    /// file to lose anything from.
-    func savingRewritesFile(with info: DocumentInfo) -> Bool {
-        guard info != documentInfo, let file = document.fileAsRead else { return false }
-        return passwordProtection != .unchanged || !file.isKept(document, with: info)
-    }
-
     /// A read-only attribute as text, or nil when the document does not say.
     func documentAttributeText(_ key: PDFDocumentAttribute) -> String? {
         _ = revision
@@ -131,11 +123,6 @@ struct DocumentInfoSheet: View {
                         editableRow("Author", $info.author)
                         editableRow("Subject", $info.subject)
                         editableRow("Keywords", $info.keywords, prompt: "Separated by commas")
-                    } footer: {
-                        // Said before Done, while the change can still be left out.
-                        if model.savingRewritesFile(with: info) {
-                            Text(String(localized: "Saving this change writes the whole file anew.") + "\n\n" + model.lossesOfWritingAnew)
-                        }
                     }
                     Section {
                         readOnlyRow("Creator", model.documentAttributeText(.creatorAttribute))

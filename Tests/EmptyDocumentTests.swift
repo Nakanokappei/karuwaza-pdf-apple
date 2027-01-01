@@ -8,7 +8,7 @@ import XCTest
 final class EmptyDocumentTests: XCTestCase {
     func testNewDocumentSavedAndReopenedHasNoPages() throws {
         let newDocument = PDFFileDocument()
-        let saved = try newDocument.snapshot(contentType: .pdf)
+        let saved = try newDocument.savedData(keepingFile: false)
 
         // The saved file opens, and it opens as empty as the document that was saved.
         let reopened = try XCTUnwrap(PDFFileDocument.parsedPDF(from: saved))

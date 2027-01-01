@@ -11,22 +11,32 @@
         }
       }
     },
-    "Saving Changes" : {
+    "The document can then only be saved under another name. The original file stays as it is, with what was under the areas." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "変更の保存"
+            "value" : "この書類は、別名でのみ保存できるようになります。元のファイルは、塗った範囲の下にあったものも含めてそのまま残ります。"
           }
         }
       }
     },
-    "Saving this change writes the whole file anew." : {
+    "The PDF could not be saved." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この変更を保存すると、ファイル全体が書き直されます。"
+            "value" : "PDFを保存できませんでした。"
+          }
+        }
+      }
+    },
+    "The saved file is encrypted with AES-128 instead of AES-256." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存したファイルの暗号化は、AES-256ではなくAES-128になります。"
           }
         }
       }
@@ -67,6 +77,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ファイルはこのアプリの別のウインドウで置き換えられました。保存しないと、このウインドウに表示している内容は失われます。保存すると、置き換えたファイルに上書きします。"
+          }
+        }
+      }
+    },
+    "These changes cannot be added to “%@”. The original file stays as it is." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今回の変更は“%@”に上書き保存できません。元のファイルはそのまま残ります。"
+          }
+        }
+      }
+    },
+    "This PDF can only be saved under another name." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このPDFは別名でのみ保存できます。"
           }
         }
       }
@@ -405,6 +435,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ここにページを挿入"
+          }
+        }
+      }
+    },
+    "It keeps the restrictions, but the original permissions password does not lift them. To keep that password, enter it in Password Protection before you save." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用制限は変わりませんが、元の権限パスワードでは解除できません。同じパスワードを使い続けるには、保存前に「パスワード保護」で入力してください。"
           }
         }
       }
@@ -929,126 +969,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ はパスワードまたは権限で保護されているため、圧縮できません。先に「パスワード保護」で保護を解除して保存してください。"
-          }
-        }
-      }
-    },
-    "Attached files" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "添付ファイル"
-          }
-        }
-      }
-    },
-    "Scripts, such as calculations in a form" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スクリプト（フォームの自動計算など）"
-          }
-        }
-      }
-    },
-    "Layers, with everything on those that are hidden" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "レイヤー（隠れているレイヤーは中身も失われます）"
-          }
-        }
-      }
-    },
-    "Video, sound and 3D" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "動画、音声、3D"
-          }
-        }
-      }
-    },
-    "The XFA version of the form" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "XFA形式のフォーム"
-          }
-        }
-      }
-    },
-    "Page numbers of its own, such as i, ii, iii" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "独自のページ番号（i、ii、iiiなど）"
-          }
-        }
-      }
-    },
-    "The setting to read from right to left" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "右から左へ読む設定"
-          }
-        }
-      }
-    },
-    "Accessibility tags" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "アクセシビリティのタグ"
-          }
-        }
-      }
-    },
-    "Conformance to PDF/A or PDF/X" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PDF/AまたはPDF/Xへの準拠"
-          }
-        }
-      }
-    },
-    "Editing data of the app it was made in" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "作成したアプリの編集用データ"
-          }
-        }
-      }
-    },
-    "The saved file loses the following, which Karuwaza PDF cannot keep:" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存したファイルからは、Karuwaza PDFでは残せない次のデータが失われます。"
-          }
-        }
-      }
-    },
-    "To keep the original, save under another name." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "元のファイルを残すには、別の名前で保存してください。"
           }
         }
       }
@@ -3747,46 +3667,6 @@
         }
       }
     },
-    "The structure of this PDF does not allow changes to be added to it, so saving writes the whole file anew." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このPDFの構造では変更を元のファイルに足せないため、保存するとファイル全体を書き直します。"
-          }
-        }
-      }
-    },
-    "So that nothing you removed stays readable in the file, saving writes the whole file anew." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取り除いたものがファイルの中に読める形で残らないよう、保存するとファイル全体を書き直します。"
-          }
-        }
-      }
-    },
-    "The inserted pages have form fields, which cannot be added to this PDF, so saving writes the whole file anew." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "挿入したページにフォームの入力欄があり、このPDFには足せないため、保存するとファイル全体を書き直します。"
-          }
-        }
-      }
-    },
-    "Page labels, attachments, layers and other information may be lost." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ページラベル、添付ファイル、レイヤーなどの情報が失われることがあります。"
-          }
-        }
-      }
-    },
     "Page Edit Failed" : {
       "localizations" : {
         "ja" : {
@@ -4760,26 +4640,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "この端末はインターネットに接続されていません。"
-          }
-        }
-      }
-    },
-    "This PDF is encrypted with AES-256. When a change makes saving write the whole file anew, such as deleting a page, its encryption changes to AES-128, which is weaker but the strongest that Karuwaza PDF can write." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このPDFはAES-256で暗号化されています。ページの削除など、ファイル全体が書き直される変更を保存すると、暗号化がAES-128に変わります。AES-128はAES-256より弱いものの、Karuwaza PDFで書き込める最も強い方式です。"
-          }
-        }
-      }
-    },
-    "This PDF then stays protected, with the same restrictions, but under a new permissions password: the original permissions password will not lift the restrictions in the saved file. To keep the original, enter it in Password Protection before you save." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この PDF を保存すると権限パスワードが更新されます。使用制限は変わりませんが、元の権限パスワードでは解除できなくなります。同じパスワードを使い続けたいときは、保存前に「パスワード保護」で元の権限パスワードを入力してください。"
           }
         }
       }

@@ -98,7 +98,7 @@ final class DocumentReloadingTests: XCTestCase {
         XCTAssertTrue(file.passwordProtection === protection)
 
         file.unsavedChanges.wereMade()
-        let saved = try XCTUnwrap(PDFDocument(data: try file.snapshot(contentType: .pdf)))
+        let saved = try XCTUnwrap(PDFDocument(data: try file.savedData(keepingFile: false)))
         XCTAssertEqual(saved.page(at: 0)?.string?.trimmingCharacters(in: .whitespacesAndNewlines), "Mine")
     }
 

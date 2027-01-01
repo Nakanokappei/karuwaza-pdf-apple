@@ -1120,7 +1120,6 @@ extension ViewerModel {
             editFailure = String(localized: "This document's permissions do not allow annotations to be added or changed. To change them, enter the permissions password in Password Protection.")
             return false
         }
-        showSavingNoticeIfNeeded { $0.takesAnnotations ? nil : .structure }
         document.fileAsRead?.annotationsWillChange(on: edit.pages, changed: edit.changedInPlace)
         let inverse = edit.apply()
         // A selected annotation that left the page (deleted, or its adding undone) is no longer selected.

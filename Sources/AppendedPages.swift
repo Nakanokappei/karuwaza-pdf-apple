@@ -19,11 +19,6 @@ enum AppendedPages {
     /// What a page takes from the nodes of the page tree above it when it does not say it itself.
     private static let inheritedKeys = ["Resources", "MediaBox", "CropBox", "Rotate"]
 
-    /// Whether PDFKit's pages are those of the file, so that changes can be added.
-    static func canBeAdded(to file: PDFStructure, readAs original: PDFDocument) -> Bool {
-        file.pages()?.count == original.pageCount && PageTree(of: file) != nil && PageLabels(of: file) != nil
-    }
-
     /// Adds the changes, and returns the reference of each page of the document in the file. `now` is what PDFKit
     /// writes for the document, needed for pages that were inserted or drawn again. Nil when they cannot be added.
     static func add(_ pages: [Page], original: PDFDocument, from now: PDFDocument?, with copier: inout ObjectCopier?,

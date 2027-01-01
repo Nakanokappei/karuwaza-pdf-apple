@@ -5,7 +5,7 @@ import XCTest
 /// Save adds changed bookmarks after the bytes of the file as read, and the others stay as they are in it.
 @MainActor
 final class AppendedBookmarksTests: XCTestCase {
-    private func saved(_ file: PDFFileDocument) throws -> Data { try file.snapshot(contentType: .pdf) }
+    private func saved(_ file: PDFFileDocument) throws -> Data { try file.savedData(keepingFile: false) }
 
     /// Three pages, the first with its corner not at zero, and a table of contents: One (closed, red) > One A
     /// (a named destination), Two (a web link), Three.
@@ -56,7 +56,7 @@ final class AppendedBookmarksTests: XCTestCase {
         for (name, contents) in [("table", InformationFixture.withTable), ("streams", InformationFixture.withStreams)] {
             let (model, undoManager, file) = try Fixtures.open(contents)
             Fixtures.asOneStep(undoManager) { model.toggleBookmark(forPageAt: 0) }
-            XCTAssertNil(model.savingNotice, name)
+            XCTAssertFalse(file.isOnlyWrittenAnew, name)
             let data = try saved(file)
             XCTAssertTrue(data.starts(with: contents), name)
             let missing = try InformationFixture.missing(in: data)
@@ -166,13 +166,13 @@ final class AppendedBookmarksTests: XCTestCase {
         }
     }
 
-    /// Bookmarks that lead in a circle are not added to; PDFKit writes the file, and the person is told.
+    /// Bookmarks that lead in a circle are not added to; PDFKit writes the file.
     func testABrokenOutlineIsNotAddedTo() throws {
         var text = String(decoding: Self.contents, as: UTF8.self)
         text = text.replacingOccurrences(of: "/Prev 9 0 R /Dest", with: "/Next 7 0 R /Dest")
         let (model, undoManager, file) = try Fixtures.open(Data(text.utf8))
         Fixtures.asOneStep(undoManager) { model.addBookmarks(forPagesAt: [1]) }
-        XCTAssertNotNil(model.savingNotice)
+        XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertFalse(data.starts(with: Data(text.utf8)))
         XCTAssertNotNil(PDFDocument(data: data)?.bookmarksHeading)
