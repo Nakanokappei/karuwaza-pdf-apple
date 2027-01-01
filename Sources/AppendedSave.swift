@@ -21,7 +21,7 @@ struct AppendedSave {
     /// The objects as they will be in the file, encrypted where it is.
     private var objects: [PDFStructure.Reference: Data] = [:]
     /// The dictionaries added, as they are read: one object may be changed for several reasons.
-    private var dictionaries: [PDFStructure.Reference: PDFRawDictionary] = [:]
+    private(set) var dictionaries: [PDFStructure.Reference: PDFRawDictionary] = [:]
     private var nextNumber: Int
 
     init(to file: PDFStructure) {

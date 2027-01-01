@@ -210,7 +210,7 @@ final class FileAsRead {
         guard let info, let file = PDFStructure(contents, password: password) else { return nil }
         var save = AppendedSave(to: file)
         if let changes {
-            guard add(changes, to: &save) else { return nil }
+            guard add(changes, to: &save), save.raiseVersionForTextMarkup() else { return nil }
             // Edits that were all taken back leave nothing to add.
             if save.isEmpty, new == info { return contents }
         }

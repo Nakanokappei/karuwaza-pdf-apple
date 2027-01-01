@@ -151,11 +151,7 @@ final class AnnotationLookTests: XCTestCase {
 
     /// The document as PDFKit writes the whole of it.
     private func writtenByPDFKit(_ document: PDFDocument) throws -> PDFPage {
-        var data = try XCTUnwrap(document.dataRepresentation())
-        // It always writes version 1.3, and where a file says so, which is before there was transparency, it does
-        // not show the look of a highlight, but one of full color.
-        data.replaceSubrange(0..<8, with: Data("%PDF-1.7".utf8))
-        let written = try XCTUnwrap(PDFDocument(data: data))
+        let written = try XCTUnwrap(PDFDocument(data: try XCTUnwrap(document.writtenAnew())))
         addTeardownBlock { withExtendedLifetime(written) {} }
         return try XCTUnwrap(written.page(at: 0))
     }
@@ -247,6 +243,77 @@ final class AnnotationLookTests: XCTestCase {
         let document = try XCTUnwrap(PDFDocument(data: changed)), reread = try XCTUnwrap(document.page(at: 0))
         try assertAlike(reread, try writtenByPDFKit(file.pdf), annotations, "changed, as PDFKit writes it")
         try assertAlike(reread, page, annotations, "changed, as before saving")
+    }
+
+    /// PDFKit shows the look of text markup only in a file that says a version with transparency (PDFVersion.swift).
+    func testTextMarkupIsShownInAFileOfAnOldVersion() throws {
+        func old(_ contents: Data) -> Data {
+            var contents = contents
+            contents.replaceSubrange(0..<8, with: Data("%PDF-1.3".utf8))
+            return contents
+        }
+        func catalogVersion(_ data: Data) throws -> String? {
+            let file = try XCTUnwrap(PDFStructure(data))
+            return try XCTUnwrap(file.dictionary(of: try XCTUnwrap(file.trailer.reference("Root")))).name("Version")
+        }
+        let contents = old(Self.page(box: "0 0 300 400", rotation: 0))
+        XCTAssertEqual(PDFVersion(headerOf: contents)?.text, "1.3")
+        for markup in [TextMarkup.highlight, .underline, .deleteText] {
+            let (model, undoManager, file) = try Fixtures.open(contents)
+            model.documentMode = .reviewing
+            let page = try XCTUnwrap(file.pdf.page(at: 0))
+            let annotation = ViewerModel.markup(markup, covering: CGRect(x: 90, y: 50, width: 160, height: 20), turn: 0, color: markup.color(in: .standard))
+            Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
+
+            // Added to the file, and written anew.
+            let added = try file.savedData(keepingFile: false)
+            XCTAssertTrue(added.starts(with: contents))
+            XCTAssertEqual(try catalogVersion(added), "1.7")
+            let anew = try XCTUnwrap(PasswordProtection.unchanged.savedData(of: file.pdf))
+            XCTAssertEqual(PDFVersion(headerOf: anew)?.text, "1.7")
+            XCTAssertNotNil(PDFStructure(anew))
+            for (name, data) in [("added", added), ("anew", anew)] {
+                let document = try XCTUnwrap(PDFDocument(data: data)), reread = try XCTUnwrap(document.page(at: 0))
+                try assertAlike(reread, page, [annotation], name)
+            }
+            attach(added, named: "\(annotation.type ?? "") in a file of version 1.3.pdf")
+
+            // Taken back, nothing is left to add.
+            undoManager.undo()
+            XCTAssertEqual(try file.savedData(keepingFile: false), contents)
+        }
+
+        // Nothing else raises the version: not a shape, and not text markup that keeps its look.
+        let withMarkup = old(Self.page(box: "0 0 300 400", rotation: 0, annotations: [Self.foreign[6]]))
+        let (model, undoManager, file) = try Fixtures.open(withMarkup)
+        model.documentMode = .reviewing
+        let page = try XCTUnwrap(file.pdf.page(at: 0)), markup = try XCTUnwrap(page.annotations.first)
+        let square = PDFAnnotation(bounds: CGRect(x: 20, y: 20, width: 60, height: 40), forType: .square, withProperties: nil)
+        Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: square, page: page)]), actionName: "Add") }
+        Fixtures.asOneStep(undoManager) { model.apply(.setContents([(markup, "text")]), actionName: "Text") }
+        let changed = try file.savedData(keepingFile: false)
+        XCTAssertNotEqual(changed, withMarkup)
+        XCTAssertNil(try catalogVersion(changed))
+
+        // A file of a later version, by its header or its catalog, keeps what it says.
+        for (name, contents, version) in [("header", Self.page(box: "0 0 300 400", rotation: 0), String?.none), ("catalog", try raised(contents, to: "1.5"), "1.5")] {
+            let (model, undoManager, file) = try Fixtures.open(contents)
+            model.documentMode = .reviewing
+            let page = try XCTUnwrap(file.pdf.page(at: 0))
+            let annotation = ViewerModel.markup(.highlight, covering: CGRect(x: 90, y: 50, width: 160, height: 20), turn: 0, color: .yellow)
+            Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
+            XCTAssertEqual(try catalogVersion(try file.savedData(keepingFile: false)), version, name)
+        }
+    }
+
+    /// The file with this version in its catalog.
+    private func raised(_ contents: Data, to version: String) throws -> Data {
+        var save = AppendedSave(to: try XCTUnwrap(PDFStructure(contents)))
+        let root = try XCTUnwrap(save.file.trailer.reference("Root"))
+        var catalog = try XCTUnwrap(save.dictionary(of: root))
+        catalog.set("Version", to: Data("/\(version)".utf8))
+        XCTAssertTrue(save.set(root, to: catalog.written))
+        return try XCTUnwrap(save.data())
     }
 
     /// A change taken back leaves nothing to add where the file has the very look that would be written.
