@@ -1,5 +1,10 @@
 import SwiftUI
 
+extension Bundle {
+    /// The app's version as people see it, such as "0.5.0", without the build number.
+    var appVersion: String? { infoDictionary?["CFBundleShortVersionString"] as? String }
+}
+
 /// A version of the app as published on GitHub, with what changed in it.
 struct Release: Decodable, Identifiable, Equatable, Sendable {
     let id: Int
@@ -22,7 +27,7 @@ struct Release: Decodable, Identifiable, Equatable, Sendable {
     var version: String { tag.hasPrefix("v") ? String(tag.dropFirst()) : tag }
 
     /// Whether this is the version of the app that is running.
-    func isInUse(appVersion: String? = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) -> Bool {
+    func isInUse(appVersion: String? = Bundle.main.appVersion) -> Bool {
         version == appVersion
     }
 }
