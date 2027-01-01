@@ -15,7 +15,7 @@ enum Shelf {
     }
 }
 
-/// A file selected on a shelf, on macOS. The same file can be on several.
+/// A file selected on a shelf, on macOS.
 struct ShelfSelection: Equatable {
     let shelf: Shelf
     let file: OpenedFile.ID
@@ -23,14 +23,29 @@ struct ShelfSelection: Equatable {
 
 extension LoungeView {
     /// The shelves shown, with their files. An empty shelf is not shown, and none is while only some of the
-    /// files are listed.
+    /// files are listed. A file is only on the first shelf that has it. On iOS there is none while files are being
+    /// chosen, which is done in the list: it has all of them then.
     func shelves(now: Date) -> [(shelf: Shelf, files: [OpenedFile])] {
         guard !isSearching, !isNarrowedDown, !listedFiles.isEmpty else { return [] }
-        return [
-            (.continueReading, showsContinueReading ? history.filesToContinueReading() : []),
-            (.oftenOpenedAtThisTime, showsOftenOpenedAtThisTime ? history.oftenOpenedAtThisTime(now: now) : []),
-            (.oftenOpenedLately, showsOftenOpenedLately ? history.oftenOpenedLately(now: now) : []),
-        ].filter { !$0.files.isEmpty }
+        #if os(iOS)
+        guard !isSelecting else { return [] }
+        #endif
+        let toContinue = showsContinueReading ? history.filesToContinueReading() : []
+        var shownAbove = Set(toContinue.map(\.id))
+        let atThisTime = showsOftenOpenedAtThisTime ? history.oftenOpenedAtThisTime(now: now, shownAbove: shownAbove) : []
+        shownAbove.formUnion(atThisTime.map(\.id))
+        let lately = showsOftenOpenedLately ? history.oftenOpenedLately(now: now, shownAbove: shownAbove) : []
+        let shelves: [(shelf: Shelf, files: [OpenedFile])] = [
+            (.continueReading, toContinue), (.oftenOpenedAtThisTime, atThisTime), (.oftenOpenedLately, lately),
+        ]
+        return shelves.filter { !$0.files.isEmpty }
+    }
+
+    /// The files of the list without those on the shelves above it. Not for the files of a chosen folder: whoever
+    /// opens a folder looks for everything in it.
+    func filesBelowShelves(now: Date) -> [OpenedFile] {
+        let onShelves = Set(shelves(now: now).flatMap(\.files).map(\.id))
+        return listedFiles.filter { !onShelves.contains($0.id) }
     }
 
     /// The shelves above the list.
@@ -54,8 +69,7 @@ extension LoungeView {
 }
 
 /// A row of documents, side by side as their first pages, each with its name below. A tap opens
-/// one, and on macOS a double click. The marks and the menu of the list are not repeated here: the same documents are in
-/// the list below.
+/// one, and on macOS a double click. Each has the marks and the menu of the list, where it is not shown again.
 private struct LoungeShelf: View {
     let title: LocalizedStringKey
     let files: [OpenedFile]
@@ -111,7 +125,7 @@ private struct LoungeShelf: View {
 
     private func picture(of file: OpenedFile) -> some View {
         VStack(spacing: 4) {
-            FirstPagePicture(file: file, isMissing: false, isOpen: openPaths.contains(file.path))
+            FirstPagePicture(file: file, isMissing: false, isOpen: openPaths.contains(file.path), showsMarks: true)
             if showsPages, let fraction = file.readFraction { ReadingProgress(fraction: fraction) }
             Text(verbatim: file.name)
                 // Read out before the mark on the picture above it.

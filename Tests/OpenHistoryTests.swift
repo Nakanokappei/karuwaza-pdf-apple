@@ -457,7 +457,7 @@ final class OpenHistoryTests: XCTestCase {
         XCTAssertEqual(history.files, [])
     }
 
-    /// Only different files with one name need their folders, not a file that is on both shelves.
+    /// Only different files with one name need their folders, not a file that is there twice.
     func testFilesSharingAName() {
         let a = entry("/A/Report.pdf", [1]), b = entry("/B/Report.pdf", [2]), other = entry("/A/Letter.pdf", [3])
         XCTAssertEqual(OpenHistory.filesSharingAName([a, other, b, other]), [a.id, b.id])
@@ -726,6 +726,17 @@ final class OpenHistoryTests: XCTestCase {
         let atThisTime = history.oftenOpenedAtThisTime()
         XCTAssertFalse(atThisTime.map(\.name).contains("File 1"))
         XCTAssertEqual(atThisTime.count, 5)
+    }
+
+    /// A file shown on a shelf above is left out, and the next one takes its place.
+    func testShelfLeavesOutFilesShownAbove() throws {
+        let history = OpenHistory(fileURL: historyFile)
+        let now = Date.now
+        for index in 1...7 { history.fileOpened(try makeFile("File \(index).pdf"), at: now - Double(index)) }
+        let shownAbove = Set(history.files.filter { ["File 1", "File 3"].contains($0.name) }.map(\.id))
+        let left = ["File 2", "File 4", "File 5", "File 6", "File 7"]
+        XCTAssertEqual(history.oftenOpenedAtThisTime(now: now, shownAbove: shownAbove).map(\.name), left)
+        XCTAssertEqual(history.oftenOpenedLately(now: now, shownAbove: shownAbove).map(\.name), left)
     }
 
     /// A day is counted in the person's calendar: a minute either side of midnight is two days.
