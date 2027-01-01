@@ -2,116 +2,210 @@
 import PDFKit
 import SwiftUI
 
-/// What lies on the current page, the topmost first: the annotations, under them the objects drawn with the
-/// vertical toolbar, and under all of that the page's own content. That is their order in the saved file. A
-/// click on one selects it on the page. The panel of `AnnotationCategory.layers`.
+/// How the Layers panel lists what lies on the page.
+enum LayerListing: String, CaseIterable, Identifiable {
+    /// Under headings that say what it is.
+    case kinds = "Kinds"
+    /// The topmost first: the annotations, under them the objects drawn with the vertical toolbar, and under
+    /// all of that the page's own content. That is their order in the saved file.
+    case stackingOrder = "Stacking Order"
+
+    static let key = "layerListing"
+
+    var id: Self { self }
+}
+
+/// What lies on the current page. A click on a layer selects it on the page, or goes there. The panel of
+/// `AnnotationCategory.layers`.
 struct LayerList: View {
     let model: ViewerModel
     let afterPress: @MainActor () -> Void
+    @AppStorage(LayerListing.key) private var listing = LayerListing.kinds
+    /// The headings whose layers are out of the way; a form can have hundreds of fields.
+    @State private var foldedHeadings: Set<String> = []
     /// More rows than this scroll, so that a floating panel stays on the screen.
     private static let mostRows = 12
     private static let rowHeight: CGFloat = 24
+
+    /// A heading with the layers under it, the topmost first.
+    private struct Section: Identifiable {
+        let heading: String
+        let systemImage: String
+        let layers: [Layer]
+        var id: String { heading }
+    }
 
     var body: some View {
         // The place of a layer in the list, and the list itself, change with every edit.
         let _ = model.revision
         let index = model.currentPageIndex
-        let annotations = Array(model.comments(onPage: index).reversed())
-        let objects = Array(model.objects(onPage: index).reversed())
+        let sections = sections(of: model.layers(onPage: index).reversed())
         VStack(alignment: .leading, spacing: 0) {
+            Picker("Show By", selection: $listing) {
+                ForEach(LayerListing.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .controlSize(.small)
+            .padding(.trailing, 6)
+            .padding(.bottom, 4)
+            .onChange(of: listing) { afterPress() }
             Text("Page \(index + 1)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .padding(.horizontal, 6)
                 .padding(.bottom, 2)
-            // Three headings and the rows under two of them.
-            if annotations.count + objects.count + 3 > Self.mostRows {
-                ScrollView { rows(annotations, objects) }.frame(height: CGFloat(Self.mostRows) * Self.rowHeight)
+            // The headings, the rows under those that are open, and the page's content.
+            if sections.reduce(1, { $0 + 1 + (foldedHeadings.contains($1.id) ? 0 : $1.layers.count) }) > Self.mostRows {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) { rows(sections) }
+                }
+                .frame(height: CGFloat(Self.mostRows) * Self.rowHeight)
             } else {
-                rows(annotations, objects)
+                rows(sections)
             }
         }
     }
 
-    private func rows(_ annotations: [CommentItem], _ objects: [CommentItem]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            LayerGroup(title: "Annotations", systemImage: "text.bubble", layers: annotations, model: model, afterPress: afterPress)
-            LayerGroup(title: "Objects", systemImage: "square.on.circle", layers: objects, model: model, afterPress: afterPress)
-            heading("Page Content", systemImage: "doc.text")
+    private func sections(of layers: [Layer]) -> [Section] {
+        switch listing {
+        case .kinds:
+            Layer.Group.allCases.compactMap { group in
+                let layers = layers.filter { $0.group == group }
+                return layers.isEmpty ? nil : Section(heading: group.rawValue, systemImage: group.systemImage, layers: layers)
+            }
+        case .stackingOrder:
+            [(Layer.Group.annotations, layers.filter { $0.group != .objects }), (.objects, layers.filter { $0.group == .objects })]
+                .map { Section(heading: $0.rawValue, systemImage: $0.systemImage, layers: $1) }
         }
     }
-}
 
-@MainActor
-private func heading(_ title: LocalizedStringKey, systemImage: String) -> some View {
-    Label(title, systemImage: systemImage)
-        .labelStyle(PanelLabelStyle())
-        .font(.callout.weight(.medium))
-        .padding(.horizontal, 6)
-        .frame(minHeight: 24)
-        .accessibilityAddTraits(.isHeader)
-}
-
-/// The annotations or the objects of the page.
-private struct LayerGroup: View {
-    let title: LocalizedStringKey
-    let systemImage: String
-    let layers: [CommentItem]
-    let model: ViewerModel
-    let afterPress: @MainActor () -> Void
-
-    var body: some View {
-        heading(title, systemImage: systemImage)
-        ForEach(layers) { layer in
+    @ViewBuilder
+    private func rows(_ sections: [Section]) -> some View {
+        ForEach(sections) { section in
+            let isFolded = foldedHeadings.contains(section.id)
             Button {
-                model.selectLayer(layer.annotation)
+                foldedHeadings.formSymmetricDifference([section.id])
                 afterPress()
             } label: {
-                Label(words(layer), systemImage: layer.systemImage)
+                HStack(spacing: 4) {
+                    heading(LocalizedStringKey(section.heading), systemImage: section.systemImage)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isFolded ? 0 : 90))
+                        .padding(.trailing, 10)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
             }
-            .buttonStyle(PanelRowStyle(isOn: model.selectedAnnotation?.annotation === layer.annotation))
-            .padding(.leading, 14)
-            .disabled(!model.canSelectLayer(layer.annotation))
+            .buttonStyle(.plain)
+            .accessibilityValue(isFolded ? Text("Collapsed") : Text("Expanded"))
+            if !isFolded {
+                ForEach(section.layers) { LayerRow(layer: $0, model: model, afterPress: afterPress) }
+                if section.layers.isEmpty {
+                    Text("None")
+                        .font(.caption)
+                        .foregroundStyle(.tertiary)
+                        .padding(.leading, 44)
+                }
+            }
         }
-        if layers.isEmpty {
-            Text("None")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .padding(.leading, 44)
-        }
+        heading("Page Content", systemImage: "doc.text")
     }
 
-    /// The kind, and the first words of what is written in it.
-    private func words(_ layer: CommentItem) -> String {
-        let text = PageObject(of: layer.annotation)?.text ?? layer.contents
-        let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
-        return line.isEmpty ? layer.kindName : "\(layer.kindName): \(line)"
+    private func heading(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .labelStyle(PanelLabelStyle())
+            .font(.callout.weight(.medium))
+            .padding(.horizontal, 6)
+            .frame(minHeight: 24)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
-extension ViewerModel {
-    /// The page objects of a page, the lowest first.
-    func objects(onPage index: Int) -> [CommentItem] {
-        (document.page(at: index)?.annotations ?? []).filter(\.isPageObject).map { CommentItem(annotation: $0, pageIndex: index) }
+/// A layer, with marks for what the file says of it, and the button that shows its details.
+private struct LayerRow: View {
+    let layer: Layer
+    let model: ViewerModel
+    let afterPress: @MainActor () -> Void
+    @State private var isShowingDetails = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button {
+                model.chooseLayer(layer)
+                afterPress()
+            } label: {
+                HStack(spacing: 4) {
+                    Label(layer.title, systemImage: layer.item.systemImage)
+                    Spacer(minLength: 0)
+                    if layer.annotation.isHiddenInFile { mark("eye.slash", "Hidden in the File") }
+                    if layer.annotation.isLockedInFile { mark("lock.fill", "Locked in the File") }
+                }
+            }
+            .buttonStyle(PanelRowStyle(isOn: model.selectedAnnotation?.annotation === layer.annotation))
+            .disabled(!model.canChooseLayer(layer))
+            .help(Text(verbatim: layer.title))
+            Button { isShowingDetails = true } label: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(.secondary)
+                    .frame(width: 20, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(Text("Show Details"))
+            .accessibilityLabel(Text("Show Details") + Text(verbatim: ": \(layer.title)"))
+            .popover(isPresented: $isShowingDetails, arrowEdge: .leading) { LayerDetails(layer: layer) }
+            .onChange(of: isShowingDetails) { _, isShown in if !isShown { afterPress() } }
+        }
+        .padding(.leading, 14)
     }
 
-    /// Whether the mode lets a layer be selected. A highlight belongs to its text and cannot be; it is gone to.
-    func canSelectLayer(_ annotation: PDFAnnotation) -> Bool { !isMarkingBlackOut && canChange(annotation) }
-
-    /// Selects a layer with the tool it belongs to, and brings it into view.
-    func selectLayer(_ annotation: PDFAnnotation) {
-        guard canSelectLayer(annotation), let page = annotation.page else { return }
-        let part = InsertionMark.mark(ofStruck: annotation) ?? annotation
-        if annotation.isPageObject {
-            pick(.selection)
-        } else {
-            annotationTool = .selectAnnotation
-        }
-        selectedAnnotation = Self.canSelect(part) ? PlacedAnnotation(annotation: part, page: page) : nil
-        if let rect = viewRect(of: annotation.bounds, on: page), !isInView(rect) {
-            go(to: CommentItem(annotation: annotation, pageIndex: document.index(for: page)))
-        }
+    private func mark(_ systemImage: String, _ name: LocalizedStringKey) -> some View {
+        Image(systemName: systemImage)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(Text(name))
     }
+}
+
+/// What the file says of a layer. Nothing is guessed: what is not in the file is left out.
+private struct LayerDetails: View {
+    let layer: Layer
+
+    var body: some View {
+        Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
+            line("Kind", layer.kindName)
+            if let name = layer.annotation.fieldName, !name.isEmpty, layer.annotation.type == "Widget" { line("Field Name", name) }
+            line("In the File", layer.formInFile)
+            // An object is part of the page, which has none of these of its own.
+            if layer.group != .objects {
+                line("Hidden in the File", yesOrNo(layer.annotation.isHiddenInFile))
+                line("Printed", yesOrNo(layer.isPrinted))
+                line("Locked", yesOrNo(layer.annotation.isLockedInFile))
+                if !layer.item.author.isEmpty { line("Author", layer.item.author) }
+                if let date = layer.annotation.modificationDate {
+                    line("Modified", date.formatted(date: .abbreviated, time: .shortened))
+                }
+            }
+        }
+        .font(.callout)
+        .textSelection(.enabled)
+        .frame(maxWidth: 260, alignment: .leading)
+        .padding(12)
+    }
+
+    private func line(_ name: LocalizedStringKey, _ value: String) -> some View {
+        GridRow {
+            Text(name).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+            Text(verbatim: value)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func yesOrNo(_ value: Bool) -> String { value ? String(localized: "Yes") : String(localized: "No") }
 }
 #endif

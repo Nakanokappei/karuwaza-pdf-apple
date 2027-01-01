@@ -110,8 +110,10 @@ extension ViewerModel {
     }
 
     /// Whether this annotation may be moved, resized, recolored, rewritten or deleted now: any
-    /// annotation while annotating, and a mark, text, signature or seal while filling in.
+    /// annotation while annotating, and a mark, text, signature or seal while filling in. One that is
+    /// locked in the file never.
     func canChange(_ annotation: PDFAnnotation) -> Bool {
+        if annotation.isLockedInFile { return false }
         // Page objects become part of the page, which only Editing changes.
         if annotation.isPageObject { return canEditDocument }
         if canAnnotate { return true }

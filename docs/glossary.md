@@ -44,3 +44,13 @@ These names are written into files and must not change, or what people have kept
 - `"Signature & Seal"`, the raw value of `AnnotationCategory.signatureAndSeal`, kept with where its panel is
 
 A stamp another app put on a page is listed as "Stamp" too. A signature, mark or text placed here is listed by its own name.
+
+## Layers
+
+| Interface (English) | Interface (Japanese) | Code |
+|---|---|---|
+| Layers | レイヤー | `AnnotationCategory.layers`, `LayerList`, `Layer` |
+| Kinds, Stacking Order | 種類, 重なり順 | `LayerListing` |
+| Digital Signatures | 電子署名 | `Layer.Group.digitalSignatures`: signature fields that have been signed. A Signature (サイン) is a picture |
+| Objects | オブジェクト | `PageObject`: what the vertical toolbar draws |
+| Locked, Hidden in the File, Printed | ロック, ファイルで非表示, 印刷 | `isLockedInFile`, `isHiddenInFile`, `isPrintedFromFile`: what the file says, not a setting of the app |

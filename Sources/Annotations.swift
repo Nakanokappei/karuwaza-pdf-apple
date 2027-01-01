@@ -536,6 +536,8 @@ struct CommentItem: Identifiable {
         case "Line": annotation.endLineStyle == .none ? String(localized: "Line") : String(localized: "Arrow")
         case "FreeText": stickyNoteTool?.localizedName ?? String(localized: "Text Box")
         case "Stamp": stampTool?.localizedName ?? String(localized: "Stamp")
+        case "Widget": formField.name
+        case "Link": String(localized: "Link")
         default: annotation.type ?? String(localized: "Annotation")
         }
     }
@@ -555,7 +557,25 @@ struct CommentItem: Identifiable {
         case "Line": annotation.endLineStyle == .none ? "line.diagonal" : "arrow.up.right"
         case "FreeText": stickyNoteTool?.systemImage ?? "text.bubble"
         case "Stamp": stampTool?.systemImage ?? "seal"
+        case "Widget": formField.systemImage
+        case "Link": "link"
         default: "text.bubble"
+        }
+    }
+
+    /// The kind of a form field, and its symbol.
+    private var formField: (name: String, systemImage: String) {
+        switch annotation.widgetFieldType {
+        case .text: (String(localized: "Text Field"), "character.cursor.ibeam")
+        case .choice: (String(localized: "Choice Field"), "list.bullet.rectangle")
+        case .signature: (String(localized: "Signature Field"), "signature")
+        case .button:
+            switch annotation.widgetControlType {
+            case .checkBoxControl: (String(localized: "Check Box"), "checkmark.square")
+            case .radioButtonControl: (String(localized: "Radio Button"), "circle.inset.filled")
+            default: (String(localized: "Button"), "button.horizontal")
+            }
+        default: (String(localized: "Form Field"), "rectangle.and.pencil.and.ellipsis")
         }
     }
 
@@ -925,11 +945,12 @@ extension ViewerModel {
     func selectableAnnotation(atView point: CGPoint) -> PlacedAnnotation? {
         guard let (page, pagePoint) = pagePoint(fromView: point) else { return nil }
         // The last annotation is drawn on top, so it is the one a tap means.
-        // Only those the mode lets be changed: in Viewing, a mark, text, a signature or a seal.
+        // Only those the mode lets be changed: in Viewing, a mark, text, a signature or a seal. One that
+        // is not seen cannot be meant.
         guard let annotation = page.annotations.last(where: { annotation in
             // An insertion mark is smaller than a finger, so beside it still counts.
             // Page objects are for the Selection tool, and everything else for Select Annotation.
-            Self.canSelect(annotation) && canChange(annotation) && annotation.bounds.insetBy(dx: -6, dy: -6).contains(pagePoint)
+            Self.canSelect(annotation) && canChange(annotation) && annotation.shouldDisplay && annotation.bounds.insetBy(dx: -6, dy: -6).contains(pagePoint)
                 && annotation.isPageObject == (pageObjectTool == .selection)
                 && (InsertionMark(of: annotation) != nil
                     || PageObject(of: annotation)?.isHit(at: pagePoint, in: annotation.bounds) ?? false
