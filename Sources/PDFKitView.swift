@@ -14,6 +14,7 @@ struct PDFKitView {
     private func makePDFView() -> PDFView {
         MarkupLineFix.install()
         HighlightOpacityFix.install()
+        FormFieldTextFix.install()
         #if os(iOS)
         let view = KeyboardlessPDFView()
         #else
