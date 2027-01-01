@@ -168,6 +168,22 @@ An annotation that has a look in the file keeps it, whoever wrote it, until its 
 
 In a file that is written anew, PDFKit still writes these looks. They look the same, but have other operators.
 
+## Looks of what is drawn here
+
+The annotations with a private entry for their drawing, all in the [table](#annotations) but the StrikeOut of a replacement, bring a look that is drawn for them. It is a Form with the `/BBox` `[0 0 width height]` of the rectangle and no `/Matrix`, in the space whose corner is the lower left of the rectangle, as for the standard annotations. So the drawing is turned in its content, as in [Turned pages](#turned-pages), and not by the Form.
+
+- `/AP` has an `/N` and nothing else.
+- Words are text and not outlines. The Form's `/Resources` have the fonts, pictures, color spaces and graphics states it needs.
+- A paper, arrow or film sticky note, a callout and a mark are drawn in sRGB. Words on a sticky note are black.
+- Every stamp but wax is drawn with the blend mode `Multiply`, so that the print under it shows through. So is the film of a film sticky note, with an opacity of 0.25; its tab covers what is under it. The Form is no transparency group, so that this reaches the page. A signature is see-through only as its picture is.
+- What is the same in several looks that are added together, such as a color space or a font with the same letters, is one object in the file.
+
+On Apple systems the content and the resources are those Quartz writes for a page with this drawing (`Sources/QuartzLook.swift`). The operators are not part of the format: another system only has to draw the same.
+
+These looks need no later version of the file, unlike those of text markup: PDFKit shows them, and what shows through them, in a file of version 1.3 too.
+
+The look is made once, when the annotation is placed or drawn anew. An annotation read from a file keeps its look there until the person gives it another size, color or wording. A moved one keeps it, except for a callout, whose tail is drawn anew. Pictures are never drawn from the file; a signature or a stamp that is resized has its look stretched. A signature given another color gets a new picture, made from the look it had.
+
 ## Page objects
 
 The shapes and texts of the vertical toolbar are part of the page's content in a file, and no annotations. To be changed again, they become Stamp annotations while a document is open.
@@ -224,7 +240,7 @@ The order of a page's `/Annots` is what lies over what, from the bottom to the t
 
 ## Fonts
 
-Text is written in Hiragino Sans, W4 or W5, and the looks have the letters they use embedded. The name of the font is not in any value, so a system without it writes in a font of its own when it draws a text anew. Text that should go on looking the same must not be drawn anew unless the person changes it.
+Text is written in Hiragino Sans, W4 or W5, and the looks have the letters they use embedded. Each set of letters is a font of its own, whose tag, the six capitals before its name, comes from the font's data: no two different ones in a file have the same. The name of the font is not in any value, so a system without it writes in a font of its own when it draws a text anew. Text that should go on looking the same must not be drawn anew unless the person changes it.
 
 ## Saving
 

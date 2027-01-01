@@ -92,13 +92,20 @@ struct FillInPicture {
         context.setFillColor(color.cgColor)
         context.fill(area)
         guard let image = context.makeImage() else { return nil }
-        return FillInStamp.make(size: bounds.size, marker: kind.markerKey, value: kind.markerValue, color: color, drawing: {
-            draw(image, showsPrint: false, in: $1, context: $0)
+        return stamp(image, kind: kind, showsPrint: false, size: bounds.size, color: color)
+    }
+
+    /// A Stamp showing the picture, turned for its page already, and the PDF it comes from, which must be kept.
+    @MainActor
+    static func stamp(_ image: CGImage, kind: Kind, showsPrint: Bool, size: CGSize,
+                      color: PlatformColor? = nil) -> (annotation: PDFAnnotation, holder: PDFDocument)? {
+        FillInStamp.make(size: size, marker: kind.markerKey, value: kind.markerValue, color: color, drawing: {
+            draw(image, showsPrint: showsPrint, in: $1, context: $0)
         })
     }
 
     /// Draws the picture, turned for its page already, into the bounds.
-    fileprivate static func draw(_ image: CGImage, showsPrint: Bool, in bounds: CGRect, context: CGContext) {
+    static func draw(_ image: CGImage, showsPrint: Bool, in bounds: CGRect, context: CGContext) {
         context.saveGState()
         if showsPrint { context.setBlendMode(.multiply) }
         context.draw(image, in: bounds)
@@ -119,9 +126,7 @@ extension ViewerModel {
         let bounds = Self.rect(CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2,
                                       width: size.width, height: size.height),
                                keptInside: page.shownArea)
-        guard let (annotation, holder) = FillInStamp.make(size: size, marker: kind.markerKey, value: kind.markerValue, drawing: {
-            FillInPicture.draw(image, showsPrint: showsPrint, in: $1, context: $0)
-        }) else {
+        guard let (annotation, holder) = FillInPicture.stamp(image, kind: kind, showsPrint: showsPrint, size: size) else {
             editFailure = kind.failure
             return nil
         }

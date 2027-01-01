@@ -225,6 +225,7 @@ enum PageRedraw {
             for annotation in source.page.annotations where keepingAnnotations && annotation.type != "Popup" {
                 guard let copy = annotation.copy() as? PDFAnnotation else { continue }
                 copy.takeStateHere(from: annotation)
+                copy.quartzLook = annotation.quartzLook
                 redrawn.addAnnotation(copy)
             }
         }

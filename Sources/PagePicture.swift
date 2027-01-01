@@ -92,12 +92,17 @@ final class NewPDF {
         drawnPages += 1
     }
 
+    /// Ends the PDF: its bytes as Quartz wrote them.
+    func finishedContents() -> Data {
+        context.closePDF()
+        return data as Data
+    }
+
     /// Ends the PDF and opens it. The pages belong to `holder`, which must be kept while the
     /// pages may be in a document or on the undo stack (see PageRedraw.Result). Nil when
     /// nothing was drawn or PDFKit does not read back every page.
     func finish() -> (pages: [PDFPage], holder: PDFDocument)? {
-        context.closePDF()
-        guard drawnPages > 0, let holder = PDFDocument(data: data as Data), holder.pageCount == drawnPages
+        guard drawnPages > 0, let holder = PDFDocument(data: finishedContents()), holder.pageCount == drawnPages
         else { return nil }
         let pages = (0..<drawnPages).compactMap { holder.page(at: $0) }
         return pages.count == drawnPages ? (pages, holder) : nil

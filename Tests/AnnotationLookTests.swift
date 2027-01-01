@@ -98,45 +98,6 @@ final class AnnotationLookTests: XCTestCase {
         return result
     }
 
-    private static let scale: CGFloat = 4
-
-    /// The page as it is drawn in its own space, one row after another from the top.
-    private func pixels(of page: PDFPage) throws -> (bytes: [UInt8], width: Int, height: Int) {
-        // Not turned, to find each annotation again by its bounds.
-        let box = page.bounds(for: .mediaBox)
-        let (width, height) = (Int(box.width * Self.scale), Int(box.height * Self.scale))
-        var bytes = [UInt8](repeating: 255, count: width * height * 4)
-        let rotation = page.rotation
-        page.rotation = 0
-        defer { page.rotation = rotation }
-        try bytes.withUnsafeMutableBytes { buffer in
-            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
-                                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-            context.scaleBy(x: Self.scale, y: Self.scale)
-            page.draw(with: .mediaBox, to: context)
-        }
-        return (bytes, width, height)
-    }
-
-    /// Checks each annotation by itself, as a small one that is wrong is lost in a whole page.
-    private func assertAlike(_ page: PDFPage, _ other: PDFPage, _ annotations: [PDFAnnotation], _ name: String, line: UInt = #line) throws {
-        let (a, b) = (try pixels(of: page), try pixels(of: other)), corner = annotations.first?.page?.bounds(for: .mediaBox).origin ?? .zero
-        XCTAssertEqual(a.bytes.count, b.bytes.count, name, line: line)
-        for (index, annotation) in annotations.enumerated() where annotation.type != "Popup" {
-            let area = annotation.bounds.offsetBy(dx: -corner.x, dy: -corner.y).insetBy(dx: -2, dy: -2)
-            let (left, right) = (max(0, Int(area.minX * Self.scale)), min(a.width, Int(area.maxX * Self.scale)))
-            let (top, bottom) = (max(0, a.height - Int(area.maxY * Self.scale)), min(a.height, a.height - Int(area.minY * Self.scale)))
-            var different = 0
-            for y in top..<bottom {
-                for x in left..<right {
-                    let place = (y * a.width + x) * 4
-                    if (0..<3).contains(where: { abs(Int(a.bytes[place + $0]) - Int(b.bytes[place + $0])) > 40 }) { different += 1 }
-                }
-            }
-            XCTAssertLessThanOrEqual(different, (right - left) * (bottom - top) / 1000, "\(name), \(index) \(annotation.type ?? "")", line: line)
-        }
-    }
-
     /// The looks of the annotations in a saved file.
     private func looks(in data: Data) throws -> [(annotation: PDFRawDictionary, reference: PDFStructure.Reference?, form: PDFRawDictionary?, content: String)] {
         let file = try XCTUnwrap(PDFStructure(data)), page = try XCTUnwrap(file.dictionary(of: try XCTUnwrap(file.pages()?.first)))
