@@ -15,11 +15,12 @@ The words the interface uses, and what they are called in the code where the two
 | Round Seal | 丸印 | `Seal.Shape.round` |
 | Date Stamp (Round), Date Stamp (Rectangular) | 日付印（丸）, 日付印（四角） | `Seal.Shape.roundDateStamp`, `.rectangularDateStamp` |
 | Wax Seal | 封蝋 | `Seal.Shape.waxSeal` |
-| Ink, Pressure and Paper | 朱肉・押し方・紙 | `InkPress`, `StampPaper`, `InkPressSettings` |
-| Ink Amount, Pressure | 朱肉の量, 押す強さ | `InkPress.inkAmount`, `.pressure` |
+| Material: Stone, Boxwood, Resin, Rubber | 材質: 石, つげ, 樹脂, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
+| Pressing Since It Was Inked | 朱肉をつけてから何回目 | `Seal.nthPressing` (`Seal.pressing` is something else: it picks what is left to chance) |
+| Press Again | 押し直す | `Seal.pressing`, `SealSheet.nextPressing` |
+| Pressure and Lean | 押し方 | `InkPress`, `InkPressSettings` |
+| Pressure | 押す強さ | `InkPress.pressure` |
 | Lean, Direction | 押しの偏り, 向き | `InkPress.lean`: `leanStrength`, `leanDirection` |
-| Ink at the Edges | 縁の朱肉だまり | `InkPress.edgeInk` |
-| Paper Roughness, Bleeding | 紙の粗さ, にじみ | `StampPaper.roughness`, `.bleeding` |
 
 Not in the interface, but used in the code: the *face* (印面, `SealFace`) is what is cut into a stamp, without ink; an *impression* (印影, `StampImpression`) is what one pressing of it leaves on the page.
 
@@ -27,7 +28,7 @@ Why the code says `Seal`: the interface called all of these "Seal" (印影) befo
 
 These names are written into files and must not change, or what people have kept is lost:
 
-- the folder `Seals` in Application Support, and the names of the properties and cases of `Seal`
+- the folder `Seals` in Application Support, and the names of the properties and cases of `Seal`; `texture` is what versions before the materials had instead, and is still written for them
 - `/KaruwazaSeal`, the key that marks a placed stamp in a PDF
 - `"Signature & Seal"`, the raw value of `AnnotationCategory.signatureAndSeal`, kept with where its panel is
 

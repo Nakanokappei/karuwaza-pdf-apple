@@ -1,65 +1,31 @@
 import Foundation
 
-// From the face of a stamp to ink on paper: how much ink is on it, how hard and where it is pressed,
-// and what of that reaches the paper. It follows what happens on paper only as far as it shows; it is
-// not a simulation, and none of its values were measured on real stamps.
+// From the face of a stamp to ink on paper: how much ink is left on it since it was inked, how hard and where
+// it is pressed, and what of that reaches the paper. What makes one stamp look unlike another is mostly what
+// it is cut from: the ink on the face gets less with each pressing, and every material loses it in its own way.
+//
+// The values were fitted by eye and by measuring to one scan of a few real impressions. They make a stamp
+// look right; they are not a simulation, and say nothing of other stamps of the same material.
 //
 // Units and directions, which the kept files and the sheet share:
 // - A place on the face is measured from its middle, x to the right and y up, and half the face's
 //   width is 1. A wide face reaches less far than 1 up and down.
-// - Ink and pressure are 1 where a stamp is inked and pressed as usual, 0 where not at all.
+// - The pressure is 1 where a stamp is pressed as usual, 0 where not at all.
 // - Lengths on paper are in millimeters, so a stamp looks the same at every zoom, and a large one
-//   does not get larger blots than a small one.
+//   does not get larger grains than a small one.
 
-/// What a texture (質感) stands for: a preset of all that makes up the look of the ink. The ink, the pressure
-/// and the paper can then be set by hand for one stamp; the rest stays that of its texture. The values were
-/// picked by eye.
-struct InkPreset: Sendable {
-    /// Its lean has no direction yet, as that is left to chance (InkPress.usual).
-    var press = InkPress()
-    var paper = StampPaper(roughness: 0, bleeding: 0)
-    /// How much the outermost part of the face is worn, 0 to 1.
-    var wornEdge: Float = 0
-    /// How much the color varies, 0 to 1.
-    var unevenColor: Float = 0
-    /// How unevenly the ink lies on the face, 0 to 1.
-    var unevenInk: Float = 0
-    /// Whether the usual amount of ink covers the paper completely.
-    var isOpaque = false
-    /// Whether nothing but the paper is left to chance.
-    var isEven: Bool { wornEdge == 0 && unevenColor == 0 && unevenInk == 0 }
-
-    static func preset(for texture: Seal.Texture) -> InkPreset {
-        switch texture {
-        case .even:
-            InkPreset(isOpaque: true)
-        case .natural:
-            InkPreset(press: InkPress(lean: SIMD2(0.25, 0), edgeInk: 1), paper: StampPaper(),
-                      wornEdge: 0.3, unevenColor: 0.3, unevenInk: 0.25)
-        case .faint:
-            InkPreset(press: InkPress(inkAmount: 0.8, pressure: 0.8, lean: SIMD2(0.3, 0), edgeInk: 0.6), paper: StampPaper(roughness: 1.1),
-                      wornEdge: 0.5, unevenColor: 0.35, unevenInk: 0.6)
-        }
-    }
-}
-
-/// How a stamp is inked and pressed.
-struct InkPress: Codable, Equatable, Sendable {
-    static let inkAmounts = 0.0...2.0, pressures = 0.0...2.0, edgeInks = 0.0...2.0
+/// How a stamp is pressed.
+struct InkPress: Equatable, Sendable {
+    static let pressures = 0.0...2.0
     /// The lean can take away all the usual pressure at the edge, not more.
     static let largestLean = 1.0
 
-    /// How much ink is on the face, 1 as usual.
-    var inkAmount = 1.0
     /// How hard the middle of the face is pressed, 1 as usual. It is the mean over the face only while the
     /// lean leaves no part of it unpressed.
     var pressure = 1.0
     /// How much harder it is pressed for each half of the face's width to the right (x) and up (y). It
     /// points to where it is pressed harder; zero presses evenly.
     var lean = SIMD2<Double>(0, 0)
-    /// How much of the ink is pushed from the middle of the lines to their edges, where it gathers: 0 is
-    /// none, 1 as usual. It only moves; there is not more of it.
-    var edgeInk = 0.0
 
     /// How strongly it leans, 0 to 1.
     var leanStrength: Double { min(Self.largestLean, (lean * lean).sum().squareRoot()) }
@@ -83,238 +49,232 @@ struct InkPress: Codable, Equatable, Sendable {
     /// The same with every value inside its range, as a kept file may say anything.
     var limited: InkPress {
         var limited = self
-        limited.inkAmount = min(max(inkAmount, Self.inkAmounts.lowerBound), Self.inkAmounts.upperBound)
         limited.pressure = min(max(pressure, Self.pressures.lowerBound), Self.pressures.upperBound)
         limited.setLean(strength: leanStrength, direction: leanDirection)
-        limited.edgeInk = min(max(edgeInk, Self.edgeInks.lowerBound), Self.edgeInks.upperBound)
         return limited
     }
 
-    /// How a stamp of a texture is usually inked and pressed. Which way it leans is left to chance.
-    static func usual(for texture: Seal.Texture, pressing: UInt32) -> InkPress {
-        var press = InkPreset.preset(for: texture).press, noise = SealNoise(seed: pressing)
-        press.setLean(strength: press.leanStrength, direction: Double(noise.next()) * 360)
+    /// How a hand presses that tries to do it the same each time: almost as hard, and almost upright. What it
+    /// misses by is left to chance.
+    static func usual(pressing: UInt32) -> InkPress {
+        var noise = SealNoise(seed: pressing), press = InkPress()
+        let direction = Double(noise.next()) * 360
+        press.pressure = 0.95 + 0.1 * Double(noise.next())
+        press.setLean(strength: 0.04 + 0.1 * Double(noise.next()), direction: direction)
         return press
     }
 }
 
-extension InkPress {
-    /// Reads what a stamp was kept with. One kept before ink gathered at the edges has none there.
+extension InkPress: Codable {
+    /// `inkAmount` is not used any more, but an earlier version cannot read a stamp without it.
+    private enum CodingKeys: String, CodingKey { case pressure, lean, inkAmount }
+
     init(from decoder: Decoder) throws {
         let kept = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(inkAmount: try kept.decode(Double.self, forKey: .inkAmount), pressure: try kept.decode(Double.self, forKey: .pressure),
-                  lean: try kept.decode(SIMD2<Double>.self, forKey: .lean), edgeInk: try kept.decodeIfPresent(Double.self, forKey: .edgeInk) ?? 0)
+        self.init(pressure: try kept.decode(Double.self, forKey: .pressure), lean: try kept.decode(SIMD2<Double>.self, forKey: .lean))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var kept = encoder.container(keyedBy: CodingKeys.self)
+        try kept.encode(pressure, forKey: .pressure)
+        try kept.encode(lean, forKey: .lean)
+        try kept.encode(1.0, forKey: .inkAmount)
     }
 }
 
-/// The paper a stamp is pressed on.
-struct StampPaper: Codable, Equatable, Sendable {
-    static let roughnesses = 0.0...2.0, bleedings = 0.0...2.0
+/// How a hard material gives off the ink it was dabbed with, from one pressing to the next.
+struct InkTransfer: Sendable {
+    /// How much ink is on the face when it was just inked, 1 is enough to cover the paper, and the share of it
+    /// still there the next time.
+    let ink: Float, kept: Float
+    /// How much less is printed in the lowest places of the face, and how large such places are, in millimeters.
+    let lowPlaces: Float, lowPlaceSize: Double
+    /// The amount of ink at which the lines begin to break up, how large the breaks are, in millimeters, and how
+    /// softly they begin: near 0 there is ink or none, near 1 it gets paler.
+    let breaks: Float, grainSize: Double, softness: Float
+    /// How much of the breaks is the face's own and comes again at the same place; the rest is the paper's.
+    let ownGrain: Float
+    /// How much more ink stays near the edges of the lines than in their middle.
+    let rim: Float
+    /// The thin line of ink that stays right along the edges when the middle has given off its own: how much,
+    /// and the share of it still there the next time.
+    let outline: Float, outlineKept: Float
+    /// The share of the face that is tiny pits, which print nothing however much ink there is.
+    let pits: Float
+    /// The share of the face where a speck of ink stays behind and comes off later.
+    let specks: Float
+    /// How much harder the frame is pressed, which takes the weight before what is inside it.
+    let frame: Float
+    /// How far the cut edges are chipped, in millimeters.
+    let ragged: Float
+    /// How dark the ink gets for its amount.
+    let depth: Float
 
-    /// How uneven its surface is: 0 is smooth, 1 as usual. Rough paper is not touched in its hollows, the
-    /// less so the harder the stamp is pressed.
-    var roughness = 1.0
-    /// How far ink creeps along its fibers: 0 is not at all, 1 as usual.
-    var bleeding = 1.0
-
-    /// The same with both values inside their ranges, as a kept file may say anything.
-    var limited: StampPaper {
-        StampPaper(roughness: min(max(roughness, Self.roughnesses.lowerBound), Self.roughnesses.upperBound),
-                   bleeding: min(max(bleeding, Self.bleedings.lowerBound), Self.bleedings.upperBound))
-    }
-
-    /// The paper of a texture.
-    static func usual(for texture: Seal.Texture) -> StampPaper { InkPreset.preset(for: texture).paper }
+    /// Soft and fine: it prints full at first and then quickly less, until only the outlines and specks are left.
+    static let boxwood = InkTransfer(
+        ink: 1.18, kept: 0.25, lowPlaces: 0.53, lowPlaceSize: 2.15, breaks: 0.2, grainSize: 0.126, softness: 0.55, ownGrain: 0.22,
+        rim: 0.21, outline: 0.55, outlineKept: 0.54, pits: 0, specks: 0.03, frame: 0, ragged: 0.03, depth: 2.6)
+    /// Takes up no ink, so it lasts longer, and its low places are missing each time.
+    static let resin = InkTransfer(
+        ink: 1.34, kept: 0.47, lowPlaces: 0.78, lowPlaceSize: 2.8, breaks: 0.525, grainSize: 0.128, softness: 0.5, ownGrain: 0.7,
+        rim: 0.9, outline: 0.67, outlineKept: 0.64, pits: 0, specks: 0.01, frame: 0, ragged: 0.03, depth: 3.5)
+    /// Its grain shows from the first pressing on, in lines that are cut less smoothly.
+    static let stone = InkTransfer(
+        ink: 0.52, kept: 0.52, lowPlaces: 0.14, lowPlaceSize: 1.9, breaks: 0.54, grainSize: 0.082, softness: 0.5, ownGrain: 0.31,
+        rim: 0, outline: 0, outlineKept: 0, pits: 0.11, specks: 0.005, frame: 0.5, ragged: 0.08, depth: 1.8)
 }
 
-/// Turns the face of a stamp into ink on paper: thinner where there is less ink or pressure, missing in
-/// spots, gathered at the edges and running out of them where there is too much, worn at the edge, and nowhere quite the
-/// same color.
+/// Turns the face of a stamp into ink on paper.
 struct SealInk {
     let ink: Seal.Ink
-    let texture: Seal.Texture
-    /// Picks the spots.
+    let material: Seal.Material
+    /// Which pressing it is since the face was inked, from 1. Rubber holds its own ink and looks the same each time.
+    var nthPressing = 1
+    let press: InkPress
+    /// Picks what is uneven about the face: the same for every pressing of a stamp.
+    let faceSeed: UInt32
+    /// Picks what this one pressing leaves to chance.
     let pressing: UInt32
-    let isRound: Bool
-    /// The seal's height for a width of 1.
-    var aspect: Float = 1
-    /// How it is inked and pressed; nil is as usual for the texture.
-    var press: InkPress?
-    /// The paper it is pressed on; nil is as usual for the texture.
-    var paper: StampPaper?
-    /// Which way the paper's fibers run, in degrees counterclockwise from the right; nil leaves it to chance.
-    var fiberDirection: Double?
+    var isRound = false
     /// The width of the face on paper, in millimeters.
     var width = 18.0
 
-    /// How dark the ink is for an amount on the paper: at first in proportion, then less and less, as
-    /// ink over ink hardly gets darker. Opaque ink is as dark as its color at the usual amount.
-    private static func darkness(of amount: Float, isOpaque: Bool) -> Float {
-        let usual: Float = isOpaque ? 1 - exp(-2) : 1
-        return min(1, (1 - exp(-2 * amount)) / usual)
-    }
-
-    /// How much of usual paper is not touched at the usual pressure.
-    private static let untouched: Float = 0.25
-    /// The sizes of what paper is made of, in millimeters: its hollows, its grain and its fibers.
-    private static let hollow = 1.5, grain = 0.23, fiberWidth = 0.1
-
-    /// The ink's red, green, blue and alpha at each pixel. `covered` is how much of it the seal covers.
-    func press(_ covered: UnsafeBufferPointer<UInt8>, side: Int) -> [UInt8] {
-        let color = ink.components, preset = InkPreset.preset(for: texture)
-        let press = (press ?? .usual(for: texture, pressing: pressing)).limited
-        let paper = (paper ?? .usual(for: texture)).limited
-        // An even seal on smooth paper leaves nothing to chance: values in the middle change nothing.
-        let isPlain = preset.isEven && paper.roughness == 0 && paper.bleeding == 0
-        var noise = SealNoise(seed: pressing)
-        // The first number is the usual lean's (InkPress.usual).
-        _ = noise.next()
-        func values(cells: Int, layers: Int) -> [Float] {
-            isPlain ? [Float](repeating: 0.5, count: side * side) : noise.layered(side: side, cells: cells, layers: layers)
+    /// The ink's red, green, blue and alpha at each pixel.
+    func press(_ face: SealFace) -> [UInt8] {
+        let darkness = switch material {
+        case .stone: dabbed(face, .stone)
+        case .boxwood: dabbed(face, .boxwood)
+        case .resin: dabbed(face, .resin)
+        case .rubber: soaked(face)
         }
-        // How the ink lies on the face goes with the face; what the paper is like has its own size.
-        func cells(of size: Double) -> Int { max(1, min(side, Int((width / size).rounded()))) }
-        let broad = values(cells: 3, layers: 3)
-        let shade = values(cells: 5, layers: 2)
-        let hollows = values(cells: cells(of: Self.hollow), layers: 4)
-        let grain = values(cells: cells(of: Self.grain), layers: 2)
-
-        // How much ink is on the face, and with how much pressure it comes off.
-        let inkAmount = Float(press.inkAmount), half = Float(side) / 2
-        func place(of index: Int) -> SIMD2<Float> {
-            SIMD2((Float(index % side) + 0.5 - half) / half, (half - Float(index / side) - 0.5) / half)
-        }
-        let loads = broad.map { inkAmount * (1 + preset.unevenInk * ($0 - 0.5)) }
-        let amounts = loads.indices.map { loads[$0] * press.pressure(at: place(of: $0)) }
-
-        // What reaches the paper, 0 to 1, and how dark it is there.
-        let shares = covered.map { Float($0) / 255 }
-        let away = Self.distances(to: shares, side: side)
-        let largestSpread = Self.largestSpread / Float(width) * Float(side)
-        // Twice as rough is not twice as bare.
-        let roughness = pow(Float(paper.roughness), 0.7)
-        let gathered = press.edgeInk == 0 ? amounts : Self.gatheredAtEdges(amounts, face: shares, edgeInk: Float(press.edgeInk),
-                                                                           pixelsPerMm: Float(side) / Float(width), side: side)
-        var reached = [Float](repeating: 0, count: side * side), dark = reached
-        for index in 0..<side * side {
-            let amount = amounts[index]
-            guard amount > 0 else { continue }
-            dark[index] = Self.darkness(of: gathered[index], isOpaque: preset.isOpaque)
-            // More than the paper takes is pressed out of the edges, and closes narrow gaps.
-            let excess = min(1, max(0, amount - Self.mostTaken) / Self.mostTaken)
-            let shape = max(shares[index], min(1, max(0, largestSpread * excess + 0.5 - away[index])) * min(1, excess * 10))
-            guard shape > 0 else { continue }
-            let place = place(of: index), load = loads[index]
-            // Hollows the face did not touch, more of them where it was pressed less.
-            let bare = (Self.untouched + 0.35 * (1 - press.pressure(at: place))) * roughness
-            let touched = roughness == 0 ? 1 : min(1, max(0, (hollows[index] - bare) / 0.1 + 0.55))
-            // The outermost part wears first.
-            let distance = isRound ? (place * place).sum().squareRoot() : max(abs(place.x), abs(place.y) / aspect)
-            let worn = preset.wornEdge * max(0, (distance - 0.8) / 0.2) * (1 - broad[index])
-            // The grain, which little ink does not fill.
-            let filled = 1 - Self.untouched * 1.2 * roughness * max(0, 0.55 / max(load, 0.1) - grain[index])
-            reached[index] = shape * touched * max(0, 1 - worn) * max(0, filled)
-        }
-        if paper.bleeding > 0 {
-            let direction = (fiberDirection ?? Double(noise.next()) * 360) * .pi / 180
-            let fibers = noise.layered(side: side, cells: cells(of: Self.fiberWidth), layers: 1)
-            reached = bled(reached, face: shares, dark: dark, bleeding: Float(paper.bleeding), direction: direction, fibers: fibers, side: side)
-        }
-
+        let color = (0..<3).map { UInt8(ink.components[$0]) }
         var pixels = [UInt8]()
-        pixels.reserveCapacity(side * side * 4)
-        for index in 0..<side * side {
-            let alpha = min(1, max(0, reached[index] * dark[index]))
+        pixels.reserveCapacity(darkness.count * 4)
+        for dark in darkness {
+            pixels.append(contentsOf: color)
             // In steps too small to see, so that neighbors are the same and take little room in the file.
-            let change = ((shade[index] - 0.5) * 40).rounded() / 40 * preset.unevenColor
-            Self.append(color * SIMD3(1 + change * 0.55, 1 + change * 1.15, 1 + change * 1.15) + change * SIMD3(26, 16, 12),
-                        alpha: isPlain ? alpha : (alpha * 63).rounded() / 63, to: &pixels)
+            pixels.append(UInt8((min(1, max(0, dark)) * 63).rounded() / 63 * 255))
         }
         return pixels
     }
 
-    // MARK: Ink gathered at the edges
+    /// How often something of a size in millimeters fits across the face.
+    private func cells(of size: Double, side: Int) -> Int { max(1, min(side, Int((width / size).rounded()))) }
 
-    /// How wide the rim of ink inside an edge is, and from how far away the ink in it comes, in millimeters.
-    private static let rimWidth: Float = 0.14, rimReach: Float = 1.6
-
-    /// Pressing pushes ink from the middle of the lines to their edges. Each place gives away a share of its
-    /// ink, which goes to the rims near it, so the ink on the face stays as much as it was. A place with no
-    /// edge near it keeps its own. `internal` for the tests.
-    static func gatheredAtEdges(_ amounts: [Float], face: [Float], edgeInk: Float, pixelsPerMm: Float, side: Int) -> [Float] {
-        let inside = distances(to: face.map { 1 - $0 }, side: side)
-        let rim = inside.map { distance in
-            let part = distance / (rimWidth * pixelsPerMm)
-            return exp(-part * part)
-        }
-        let reach = min(side / 4, max(1, Int((rimReach / 2 * pixelsPerMm).rounded())))
-        // Twice, so that it comes from all around rather than from a square. What a place gets from another
-        // is what that one would get from it, which keeps the sum below the same.
-        func spread(_ values: [Float]) -> [Float] { blurred(blurred(values, side: side, reach: reach), side: side, reach: reach) }
-        let rimNear = spread(rim.indices.map { rim[$0] * face[$0] })
-        // The share given away grows from none where no rim is near.
-        let given = rimNear.map { 0.25 * edgeInk * min(1, $0 / 0.2) }
-        let coming = spread(amounts.indices.map { rimNear[$0] > 0 ? amounts[$0] * face[$0] * given[$0] / rimNear[$0] : 0 })
-        return amounts.indices.map { amounts[$0] * (1 - given[$0]) + rim[$0] * coming[$0] }
+    private static func place(of index: Int, side: Int) -> SIMD2<Float> {
+        let half = Float(side) / 2
+        return SIMD2((Float(index % side) + 0.5 - half) / half, (half - Float(index / side) - 0.5) / half)
     }
 
-    // MARK: Bleeding
+    /// How far inside the edge of the nearest line each pixel is, in millimeters; less than 0 beside the lines.
+    private func depths(in face: SealFace) -> [Float] {
+        let side = face.side, perMm = Float(side) / Float(width), shares = face.covered.map { Float($0) / 255 }
+        let outside = Self.distances(to: shares, side: side), inside = Self.distances(to: shares.map { 1 - $0 }, side: side)
+        return shares.indices.map { (inside[$0] - outside[$0]) / perMm }
+    }
 
-    /// Ink creeps into the paper, further along its fibers than across them, and further along some fibers
-    /// than along others. It softens what was missed inside the face and feathers the edges. `dark` is
-    /// how dark the ink is, as more ink creeps further.
-    private func bled(_ reached: [Float], face: [Float], dark: [Float], bleeding: Float, direction: Double,
-                      fibers: [Float], side: Int) -> [Float] {
-        let pixelsPerMm = Double(side) / width
-        let along = Self.means(of: reached, direction: direction, reach: 0.16 * Double(bleeding) * pixelsPerMm, side: side)
-        let soaked = Self.means(of: along, direction: direction + .pi / 2, reach: 0.05 * Double(bleeding) * pixelsPerMm, side: side)
-        // Drawn out along the fibers, the spots of the noise become fibers.
-        let streaks = Self.means(of: fibers, direction: direction, reach: 0.5 * pixelsPerMm, side: side)
-        return reached.indices.map { index in
-            let ink = soaked[index]
-            guard ink > 0 else { return reached[index] }
-            let level = 0.5 - bleeding * dark[index] * (0.12 + (streaks[index] - 0.5) * 1.6)
-            let creeps = min(1, max(0, (ink - level) / 0.32 + 0.5))
-            // Inside the face it evens out; beyond the edge it is the ink of the edge that creeps on.
-            let strength = ink.squareRoot() + (ink - ink.squareRoot()) * face[index]
-            return max(reached[index], creeps * strength)
+    // MARK: Dabbed with ink
+
+    /// How dark a stamp of a hard material prints, 0 to 1. Its ink lies on the face and gets less each time.
+    private func dabbed(_ face: SealFace, _ transfer: InkTransfer) -> [Float] {
+        let side = face.side, perMm = Float(side) / Float(width), press = press.limited
+        var own = SealNoise(seed: faceSeed), once = SealNoise(seed: pressing)
+        let low = Self.spreadEvenly(own.layered(side: side, cells: cells(of: transfer.lowPlaceSize, side: side), layers: 2))
+        let grains = cells(of: transfer.grainSize * 1.6, side: side)
+        let ownGrain = own.layered(side: side, cells: grains, layers: 2)
+        let chips = own.layered(side: side, cells: cells(of: 0.5, side: side), layers: 2)
+        let lengths = Self.spreadEvenly(own.layered(side: side, cells: cells(of: 0.9, side: side), layers: 2))
+        let paper = once.layered(side: side, cells: grains, layers: 2)
+        let grain = Self.spreadEvenly(zip(ownGrain, paper).map { $0 * transfer.ownGrain + $1 * (1 - transfer.ownGrain) })
+        let depths = depths(in: face)
+
+        let before = Float(max(1, nthPressing) - 1)
+        let left = transfer.ink * pow(transfer.kept, before), leftAlong = transfer.outline * pow(transfer.outlineKept, before)
+        let leftInSpecks = before > 0 ? 0.6 * transfer.ink * pow(transfer.kept, before * 0.35) : 0
+        return depths.indices.map { index in
+            let place = Self.place(of: index, side: side), pressure = press.pressure(at: place), load = left * pressure
+            guard pressure > 0 else { return 0 }
+            let depth = depths[index] - transfer.ragged * max(0, chips[index] - 0.45) * 4
+            // More ink than the paper takes is pressed out of the edges.
+            let shape = min(1, max(0, (depth + 0.1 * min(1.5, max(0, load - 0.9))) * perMm + 0.5))
+            guard shape > 0 else { return 0 }
+            // A thick coat of ink reaches the low places too and closes every gap.
+            let coat = min(1, max(0, (load - 1) / 0.25))
+            let height = max(0, 1 - transfer.lowPlaces * (1 - 0.85 * coat) * low[index])
+
+            // The ink on the lines: where there is little, it covers less of the paper, and less darkly.
+            let fromEdge = Float(Seal.extent) - (isRound ? (place * place).sum().squareRoot() : max(abs(place.x), abs(place.y)))
+            let frame = 1 + transfer.frame * (fromEdge < Float(Seal.frameWidth) * 2.3 ? 1 : -0.25)
+            let nearEdge = (depth - 0.25) / 0.22, rim = 1 + transfer.rim * (exp(-nearEdge * nearEdge) - 0.4)
+            let speck = grain[index] < transfer.specks ? leftInSpecks * pressure : 0
+            let amount = max(speck, load * frame * rim * height)
+            let covers = 1 - exp(-pow(amount / transfer.breaks, 1.4))
+            let touched = min(1, max(0, (covers * (1 + transfer.softness / 2) - grain[index]) / transfer.softness + 0.5)) * min(1, covers * 8)
+            let pit = transfer.pits == 0 ? 0 : min(1, max(0, (grain[index] - 1 + transfer.pits) / 0.12 + 0.5))
+            let film = (1 - pit) * max(touched, coat) * (1 - exp(-transfer.depth * amount))
+
+            // The line along the edges is a bead of ink rather than a film: it gets thinner and then breaks in
+            // lengths, not in grains.
+            let bead = leftAlong * pressure * height
+            guard bead > 0 else { return shape * film }
+            let unbroken = min(1, max(0, (1.25 * (1 - exp(-pow(bead / 0.16, 1.4))) - lengths[index]) / 0.25 + 0.5)) * min(1, bead * 20)
+            let fromBead = (depth - 0.15) / (0.06 + 0.06 * min(1, bead))
+            return shape * max(film, exp(-fromBead * fromBead) * unbroken * (1 - exp(-transfer.depth * bead)))
         }
     }
 
-    /// The means of the values up to `reach` pixels away, to both sides along a direction; those beyond the
-    /// picture count as 0.
-    private static func means(of values: [Float], direction: Double, reach: Double, side: Int) -> [Float] {
-        // Up to about 17 places are enough to tell a line; y runs down in the picture.
-        let count = min(8, Int(reach.rounded(.up)))
-        let steps = (-count...count).map { step in
-            let length = reach * Double(step) / Double(max(1, count))
-            return (x: Int((cos(direction) * length).rounded()), y: Int((-sin(direction) * length).rounded()))
-        }
-        let share = 1 / Float(steps.count)
-        var means = [Float](repeating: 0, count: values.count)
-        values.withUnsafeBufferPointer { values in
-            means.withUnsafeMutableBufferPointer { means in
-                for step in steps {
-                    for y in max(0, -step.y)..<min(side, side - step.y) {
-                        let row = y * side, from = (y + step.y) * side + step.x
-                        for x in max(0, -step.x)..<min(side, side - step.x) { means[row + x] += values[from + x] * share }
-                    }
-                }
-            }
-        }
-        return means
+    /// The same values spread evenly from 0 to 1, so that the part below 0.1 is a tenth of the area.
+    private static func spreadEvenly(_ values: [Float]) -> [Float] {
+        let count = Float(values.count), mean = values.reduce(0, +) / count
+        let deviation = max((values.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / count).squareRoot(), .ulpOfOne)
+        return values.map { 1 / (1 + exp(-($0 - mean) / deviation * 1.7)) }
     }
 
-    // MARK: Ink pressed out of the edges
+    // MARK: Soaked with ink
 
-    /// How far ink is pressed out of an edge at most, in millimeters.
-    private static let largestSpread: Float = 0.3
-    /// The amount of ink from which on some is pressed out; twice as much goes as far as any does.
-    private static let mostTaken: Float = 1.4
+    /// How dark usual ink from a soaked stamp is: it goes into the paper and leaves a thin, even film.
+    private static let film: Float = 0.35
+
+    /// How dark a rubber stamp prints, 0 to 1: crisp lines without gaps, as its ink comes through the rubber.
+    /// The characters of the date are on bands that are turned, and do not stand quite as high as the rest.
+    private func soaked(_ face: SealFace) -> [Float] {
+        let side = face.side, perMm = Float(side) / Float(width), press = press.limited
+        var own = SealNoise(seed: faceSeed), once = SealNoise(seed: pressing)
+        let level = own.layered(side: side, cells: cells(of: 4, side: side), layers: 1)
+        let paper = once.layered(side: side, cells: cells(of: 0.12, side: side), layers: 2)
+        var heights = [Float](repeating: 1, count: side * side)
+        let all = CGRect(x: 0, y: 0, width: side, height: side)
+        for (position, part) in face.dateCharacters.enumerated() {
+            let height = height(of: part.character, at: position), area = part.area.integral.intersection(all)
+            guard !area.isEmpty else { continue }
+            for y in Int(area.minY)..<Int(area.maxY) { for x in Int(area.minX)..<Int(area.maxX) { heights[y * side + x] = height } }
+        }
+        let depths = depths(in: face)
+        return depths.indices.map { index in
+            let pressure = heights[index] * press.pressure(at: Self.place(of: index, side: side))
+            // Pressed harder, the soft rubber gets a little wider.
+            let shape = min(1, max(0, (depths[index] + 0.09 * (pressure - 1)) * perMm + 0.5))
+            guard shape > 0, pressure > 0 else { return 0 }
+            return shape * min(1, Self.film * pressure * (1 + 0.3 * (level[index] - 0.5)) * (0.5 + paper[index]))
+        }
+    }
+
+    /// How high a character of the date stands, 1 being as high as the rest: most are a little low, now and then
+    /// one is high and prints dark. It goes with the character and its place, so a date looks the same each time.
+    private func height(of character: Character, at position: Int) -> Float {
+        let code = character.unicodeScalars.first?.value ?? 0
+        var noise = SealNoise(seed: faceSeed &* 31 &+ UInt32(position) &* 1009 &+ code &* 7919)
+        // The first number hardly differs for seeds near each other.
+        _ = noise.next()
+        let chance = noise.next()
+        return 0.8 + 0.15 * noise.next() + chance * chance * chance
+    }
+
+    // MARK: Distances and means
 
     /// How far each pixel is from the nearest one with a share above 0, in pixels; 0 on that. Passed on from
     /// neighbor to neighbor, down and up again, which is right to within a tenth.
-    private static func distances(to shares: [Float], side: Int) -> [Float] {
+    static func distances(to shares: [Float], side: Int) -> [Float] {
         var away = shares.map { $0 > 0 ? max(0, 0.5 - $0) : Float(side * 2) }
         let diagonal = Float(2).squareRoot()
         away.withUnsafeMutableBufferPointer { away in
@@ -346,11 +306,6 @@ struct SealInk {
             }
         }
         return away
-    }
-
-    private static func append(_ color: SIMD3<Float>, alpha: Float, to pixels: inout [UInt8]) {
-        for channel in 0..<3 { pixels.append(UInt8(min(255, max(0, color[channel])))) }
-        pixels.append(UInt8(alpha * 255))
     }
 
     /// The mean of the values up to `reach` away in a square; those beyond its edge count as 0.

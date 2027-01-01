@@ -17,17 +17,15 @@ final class StampBaselineTests: XCTestCase {
         SHA256.hash(data: pixels).prefix(6).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Every texture gives the same pixels as before for the same pressing.
+    /// Every material gives the same pixels as before for the same face and pressing.
     func testInkIsTheSameAsBefore() {
-        let before: [(Seal.Texture, UInt32, String)] = [
-            (.even, 1, "aace34cfa004"), (.even, 2, "aace34cfa004"),
-            (.natural, 1, "ac182e9329d5"), (.natural, 2, "91a838c694cc"),
-            (.faint, 1, "f8b8992e235a"), (.faint, 2, "778d922f5998"),
+        let before: [(Seal.Material, Int, String)] = [
+            (.stone, 1, "d95bfbf0625c"), (.boxwood, 1, "530e9af387e6"), (.boxwood, 3, "e37f9a3d4525"),
+            (.resin, 2, "ebf7ae9dfff5"), (.rubber, 1, "5df67a973a85"),
         ]
-        for (texture, pressing, expected) in before {
-            let ink = SealInk(ink: .vermilion, texture: texture, pressing: pressing, isRound: false)
-            let pixels = Self.covered.withUnsafeBufferPointer { ink.press($0, side: Self.side) }
-            XCTAssertEqual(digest(pixels), expected, "\(texture), pressing \(pressing)")
+        for (material, nthPressing, expected) in before {
+            let ink = SealInk(ink: .vermilion, material: material, nthPressing: nthPressing, press: InkPress(), faceSeed: 1, pressing: 1)
+            XCTAssertEqual(digest(ink.press(SealFace(side: Self.side, covered: Self.covered))), expected, "\(material), \(nthPressing)")
         }
     }
 
@@ -40,7 +38,7 @@ final class StampBaselineTests: XCTestCase {
         XCTAssertEqual(face.covered.count, face.side * face.side)
         XCTAssertTrue(face.covered.contains(255))
         var other = seal
-        (other.ink, other.texture, other.pressing, other.size) = (.blue, .faint, 77, 40)
+        (other.ink, other.material, other.nthPressing, other.pressing, other.size) = (.blue, .stone, 3, 77, 40)
         XCTAssertEqual(other.face(on: day), face)
         XCTAssertNotEqual(seal.face(on: day.addingTimeInterval(86400 * 40)), face)
     }
@@ -68,11 +66,11 @@ final class StampBaselineTests: XCTestCase {
     /// The names in the kept files, which an earlier version has to find.
     func testKeptNamesAreTheSameAsBefore() throws {
         let kept = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(Seal())) as? [String: Any])
-        let names: Set = ["id", "madeAt", "shape", "text", "ringText", "ink", "texture", "organization", "wording", "dateStyle",
+        let names: Set = ["id", "madeAt", "shape", "text", "ringText", "ink", "texture", "material", "nthPressing", "organization", "wording", "dateStyle",
                           "initials", "waxDesign", "waxColor", "pressing", "size"]
         XCTAssertTrue(names.isSubset(of: Set(kept.keys)), "missing: \(names.subtracting(kept.keys))")
         XCTAssertEqual(Seal.Shape.allCases.map(\.rawValue), ["square", "round", "roundDateStamp", "rectangularDateStamp", "waxSeal"])
-        XCTAssertEqual(Seal.Texture.allCases.map(\.rawValue), ["even", "natural", "faint"])
+        XCTAssertEqual(Seal.Material.allCases.map(\.rawValue), ["stone", "boxwood", "resin", "rubber"])
         XCTAssertEqual(FillInPicture.Kind.seal.markerKey.rawValue, "/KaruwazaSeal")
     }
 }

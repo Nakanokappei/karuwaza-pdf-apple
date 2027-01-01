@@ -15,6 +15,14 @@ struct SealFace: Equatable, Sendable {
     let side: Int
     /// How much of each pixel the face covers, 0 to 255, in rows from the top.
     let covered: [UInt8]
+    /// Where the characters of the date are, for a date stamp: they are on parts of their own.
+    var dateCharacters: [DateCharacter] = []
+
+    struct DateCharacter: Equatable, Sendable {
+        let character: Character
+        /// In pixels from the top left.
+        let area: CGRect
+    }
 }
 
 /// A stamp pressed once: the stamp, the date it shows, and what is left to chance. The same values
@@ -31,13 +39,10 @@ struct StampImpression: Sendable {
     func picture() -> CGImage? {
         guard let face = seal.face(on: date) else { return nil }
         let side = face.side, shape = seal.shape
-        var pixels = face.covered.withUnsafeBufferPointer { covered in
-            shape == .waxSeal
-                ? Wax(color: seal.waxColor, pressing: seed).press(covered, side: side)
-                : SealInk(ink: seal.ink, texture: seal.texture, pressing: seed, isRound: shape == .round || shape == .roundDateStamp,
-                          aspect: Float(shape.aspect), press: seal.inkPress, paper: seal.paper,
-                          width: seal.size).press(covered, side: side)
-        }
+        var pixels = shape == .waxSeal
+            ? face.covered.withUnsafeBufferPointer { Wax(color: seal.waxColor, pressing: seed).press($0, side: side) }
+            : SealInk(ink: seal.ink, material: seal.usedMaterial, nthPressing: seal.nthPressing, press: seal.inkPress ?? .usual(pressing: seed),
+                      faceSeed: seal.faceSeed, pressing: seed, isRound: shape == .round, width: seal.size).press(face)
         // A shape less high than wide is in the middle of the square; the empty rows are left out.
         let height = Int((CGFloat(side) * shape.aspect).rounded())
         let above = (side - height) / 2

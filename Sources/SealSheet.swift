@@ -98,12 +98,13 @@ private extension Seal.Ink {
     }
 }
 
-private extension Seal.Texture {
+private extension Seal.Material {
     var title: LocalizedStringKey {
         switch self {
-        case .even: "Even"
-        case .natural: "Natural"
-        case .faint: "Faint"
+        case .stone: "Stone"
+        case .boxwood: "Boxwood"
+        case .resin: "Resin"
+        case .rubber: "Rubber"
         }
     }
 }
@@ -219,7 +220,7 @@ struct SealSheet: View {
                 Button("New Stamp", systemImage: "plus") { draft = Seal() }
                 Spacer()
                 Button("Press Again", systemImage: "arrow.clockwise") { nextPressing = .random(in: 1 ... .max) }
-                    .disabled(selected?.isLeftToChance != true)
+                    .disabled(selected == nil)
                 Button("Edit Stamp", systemImage: "pencil") { draft = selected }
                     .disabled(selected == nil)
                 Button("Delete Stamp", systemImage: "trash", role: .destructive, action: deleteSelected)
@@ -300,7 +301,6 @@ struct SealSheet: View {
                 Button("Press Again", systemImage: "arrow.clockwise") {
                     seal.wrappedValue.pressing = .random(in: 1 ... .max)
                 }
-                .disabled(!seal.wrappedValue.isLeftToChance)
                 .help(seal.wrappedValue.shape == .waxSeal ? Text("Changes how the wax ran.") : Text("Changes where the ink is thin."))
             }
             ScrollView {
@@ -352,17 +352,19 @@ struct SealSheet: View {
             choice("Ink Color", selection: seal.ink) {
                 ForEach(Seal.Ink.allCases) { Text($0.title).tag($0) }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Texture").font(.subheadline)
-                // Another texture brings its own ink, pressure and paper along.
-                Picker("Texture", selection: Binding(get: { seal.wrappedValue.texture }, set: {
-                    seal.wrappedValue.texture = $0
-                    (seal.wrappedValue.inkPress, seal.wrappedValue.paper) = (nil, nil)
-                })) {
-                    ForEach(Seal.Texture.allCases) { Text($0.title).tag($0) }
+            // Date stamps are always rubber, so there is nothing to choose.
+            if !shape.isDateStamp {
+                segments("Material", selection: seal.material) {
+                    ForEach(Seal.Material.allCases) { Text($0.title).tag($0) }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+            }
+            if seal.wrappedValue.usedMaterial.runsOutOfInk {
+                VStack(alignment: .leading, spacing: 4) {
+                    segments("Pressing Since It Was Inked", selection: seal.nthPressing) {
+                        ForEach(Seal.nthPressings, id: \.self) { Text(Self.ordinals[$0 - 1]).tag($0) }
+                    }
+                    Text("There is less ink left each time.").font(.footnote).foregroundStyle(.secondary)
+                }
             }
             InkPressSettings(seal: seal)
         }
@@ -419,6 +421,19 @@ struct SealSheet: View {
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .fixedSize()
+        }
+    }
+
+    private static let ordinals: [LocalizedStringKey] = ["1st", "2nd", "3rd", "4th"]
+
+    /// One of a few values, all of them in sight, under its name.
+    private func segments<Value: Hashable>(_ title: LocalizedStringKey, selection: Binding<Value>,
+                                           @ViewBuilder options: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.subheadline).accessibilityHidden(true)
+            Picker(title, selection: selection, content: options)
+                .pickerStyle(.segmented)
+                .labelsHidden()
         }
     }
 

@@ -7,12 +7,14 @@ import XCTest
 @MainActor
 final class SealTests: XCTestCase {
     private func made(_ text: String, _ shape: Seal.Shape = .square, around ringText: String = "",
-                      texture: Seal.Texture = .even, ink: Seal.Ink = .black) -> Seal {
+                      nthPressing: Int = 1, ink: Seal.Ink = .black) -> Seal {
         var seal = Seal()
         seal.shape = shape
         seal.text = text
         seal.ringText = ringText
-        seal.texture = texture
+        // The same grain each time the tests run.
+        seal.id = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+        seal.nthPressing = nthPressing
         seal.ink = ink
         return seal
     }
@@ -94,28 +96,19 @@ final class SealTests: XCTestCase {
             let start = (Int(y * Double(side)) * side + Int(x * Double(side))) * 4
             return Array(pixels[start..<start + 4])
         }
-        XCTAssertEqual(pixel(0.72, 0.28), [200, 16, 46, 255])
+        XCTAssertEqual(pixel(0.72, 0.28).prefix(3), [200, 16, 46])
+        XCTAssertGreaterThan(pixel(0.72, 0.28)[3], 225)
         for (x, y) in [(0.28, 0.28), (0.28, 0.72), (0.72, 0.72), (0.002, 0.5)] { XCTAssertEqual(pixel(x, y)[3], 0, "\(x), \(y)") }
-        XCTAssertEqual(pixel(0.03, 0.5)[3], 255, "the frame")
+        XCTAssertGreaterThan(pixel(0.03, 0.5)[3], 225, "the frame")
     }
 
-    /// The same seal gives the same picture, so what is placed is what was seen; pressing it again
-    /// changes where the ink is thin, and a texture leaves the seal readable.
-    func testTexturesChangeTheInkAndRepeatForTheSamePressing() throws {
-        func alphas(_ texture: Seal.Texture, pressing: UInt32 = 1) throws -> [Double] {
-            var seal = made("代表者印", .round, around: "株式会社アルファ", texture: texture)
-            seal.pressing = pressing
-            let pixels = try pixels(of: seal)
-            return stride(from: 3, to: pixels.count, by: 4).map { Double(pixels[$0]) / 255 }
-        }
-        let even = try alphas(.even), natural = try alphas(.natural), faint = try alphas(.faint)
-        XCTAssertEqual(natural, try alphas(.natural))
-        XCTAssertNotEqual(natural, try alphas(.natural, pressing: 2))
-        func share(_ alphas: [Double]) -> Double { alphas.reduce(0, +) / even.reduce(0, +) }
-        XCTAssertLessThan(share(natural), 0.95)
-        XCTAssertGreaterThan(share(natural), 0.65)
-        XCTAssertLessThan(share(faint), share(natural) - 0.05)
-        XCTAssertGreaterThan(share(faint), 0.4)
+    /// The same seal gives the same picture, so what is placed is what was seen; pressing it again changes it.
+    func testThePictureRepeatsForTheSamePressing() throws {
+        var seal = made("代表者印", .round, around: "株式会社アルファ", nthPressing: 2)
+        let first = try pixels(of: seal)
+        XCTAssertEqual(first, try pixels(of: seal))
+        seal.pressing = 2
+        XCTAssertNotEqual(first, try pixels(of: seal))
     }
 
     /// A long vowel mark stands in a column and lies in the text around.
@@ -138,11 +131,12 @@ final class SealTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = SealStore(folder: folder)
         XCTAssertEqual(store.load(), [])
-        var first = made("代表者印", .round, around: "株式会社アルファ", texture: .faint, ink: .darkVermilion)
+        var first = made("代表者印", .round, around: "株式会社アルファ", nthPressing: 3, ink: .darkVermilion)
         first.pressing = 77
         first.size = 18
         first.madeAt = Date(timeIntervalSinceReferenceDate: 100)
         var second = made("株式会社\nアルファ\n之印")
+        second.id = UUID()
         second.madeAt = Date(timeIntervalSinceReferenceDate: 200)
         try store.save(second)
         try store.save(first)
