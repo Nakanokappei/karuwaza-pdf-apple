@@ -61,6 +61,8 @@ struct PageObject: FillInDrawing, Codable, Equatable {
     var text = ""
     var fontSize: CGFloat = 12
     var isVertical = false
+    /// What the person calls it in the Layers panel.
+    var name: String?
 
     static let markerKey = PDFAnnotationKey(rawValue: "/KaruwazaObject")
     static let cornerRadius: CGFloat = 12

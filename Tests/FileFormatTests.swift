@@ -272,6 +272,33 @@ final class FileFormatTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(foreign.pdf.page(at: 0)).annotations.isEmpty)
     }
 
+    /// The name of an annotation is an entry of its own, and that of an object is in its description.
+    func testNamesAreWrittenAsTheDocumentSays() throws {
+        let name = "Seal of the company", description = try document()
+        XCTAssertTrue(description.contains("`\(name)`") && description.contains("`KaruwazaName`") && description.contains("| `name` |"))
+        let (model, undoManager, file) = try Fixtures.open(Self.contents)
+        model.documentMode = .editing
+        let firstPage = try XCTUnwrap(file.pdf.page(at: 0))
+        try place(.init(mark(.check, on: firstPage), CGRect(x: 200, y: 200, width: 16, height: 16), key: "KaruwazaMark", value: "Check 0 Horizontal"),
+                  on: firstPage, model, undoManager)
+        let star = try JSONDecoder().decode(PageObject.self, from: Data(Self.star.utf8))
+        let (object, holder) = try XCTUnwrap(star.stamp(bounds: CGRect(x: 40, y: 40, width: 60, height: 60), color: .black))
+        model.document.keepAlive(holder)
+        add(object, to: firstPage, model, undoManager)
+        for annotation in firstPage.annotations {
+            Fixtures.asOneStep(undoManager) { model.apply(.setName(annotation, name), actionName: "Rename") }
+        }
+        let written = try XCTUnwrap(PDFStructure(try file.savedData(keepingFile: true))), dictionary = try page(0, of: written)
+        let annotation = try XCTUnwrap(dictionaries(dictionary["Annots"], in: written).first)
+        XCTAssertEqual(Set(privateKeys(of: annotation)), ["KaruwazaMark", "KaruwazaName"])
+        XCTAssertEqual(text("KaruwazaName", of: annotation), name)
+        let kept = written.resolved(dictionary["PieceInfo"]).flatMap(PDFRawDictionary.init)?.dictionary("KaruwazaPDF")?.dictionary("Private")
+        let stamp = try XCTUnwrap(dictionaries(kept?["Objects"], in: written).first)
+        XCTAssertEqual(privateKeys(of: stamp), ["KaruwazaObject"])
+        let value = try XCTUnwrap(text("KaruwazaObject", of: stamp))
+        XCTAssertEqual(try JSONDecoder().decode(PageObject.self, from: Data(value.utf8)).name, name)
+    }
+
     /// Values of a later version: nothing is guessed from them, and they stay when something else is changed.
     func testValuesThatCannotBeReadAreKept() throws {
         let values = [("Stamp", "KaruwazaMark", "Heart 0 Horizontal"), ("Stamp", "KaruwazaMark", "Check 0 Horizontal Thick"),

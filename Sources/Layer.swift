@@ -65,8 +65,10 @@ struct Layer: Identifiable {
 
     var kindName: String { group == .digitalSignatures ? String(localized: "Digital Signature") : item.kindName }
 
-    /// The kind, and the first words of what is written in it, or the name of a field.
+    /// The name the person gave it. Else the kind, and the first words of what is written in it, or the name of
+    /// a field.
     var title: String {
+        if let name = annotation.layerName { return name }
         let text = annotation.type == "Widget" ? annotation.fieldName ?? ""
             : PageObject(of: annotation)?.text ?? item.contents
         let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
@@ -82,6 +84,15 @@ struct Layer: Identifiable {
         default: String(localized: "Annotation (\(annotation.type ?? ""))")
         }
     }
+
+    /// Whether it is one of the annotations and objects that can be changed here. A form field belongs to its form,
+    /// and a link shows nothing by itself.
+    var isChangedHere: Bool { !["Widget", "Link"].contains(annotation.type) }
+
+    /// Whether it can be hidden on this screen: not what the file hides already, nor what shows nothing.
+    var canBeHiddenHere: Bool { annotation.type != "Link" && !annotation.isHiddenInFile }
+
+    var canBeLockedHere: Bool { isChangedHere && !annotation.isLockedInFile }
 
     /// An object is printed as the page is, which it becomes part of.
     var isPrinted: Bool { group == .objects || annotation.isPrintedFromFile }
@@ -107,7 +118,7 @@ extension ViewerModel {
     /// one that is no annotation to change or is locked. One that is not seen has nothing to show.
     func canChooseLayer(_ layer: Layer) -> Bool {
         guard !isMarkingBlackOut, layer.annotation.shouldDisplay else { return false }
-        return ["Widget", "Link"].contains(layer.annotation.type) || layer.annotation.isLockedInFile || canChange(layer.annotation)
+        return ["Widget", "Link"].contains(layer.annotation.type) || layer.annotation.isLockedInFile || layer.annotation.isLockedHere || canChange(layer.annotation)
     }
 
     /// Brings a layer into view, and selects it with the tool it belongs to where it can be.
@@ -129,6 +140,47 @@ extension ViewerModel {
         if let rect = viewRect(of: annotation.bounds, on: page), !isInView(rect) { go(to: layer.item) }
     }
 
+    // MARK: Hiding, locking and naming
+
+    /// Hides layers on this screen only, or shows them again.
+    func setHidden(_ isHidden: Bool, _ layers: [Layer]) {
+        changeStateHere(of: layers.filter { $0.canBeHiddenHere || !isHidden }) { $0.isHiddenHere = isHidden }
+        // One that is shown again may lie in the margins that were hidden meanwhile.
+        showAnnotationsInHiddenMargins(of: layers.compactMap(\.annotation.page))
+    }
+
+    /// Locks a layer against changes on this screen only, or unlocks it. Undo still takes back what was done before.
+    func setLockedHere(_ isLocked: Bool, _ layer: Layer) {
+        changeStateHere(of: layer.canBeLockedHere || !isLocked ? [layer] : []) { $0.isLockedHere = isLocked }
+    }
+
+    private func changeStateHere(of layers: [Layer], _ change: (PDFAnnotation) -> Void) {
+        let annotations = layers.flatMap { parts(of: $0.annotation) }
+        guard !annotations.isEmpty else { return }
+        annotations.forEach(change)
+        layerStateCount += 1
+        // Nothing stays selected that is not seen or cannot be changed.
+        if let selected = selectedAnnotation?.annotation, selected.isHiddenHere || selected.isLockedHere { selectedAnnotation = nil }
+        for page in Set(layers.compactMap(\.annotation.page)) { LayersHiddenHere.showAgain(on: page) }
+    }
+
+    /// Takes off the lock the file has on a layer. Unlike a lock here this is a change to the document.
+    func unlockInFile(_ layer: Layer) {
+        let locked = parts(of: layer.annotation).filter(\.isLockedInFile)
+        guard !locked.isEmpty else { return }
+        apply(.setFlags(locked.map { ($0, $0.flagsInFile.subtracting(.locks)) }), actionName: String(localized: "Unlock in the File"))
+    }
+
+    func canRename(_ layer: Layer) -> Bool { layer.isChangedHere && canChange(layer.annotation) }
+
+    /// Gives a layer a name, which is saved with it. An empty one takes the name away.
+    func rename(_ layer: Layer, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let new = name.isEmpty ? nil : name
+        guard canRename(layer), layer.annotation.page != nil, new != layer.annotation.layerName else { return }
+        apply(.setName(layer.annotation, new), actionName: String(localized: "Rename Layer"))
+    }
+
     // MARK: Stacking order
 
     /// The layers one can be moved among: the objects, or everything that lies over them. The lowest first.
@@ -140,7 +192,7 @@ extension ViewerModel {
     /// one it has. Nil when it stays where it is: what the mode or the file does not let be changed, form
     /// fields and links, and an annotation that lies under a form field (`StackingOrder`).
     func placesForLayer(_ layer: Layer) -> (now: Int, allowed: ClosedRange<Int>)? {
-        guard canAnnotate, canChange(layer.annotation), !["Widget", "Link"].contains(layer.annotation.type) else { return nil }
+        guard canAnnotate, canChange(layer.annotation), layer.isChangedHere else { return nil }
         let around = layersAround(layer)
         guard let now = around.firstIndex(where: { $0.id == layer.id }) else { return nil }
         let lowest = (around.lastIndex { $0.annotation.type == "Widget" } ?? -1) + 1

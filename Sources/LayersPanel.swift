@@ -40,8 +40,11 @@ struct LayerList: View {
     var body: some View {
         // The place of a layer in the list, and the list itself, change with every edit.
         let _ = model.revision
+        let _ = model.layerStateCount
         let index = model.currentPageIndex
-        let sections = sections(of: model.layers(onPage: index).reversed())
+        let layers = model.layers(onPage: index)
+        let hidden = layers.filter(\.annotation.isHiddenHere)
+        let sections = sections(of: layers.reversed())
         VStack(alignment: .leading, spacing: 0) {
             Picker("Show By", selection: $listing) {
                 ForEach(LayerListing.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
@@ -67,7 +70,25 @@ struct LayerList: View {
             } else {
                 rows(sections)
             }
+            // Under the rows, which would otherwise move away from the pointer that has just hidden one.
+            if !hidden.isEmpty { hiddenNotice(hidden) }
         }
+    }
+
+    /// Says that something is missing on the screen only, and brings it back.
+    private func hiddenNotice(_ hidden: [Layer]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label("Hidden on this screen only. The file and prints still have it.", systemImage: "eye.slash")
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Show All") {
+                model.setHidden(false, hidden)
+                afterPress()
+            }
+            .controlSize(.small)
+        }
+        .font(.caption)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
     }
 
     private func sections(of layers: [Layer]) -> [Section] {
@@ -94,6 +115,13 @@ struct LayerList: View {
                 HStack(spacing: 4) {
                     heading(LocalizedStringKey(section.heading), systemImage: section.systemImage)
                     Spacer(minLength: 0)
+                    // Seen also while the rows are folded away.
+                    if section.layers.contains(where: \.annotation.isHiddenHere) {
+                        Image(systemName: "eye.slash")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel(Text("Hidden on This Screen"))
+                    }
                     Image(systemName: "chevron.right")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(.secondary)
@@ -111,7 +139,7 @@ struct LayerList: View {
                         if listing == .stackingOrder, let places = model.placesForLayer(layer) {
                             movable(layer, places)
                         } else {
-                            LayerRow(layer: layer, model: model, afterPress: afterPress)
+                            LayerRow(layer: layer, model: model, afterPress: afterPress) {}
                         }
                     }
                     .overlay(alignment: .top) { dropLine(at: layer, in: section) }
@@ -137,7 +165,13 @@ struct LayerList: View {
         func button(_ title: LocalizedStringKey, to place: Int) -> some View {
             Button(title) { move(to: place) }.disabled(place == places.now || !places.allowed.contains(place))
         }
-        return LayerRow(layer: layer, model: model, afterPress: afterPress)
+        return LayerRow(layer: layer, model: model, afterPress: afterPress) {
+            button("Bring to Front", to: places.allowed.upperBound)
+            button("Bring Forward", to: places.now + 1)
+            button("Send Backward", to: places.now - 1)
+            button("Send to Back", to: places.allowed.lowerBound)
+            Divider()
+        }
             .opacity(drag?.id == layer.id ? 0.5 : 1)
             // Ahead of the row's button, which takes what is no drag.
             .highPriorityGesture(DragGesture(minimumDistance: 4)
@@ -146,12 +180,6 @@ struct LayerList: View {
                     drag = nil
                     move(to: place(draggedBy: $0.translation.height, from: places))
                 })
-            .contextMenu {
-                button("Bring to Front", to: places.allowed.upperBound)
-                button("Bring Forward", to: places.now + 1)
-                button("Send Backward", to: places.now - 1)
-                button("Send to Back", to: places.allowed.lowerBound)
-            }
     }
 
     /// The place of a layer dragged this far down; the rows are all of one height, the topmost first.
@@ -194,15 +222,25 @@ private struct DropLine: View {
     }
 }
 
-/// A layer, with marks for what the file says of it, and the button that shows its details.
-private struct LayerRow: View {
+/// A layer: the eye that hides it on this screen, its title with marks for what the file says of it, the lock for
+/// this screen and the button that shows its details. The context menu has all of that, after `moves`.
+private struct LayerRow<Moves: View>: View {
     let layer: Layer
     let model: ViewerModel
     let afterPress: @MainActor () -> Void
+    @ViewBuilder let moves: Moves
     @State private var isShowingDetails = false
+    @State private var isHovering = false
+
+    private var annotation: PDFAnnotation { layer.annotation }
 
     var body: some View {
+        // The annotation is the same one after it was hidden, locked or renamed, so nothing else tells of it.
+        let _ = model.revision
+        let _ = model.layerStateCount
         HStack(spacing: 0) {
+            // The titles stay in line where there is no eye.
+            Group { if layer.canBeHiddenHere { eye } }.frame(width: 20, height: 24)
             Button {
                 model.chooseLayer(layer)
                 afterPress()
@@ -210,26 +248,67 @@ private struct LayerRow: View {
                 HStack(spacing: 4) {
                     Label(layer.title, systemImage: layer.item.systemImage)
                     Spacer(minLength: 0)
-                    if layer.annotation.isHiddenInFile { mark("eye.slash", "Hidden in the File") }
-                    if layer.annotation.isLockedInFile { mark("lock.fill", "Locked in the File") }
+                    if annotation.isHiddenInFile { mark("eye.slash", "Hidden in the File") }
+                    if annotation.isLockedInFile { mark("lock.fill", "Locked in the File") }
                 }
             }
-            .buttonStyle(PanelRowStyle(isOn: model.selectedAnnotation?.annotation === layer.annotation))
+            .buttonStyle(PanelRowStyle(isOn: model.selectedAnnotation?.annotation === annotation))
             .disabled(!model.canChooseLayer(layer))
             .help(Text(verbatim: layer.title))
-            Button { isShowingDetails = true } label: {
-                Image(systemName: "info.circle")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 20, height: 24)
-                    .contentShape(Rectangle())
+            if layer.canBeLockedHere, annotation.isLockedHere || isHovering {
+                iconButton(annotation.isLockedHere ? "lock" : "lock.open", annotation.isLockedHere ? Self.unlock : Self.lock, toggleLock)
             }
-            .buttonStyle(.plain)
-            .help(Text("Show Details"))
-            .accessibilityLabel(Text("Show Details") + Text(verbatim: ": \(layer.title)"))
-            .popover(isPresented: $isShowingDetails, arrowEdge: .leading) { LayerDetails(layer: layer) }
-            .onChange(of: isShowingDetails) { _, isShown in if !isShown { afterPress() } }
+            iconButton("info.circle", "Show Details") { isShowingDetails = true }
+                .popover(isPresented: $isShowingDetails, arrowEdge: .leading) { LayerDetails(layer: layer, model: model) }
+                .onChange(of: isShowingDetails) { _, isShown in if !isShown { afterPress() } }
         }
-        .padding(.leading, 14)
+        .contentShape(Rectangle())
+        .onHover { isHovering = $0 }
+        .contextMenu {
+            moves
+            Button("Rename…") { isShowingDetails = true }.disabled(!model.canRename(layer))
+            if layer.canBeHiddenHere { Button(annotation.isHiddenHere ? Self.show : Self.hide, action: toggleHidden) }
+            if layer.canBeLockedHere { Button(annotation.isLockedHere ? Self.unlock : Self.lock, action: toggleLock) }
+            if annotation.isLockedInFile, layer.isChangedHere {
+                Button("Unlock in the File") {
+                    model.unlockInFile(layer)
+                    afterPress()
+                }
+                .disabled(!model.canUnlockInFile(annotation))
+            }
+        }
+    }
+
+    private static var hide: LocalizedStringKey { "Hide on This Screen" }
+    private static var show: LocalizedStringKey { "Show on This Screen" }
+    private static var lock: LocalizedStringKey { "Lock on This Screen" }
+    private static var unlock: LocalizedStringKey { "Unlock on This Screen" }
+
+    private var eye: some View {
+        iconButton(annotation.isHiddenHere ? "eye.slash" : "eye", annotation.isHiddenHere ? Self.show : Self.hide, toggleHidden)
+    }
+
+    private func toggleHidden() {
+        model.setHidden(!annotation.isHiddenHere, [layer])
+        afterPress()
+    }
+
+    private func toggleLock() {
+        model.setLockedHere(!annotation.isLockedHere, layer)
+        afterPress()
+    }
+
+    private func iconButton(_ systemImage: String, _ name: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(width: 20, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(Text(name))
+        .accessibilityLabel(Text(name) + Text(verbatim: ": \(layer.title)"))
     }
 
     private func mark(_ systemImage: String, _ name: LocalizedStringKey) -> some View {
@@ -240,12 +319,41 @@ private struct LayerRow: View {
     }
 }
 
-/// What the file says of a layer. Nothing is guessed: what is not in the file is left out.
+/// The name of a layer, which can be changed here, and what the file says of it. Nothing is guessed: what is not in
+/// the file is left out.
 private struct LayerDetails: View {
     let layer: Layer
+    let model: ViewerModel
+    @State private var name: String
+    /// The name given last, so that closing the popover does not give it again after Undo.
+    @State private var givenName: String
+
+    init(layer: Layer, model: ViewerModel) {
+        self.layer = layer
+        self.model = model
+        _name = State(initialValue: layer.annotation.layerName ?? "")
+        _givenName = State(initialValue: layer.annotation.layerName ?? "")
+    }
+
+    private func rename() {
+        guard name != givenName else { return }
+        givenName = name
+        model.rename(layer, to: name)
+    }
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
+            if model.canRename(layer) {
+                GridRow {
+                    Text("Name").foregroundStyle(.secondary).fixedSize().gridColumnAlignment(.trailing)
+                    TextField("Name", text: $name, prompt: Text(verbatim: layer.kindName))
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(rename)
+                }
+            } else if let name = layer.annotation.layerName {
+                line("Name", name)
+            }
             line("Kind", layer.kindName)
             if let name = layer.annotation.fieldName, !name.isEmpty, layer.annotation.type == "Widget" { line("Field Name", name) }
             line("In the File", layer.formInFile)
@@ -262,13 +370,16 @@ private struct LayerDetails: View {
         }
         .font(.callout)
         .textSelection(.enabled)
-        .frame(maxWidth: 260, alignment: .leading)
+        .frame(maxWidth: 280, alignment: .leading)
         .padding(12)
+        // A name typed counts also when the popover is closed without Return.
+        .onDisappear(perform: rename)
     }
 
     private func line(_ name: LocalizedStringKey, _ value: String) -> some View {
         GridRow {
-            Text(name).foregroundStyle(.secondary).gridColumnAlignment(.trailing)
+            // Whole, whatever room the field for the name would take.
+            Text(name).foregroundStyle(.secondary).fixedSize().gridColumnAlignment(.trailing)
             Text(verbatim: value)
         }
         .accessibilityElement(children: .combine)

@@ -294,6 +294,8 @@ extension ViewerModel {
         // A comment written on it stays with it. A sticky note's text is part of its look instead.
         if FillInStamp.stickyNote(of: redrawn) == nil { redrawn.contents = annotation.contents }
         redrawn.userName = annotation.userName
+        // An object has its name in its description, which it was drawn from.
+        if !redrawn.isPageObject { redrawn.layerName = annotation.layerName }
         return (old: PlacedAnnotation(annotation: annotation, page: page),
                 new: PlacedAnnotation(annotation: redrawn, page: page))
     }

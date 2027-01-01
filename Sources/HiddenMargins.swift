@@ -165,17 +165,11 @@ final class MarginHidingDocument: PDFDocument {
 
 /// Whether the current thread is to get the pages' own boxes; see MarginHidingPage.
 private enum TrueBoxes {
-    private static let key = "KaruwazaPDF.TrueBoxes"
+    private static let flag = ThreadFlag(key: "KaruwazaPDF.TrueBoxes")
 
-    static var areAsked: Bool { Thread.current.threadDictionary[key] != nil }
+    static var areAsked: Bool { flag.isSet }
 
-    static func asked<Result>(_ body: () -> Result) -> Result {
-        // Writing a document may copy pages, so only the outermost call ends it.
-        guard !areAsked else { return body() }
-        Thread.current.threadDictionary[key] = true
-        defer { Thread.current.threadDictionary.removeObject(forKey: key) }
-        return body()
-    }
+    static func asked<Result>(_ body: () -> Result) -> Result { flag.set(during: body) }
 }
 
 extension PDFPage {

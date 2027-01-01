@@ -54,4 +54,8 @@ A stamp another app put on a page is listed as "Stamp" too. A signature, mark or
 | Bring to Front, Bring Forward, Send Backward, Send to Back | 最前面へ移動, 前面へ移動, 背面へ移動, 最背面へ移動 | `moveLayer(_:toPlace:)`, `StackingOrder` |
 | Digital Signatures | 電子署名 | `Layer.Group.digitalSignatures`: signature fields that have been signed. A Signature (サイン) is a picture |
 | Objects | オブジェクト | `PageObject`: what the vertical toolbar draws |
+| Hide on This Screen, Show on This Screen | この画面で隠す, この画面で表示 | `setHidden(_:_:)`, `isHiddenHere` |
+| Lock on This Screen, Unlock on This Screen | この画面でロック, この画面のロックを解除 | `setLockedHere(_:_:)`, `isLockedHere` |
+| Unlock in the File | ファイルのロックを解除 | `unlockInFile(_:)`, `AnnotationEdit.setFlags` |
+| Rename…, Name | 名称変更…, 名前 | `rename(_:to:)`, `layerName` |
 | Locked, Hidden in the File, Printed | ロック, ファイルで非表示, 印刷 | `isLockedInFile`, `isHiddenInFile`, `isPrintedFromFile`: what the file says, not a setting of the app |
