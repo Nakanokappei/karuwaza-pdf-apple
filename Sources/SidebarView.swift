@@ -73,11 +73,13 @@ struct SidebarPanelContent: View {
     }
 }
 
-/// A list on the Mac looks as in a sidebar, which the panels are not to the system.
+/// A list on the Mac lies on the panel's own background. It is not in the system's sidebar style, whose rows
+/// are dimmed in a window without the keys: with one panel floating, the others looked as if they could not
+/// be used.
 private struct SidebarListLook: ViewModifier {
     func body(content: Content) -> some View {
         #if os(macOS)
-        content.listStyle(.sidebar).scrollContentBackground(.hidden)
+        content.listStyle(.inset).scrollContentBackground(.hidden)
         #else
         content
         #endif

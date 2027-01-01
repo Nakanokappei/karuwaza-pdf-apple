@@ -281,6 +281,9 @@ class FloatingPanel: NSPanel {
     init<Content: View>(_ content: Content, title: String) {
         super.init(contentRect: CGRect(x: 0, y: 0, width: AnnotationDock.width, height: 30),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        // Before there is any content, which asks for the undo manager: a window whose delegate gives none then
+        // makes an empty one, and keeps to it.
+        if let ownDelegate = self as? NSWindowDelegate { delegate = ownDelegate }
         isFloatingPanel = true
         // A click leaves the keys with the document. Only the keyboard's own way to it (⌃F6) or a text
         // field makes it the key window; `returnKeysToPages` gives the keys back from there.

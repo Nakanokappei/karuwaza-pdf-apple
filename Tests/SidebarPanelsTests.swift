@@ -249,6 +249,42 @@ final class SidebarPanelsTests: AnnotationPanelTestCase {
         XCTAssertNil(shown, "a closed document's model is let go")
     }
 
+    /// Edit > Undo, with the keys in a floating panel, is that of the document shown, also after another one
+    /// has come to the front.
+    func testUndoInAFloatingPanelIsTheDocuments() throws {
+        let (panels, keyDocument) = try makePanels()
+        let (first, second) = (model(mode: .editing), model(mode: .editing))
+        for model in [first, second] {
+            // The last page cannot be deleted.
+            model.document.insert(PDFPage(), at: model.pageCount)
+            model.undoManager = UndoManager()
+            // Steps are made here, outside an event.
+            model.undoManager?.groupsByEvent = false
+        }
+        func deletePage(of model: ViewerModel) {
+            model.undoManager?.beginUndoGrouping()
+            model.deletePages(at: [0])
+            model.undoManager?.endUndoGrouping()
+        }
+        keyDocument.model = first
+        panels.float(.thumbnails, from: SidebarGroupArea())
+        wait { panels.windows.count == 1 }
+        let panel = try XCTUnwrap(panels.windows.values.first)
+        let undo = NSMenuItem(title: "", action: Selector(("undo:")), keyEquivalent: "")
+        XCTAssertFalse(panel.validateMenuItem(undo))
+
+        for model in [first, second] {
+            keyDocument.model = model
+            wait { panel.model === model }
+            let count = model.pageCount
+            deletePage(of: model)
+            XCTAssertEqual(model.pageCount, count - 1)
+            XCTAssertTrue(panel.validateMenuItem(undo))
+            XCTAssertTrue(panel.tryToPerform(Selector(("undo:")), with: nil))
+            XCTAssertEqual(model.pageCount, count)
+        }
+    }
+
     func testThePagesKeepTheirRoom() throws {
         let (panels, _) = try makePanels()
         panels.setWidth(600, of: .left)

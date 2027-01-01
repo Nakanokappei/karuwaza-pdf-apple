@@ -169,41 +169,49 @@ struct SidebarGroupHeading: View {
     var body: some View {
         // The buttons are for the panel in front, as its name is the one seen.
         PanelHeading(model: model, name: group.front.localizedName, close: { panels.close([group.front]) }) {
-            // Icons where the column is too narrow for the names.
+            // Smaller names where the column is narrow, as all three are at the width it starts with, and
+            // icons where those do not fit either.
             ViewThatFits(in: .horizontal) {
-                tabs(hasNames: true)
-                tabs(hasNames: false)
+                tabs(.names)
+                tabs(.smallNames)
+                tabs(.icons)
             }
+            // Or the room beside the tabs, which takes any width, gets half of it.
+            .layoutPriority(1)
             Color.clear
-                .frame(minWidth: 10, maxWidth: .infinity)
+                .frame(minWidth: 6, maxWidth: .infinity)
                 .overlay { PanelHeadingDragArea(click: model.returnKeysToPages) { drag(group.panels, $0, $1) } }
                 .help(Text("Drag to move the panels"))
                 .accessibilityHidden(true)
         } options: {
             moves
         }
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 4)
         .frame(height: Self.height)
     }
 
-    private func tabs(hasNames: Bool) -> some View {
-        HStack(spacing: 2) {
-            ForEach(group.panels) { panel in tab(panel, hasName: hasNames) }
+    private enum TabLook { case names, smallNames, icons }
+
+    private func tabs(_ look: TabLook) -> some View {
+        HStack(spacing: look == .smallNames ? 0 : 2) {
+            ForEach(group.panels) { panel in tab(panel, look) }
         }
     }
 
-    private func tab(_ panel: SidebarPanel, hasName: Bool) -> some View {
+    private func tab(_ panel: SidebarPanel, _ look: TabLook) -> some View {
         let isFront = panel == group.front
         return Button { choose(panel) } label: {
             Group {
-                if hasName {
-                    Text(panel.title).font(.subheadline.weight(isFront ? .semibold : .regular)).fixedSize()
-                } else {
+                if look == .icons {
                     Image(systemName: panel.systemImage)
+                } else {
+                    Text(panel.title)
+                        .font((look == .names ? Font.subheadline : .caption).weight(isFront ? .semibold : .regular))
+                        .fixedSize()
                 }
             }
             .foregroundStyle(isFront ? .primary : .secondary)
-            .padding(.horizontal, 6)
+            .padding(.horizontal, look == .smallNames ? 4 : 6)
             .frame(height: 22)
             .background(isFront ? Color.primary.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 5))
             .contentShape(Rectangle())
