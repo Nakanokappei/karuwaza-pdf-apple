@@ -12,49 +12,46 @@ enum AppendedPages {
         let page: PDFPage
         /// Its place in the file, or that of the page it stands for; nil for an inserted one.
         let placeInFile: Int?
-        /// True when it was drawn again and stands for a page in the file.
-        let isDrawnAgain: Bool
+        /// The page it stands for when it was drawn again, and otherwise itself.
+        let original: PDFPage
+        /// The annotations an inserted page brings from its file. Nil where all of them are added one by one.
+        var annotationsBrought: [InsertedPage.Annotation]?
+
+        var isDrawnAgain: Bool { page !== original }
     }
 
     /// What a page takes from the nodes of the page tree above it when it does not say it itself.
     private static let inheritedKeys = ["Resources", "MediaBox", "CropBox", "Rotate"]
 
-    /// Adds the changes, and returns the reference of each page of the document in the file. `now` is what PDFKit
-    /// writes for the document, needed for pages that were inserted or drawn again. Nil when they cannot be added.
-    static func add(_ pages: [Page], original: PDFDocument, from now: PDFDocument?, with copier: inout ObjectCopier?,
-                    to save: inout AppendedSave) -> [PDFStructure.Reference]? {
+    /// Adds the changes, and returns the reference of each page of the document in the file. What is on a page that was
+    /// inserted or drawn again is copied out of the PDF it comes from (PageSource.swift). Nil when they cannot be added.
+    static func add(_ pages: [Page], original: PDFDocument, to save: inout AppendedSave) -> [PDFStructure.Reference]? {
         guard let inFile = save.file.pages(), inFile.count == original.pageCount,
               Set(pages.compactMap(\.placeInFile)) == Set(inFile.indices), pages.compactMap(\.placeInFile).count == inFile.count else { return nil }
         // Every page gets its reference first, as what is on them may lead to another.
         let references = pages.map { page in page.placeInFile.map { inFile[$0] } ?? save.newReference() }
-        let writtenPages = copier?.source.pages() ?? []
-        if copier != nil {
-            guard writtenPages.count == pages.count else { return nil }
-            for (written, reference) in zip(writtenPages, references) { copier?.copies[written] = reference }
+        var copiers = InsertedPage.Copiers()
+        for (page, reference) in zip(pages, references) where page.placeInFile == nil {
+            if let source = page.original.source { copiers.willCopy(source, to: reference) }
         }
 
         for (index, page) in pages.enumerated() {
+            let drawing = page.isDrawnAgain ? page.page.source : nil
+            guard !page.isDrawnAgain || drawing != nil else { return nil }
             guard let place = page.placeInFile else {
-                guard var source = copier, let written = source.source.dictionary(of: writtenPages[index]),
-                      !page.page.annotations.contains(where: { $0.type == "Widget" }) else { return nil }
-                var result = PDFRawDictionary()
-                for (key, writtenKey, value) in written.entries where key != "Parent" {
-                    guard let value = source.copy(value, to: &save) else { return nil }
-                    result.append(key: key, writtenKey: writtenKey, value: value)
-                }
-                copier = source
-                guard save.set(references[index], to: result.written) else { return nil }
+                // The form they belong to stays behind.
+                guard !page.page.annotations.contains(where: { $0.type == "Widget" }),
+                      InsertedPage(page: page.page, origin: page.original, annotations: page.annotationsBrought ?? [])
+                        .add(as: references[index], drawing: drawing, with: &copiers, to: &save) else { return nil }
                 continue
             }
             guard let before = original.page(at: place), var result = save.dictionary(of: references[index]) else { return nil }
             var isChanged = false
-            if page.isDrawnAgain {
+            if let drawing {
                 // What is on the page counts from the same corner as before.
-                guard let written = now?.page(at: index), var source = copier,
-                      haveSameBoxes(page.page, before),
-                      setContent(of: &result, to: writtenPages[index], box: written.bounds(for: .mediaBox),
-                                 corner: before.bounds(for: .mediaBox).origin, with: &source, &save) else { return nil }
-                copier = source
+                guard haveSameBoxes(page.page, before), copiers.setContent(of: &result, to: drawing, &save) else { return nil }
+                // A picture of the page as it was, and where its old drawing had its parts in the document's structure.
+                result.remove(["Thumb", "StructParents"])
                 isChanged = true
             }
             if page.page.rotation != before.rotation {
@@ -78,42 +75,6 @@ enum AppendedPages {
             let (a, b) = (page.bounds(for: box), other.bounds(for: box))
             return [a.minX - b.minX, a.minY - b.minY, a.width - b.width, a.height - b.height].allSatisfy { abs($0) < 0.01 }
         }
-    }
-
-    /// Gives a page the drawing PDFKit wrote for it. PDFKit puts the corner of the page at zero, so where that is
-    /// elsewhere in the file, the drawing goes into a form that is moved there with all it holds.
-    private static func setContent(of page: inout PDFRawDictionary, to written: PDFStructure.Reference, box: CGRect, corner: CGPoint,
-                                   with copier: inout ObjectCopier, _ save: inout AppendedSave) -> Bool {
-        guard let new = copier.source.dictionary(of: written), let drawing = new.reference("Contents"),
-              let resources = copier.copy(new["Resources"] ?? Data("<< >>".utf8), to: &save) else { return false }
-        let offset = CGPoint(x: corner.x - box.minX, y: corner.y - box.minY)
-        if offset == .zero {
-            guard let content = copier.copy(drawing.written, to: &save) else { return false }
-            page.set("Contents", to: content)
-            page.set("Resources", to: resources)
-        } else {
-            guard let object = copier.source.object(drawing), let stream = object.stream,
-                  var form = PDFRawDictionary(object.value) else { return false }
-            let formReference = save.newReference(), content = save.newReference()
-            form.set("Type", to: Data("/XObject".utf8))
-            form.set("Subtype", to: Data("/Form".utf8))
-            form.set("BBox", to: Data("[\([box.minX, box.minY, box.maxX, box.maxY].map(PDFScanner.number).joined(separator: " "))]".utf8))
-            form.set("Resources", to: resources)
-            let placing = "q 1 0 0 1 \(PDFScanner.number(offset.x)) \(PDFScanner.number(offset.y)) cm /Page Do Q"
-            guard save.set(formReference, to: form.written, stream: stream),
-                  save.set(content, to: Data("<< >>".utf8), stream: Data(placing.utf8)) else { return false }
-            page.set("Contents", to: content.written)
-            page.set("Resources", to: Data("<< /XObject << /Page ".utf8) + formReference.written + Data(" >> >>".utf8))
-        }
-        if let group = new["Group"] {
-            guard let group = copier.copy(group, to: &save) else { return false }
-            page.set("Group", to: group)
-        } else {
-            page.remove(["Group"])
-        }
-        // A picture of the page as it was, and where its old drawing had its parts in the document's structure.
-        page.remove(["Thumb", "StructParents"])
-        return true
     }
 
     /// Whether the written document has as many pages, of the same size and turned alike.

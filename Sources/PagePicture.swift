@@ -101,9 +101,11 @@ final class NewPDF {
     /// pages may be in a document or on the undo stack (see PageRedraw.Result). Nil when
     /// nothing was drawn or PDFKit does not read back every page.
     func finish() -> (pages: [PDFPage], holder: PDFDocument)? {
-        guard drawnPages > 0, let holder = PDFDocument(data: finishedContents()), holder.pageCount == drawnPages
-        else { return nil }
-        let pages = (0..<drawnPages).compactMap { holder.page(at: $0) }
+        guard drawnPages > 0 else { return nil }
+        let contents = finishedContents()
+        guard let holder = PDFDocument(data: contents), holder.pageCount == drawnPages else { return nil }
+        let pages = (0..<drawnPages).compactMap { holder.page(at: $0) }, file = PageSourceFile(contents, isDrawnHere: true)
+        for (place, page) in pages.enumerated() { page.source = PageSource(file: file, place: place) }
         return pages.count == drawnPages ? (pages, holder) : nil
     }
 }

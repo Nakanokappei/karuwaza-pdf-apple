@@ -4,22 +4,21 @@ import PDFKit
 
 /// What was done to the annotations of one page since the file was read.
 struct PageAnnotationChanges {
-    /// The number of the page in the document as it is now, and in the file.
+    /// The number of the page in the document as it is now.
     let pageIndex: Int
-    let placeInFile: Int
-    /// The corner of the page's media box in the file.
-    let corner: CGPoint
-    /// The annotations the page has now: the place each had in the file, or nil for one that was added.
+    /// The annotations the page has now, and the place each had in the file, or nil for one that was added. On an
+    /// inserted page, those that came with it count as being in the file.
+    let annotations: [PDFAnnotation]
     let now: [Int?]
     /// The places in the file of those changed where they are, and of those taken off the page.
     let changed: Set<Int>
     let removed: Set<Int>
+    /// The annotations as they were read, by their places in the file.
+    let before: [PDFAnnotation]
     /// The kind and the text of the annotations the page has now, to compare with what was written.
     let kinds: [String]
     let contents: [String]
-    /// Where in this list the pop-up of each annotation is, if it is on the page. What PDFKit writes does not
-    /// tell: it links notes and pop-ups to copies of each other that are on no page, and such a copy would
-    /// keep the text when that is changed.
+    /// Where in this list the pop-up of each annotation is, if it is on the page.
     let popups: [Int?]
     /// The look each annotation the page has now gets in the file.
     let looks: [Look]
@@ -28,24 +27,25 @@ struct PageAnnotationChanges {
         /// The one it has in the file, or none if it has none there.
         case asInFile
         case drawn(AnnotationLook)
-        /// The one an added annotation was made with here.
+        /// The one an added annotation was made with here, or one drawn by PDFKit: of an annotation neither this app
+        /// nor AnnotationLook draws, such as a text box of another app in another color, or one from another file.
         case brought(QuartzLook)
-        /// As PDFKit writes it: for what neither draws, such as a text box of another app in another color, and
-        /// for a look from another file.
-        case fromPDFKit
 
         /// The look of `annotation`. `before` is the annotation as it was read, if the file has it.
         init(of annotation: PDFAnnotation, before: PDFAnnotation?) {
-            if before == nil, annotation.hasAppearanceStream, let look = annotation.quartzLook { self = .brought(look); return }
-            guard let look = AnnotationLook(of: annotation) else { self = .fromPDFKit; return }
-            // PDFKit drops the look that came with the file once the color or the size is changed, and shows
-            // the annotation as it draws it itself.
             if annotation.hasAppearanceStream {
-                self = before == nil ? .fromPDFKit : .asInFile
-            } else if let before, !before.hasAppearanceStream, AnnotationLook(of: before)?.isAlike(look) == true {
-                self = .asInFile
+                // PDFKit drops the look that came with the file once the color or the size is changed, and shows
+                // the annotation as it draws it itself.
+                self = before != nil ? .asInFile : (annotation.quartzLook ?? QuartzLook(of: annotation)).map(Self.brought) ?? .asInFile
+                return
+            }
+            let hadNone = before.map { !$0.hasAppearanceStream } ?? false
+            if let look = AnnotationLook(of: annotation) {
+                self = hadNone && before.flatMap(AnnotationLook.init(of:))?.isAlike(look) == true ? .asInFile : .drawn(look)
+            } else if let look = QuartzLook(of: annotation) {
+                self = hadNone && before.map({ look.isLook(of: $0, movedTo: annotation.bounds.origin) }) == true ? .asInFile : .brought(look)
             } else {
-                self = .drawn(look)
+                self = .asInFile
             }
         }
     }
@@ -88,98 +88,45 @@ struct PageAnnotationChanges {
     }
 }
 
-/// Takes added and changed annotations out of a PDF that PDFKit wrote and adds them to the file. The looks of
-/// those without text are written here (AnnotationLook.swift), and those drawn with Core Graphics come with the
-/// annotation (QuartzLook.swift); the others get the look PDFKit draws as it writes them.
+/// Adds added and changed annotations to the file. Their entries are made from what PDFKit tells of them
+/// (AnnotationEntries.swift), and their looks are written here (AnnotationLook.swift) or taken from Quartz (QuartzLook.swift).
 ///
 /// A changed annotation keeps its object in the file, with every entry PDFKit does not know (who it
-/// answers, its name). Only the entries are taken over that PDFKit writes differently for the annotation
-/// as it was read and as it is now.
+/// answers, its name). Only the entries are written that are different for the annotation as it was read and as it is now.
 enum AppendedAnnotations {
-    /// Entries that lead from one annotation to another, or to the page. The file has its own.
-    private static let links: Set<String> = ["P", "Popup", "Parent", "IRT"]
-    /// The entries whose coordinates PDFKit moves when it writes a page. It puts the corner of every media
-    /// box at zero, and leaves the coordinates of the other entries (an ink's strokes) as they were.
-    private static let movedEntries: Set<String> = ["Rect", "QuadPoints", "L"]
+    /// Where a link leads is never changed here, and the file may say it in other words, such as by a name.
+    private static let neverChanged: Set<String> = ["Dest", "A"]
 
-    /// A page in a file that PDFKit wrote.
-    struct WrittenPage {
-        let structure: PDFStructure
-        let page: PDFStructure.Reference
-    }
-
-    /// Adds the changes. `now` is what PDFKit writes for the document as it is; `before`, by page index, what it
-    /// writes for the pages as they were read where annotations were changed in place. `pages` are the pages in the
-    /// file, in the order of the document. False when an annotation cannot be found again in one of the files.
-    static func add(_ changes: [PageAnnotationChanges], from now: (structure: PDFStructure, document: PDFDocument),
-                    before: [Int: WrittenPage], pages: [PDFStructure.Reference], with copier: inout ObjectCopier, to save: inout AppendedSave) -> Bool {
-        guard let nowPages = now.structure.pages(), pages.count == nowPages.count,
-              pages.count == now.document.pageCount else { return false }
-
-        // First every annotation of these pages gets its reference, as they may lead to each other.
-        var pagesToWrite: [(change: PageAnnotationChanges, page: PDFRawDictionary, inFile: [Data], now: [Data], references: [Int: PDFStructure.Reference])] = []
-        for change in changes {
-            let index = change.pageIndex
-            guard let page = save.dictionary(of: pages[index]), let inFile = annotations(of: page, in: save.file),
-                  let nowPage = now.structure.dictionary(of: nowPages[index]),
-                  let nowAnnotations = annotations(of: nowPage, in: now.structure), nowAnnotations.count == change.now.count,
-                  change.now.compactMap({ $0 }).allSatisfy({ $0 < inFile.count }),
-                  inFile.count == change.now.compactMap({ $0 }).count + change.removed.count else { return false }
-            var references: [Int: PDFStructure.Reference] = [:]
-            for (place, annotation) in nowAnnotations.enumerated() {
-                // An annotation written into the page itself gets an object of its own when it changes.
-                let known = change.now[place].flatMap { PDFStructure.Reference(inFile[$0]) }
-                let isWritten = change.now[place].map(change.changed.contains) ?? true
-                guard let reference = known ?? (isWritten ? save.newReference() : nil) else { continue }
-                references[place] = reference
-                if let source = PDFStructure.Reference(annotation) { copier.copies[source] = reference }
-            }
-            pagesToWrite.append((change, page, inFile, nowAnnotations, references))
-        }
-
+    /// Adds the changes. `pages` are the pages in the file, in the order of the document, and `leading` tells how a place
+    /// in the document is written. False when an annotation cannot be found again in the file.
+    static func add(_ changes: [PageAnnotationChanges], pages: [PDFStructure.Reference], leading: (PDFDestination) -> Data?, to save: inout AppendedSave) -> Bool {
         // What the looks of added annotations have in common.
         var parts: [Data: PDFStructure.Reference] = [:]
-        let nowSpelling = Spelling(now.structure)
-        for (change, page, inFile, nowAnnotations, references) in pagesToWrite {
+        for change in changes {
             let index = change.pageIndex
-            guard let nowCorner = now.document.page(at: index)?.bounds(for: .mediaBox).origin else { return false }
-            let offset = CGPoint(x: change.corner.x - nowCorner.x, y: change.corner.y - nowCorner.y)
-            var beforeAnnotations: [PDFRawDictionary?] = [], beforeSpelling = nowSpelling
-            if !change.changed.isEmpty {
-                guard let before = before[index], let page = before.structure.dictionary(of: before.page),
-                      let list = annotations(of: page, in: before.structure), list.count == inFile.count else { return false }
-                beforeAnnotations = list.map { before.structure.resolved($0).flatMap(PDFRawDictionary.init) }
-                beforeSpelling = Spelling(before.structure)
-            }
-
-            /// An entry of an annotation as the file is to have it.
-            func entry(_ key: String, _ value: Data) -> Data? {
-                guard let copied = copier.copy(value, to: &save) else { return nil }
-                return movedEntries.contains(key) ? moved(copied, by: offset) : copied
+            guard let page = save.dictionary(of: pages[index]), let inFile = annotations(of: page, in: save),
+                  change.now.compactMap({ $0 }).allSatisfy({ $0 < inFile.count }), inFile.count == change.before.count,
+                  inFile.count == change.now.compactMap({ $0 }).count + change.removed.count else { return false }
+            // First every annotation of the page gets its reference, as they may lead to each other.
+            var references: [Int: PDFStructure.Reference] = [:]
+            for (place, placeInFile) in change.now.enumerated() {
+                // An annotation written into the page itself gets an object of its own when it changes.
+                let isWritten = placeInFile.map(change.changed.contains) ?? true
+                references[place] = placeInFile.flatMap { PDFStructure.Reference(inFile[$0]) } ?? (isWritten ? save.newReference() : nil)
             }
 
             let removed = Set(change.removed.compactMap { PDFStructure.Reference(inFile[$0]) })
             let onPage = Set(inFile.compactMap(PDFStructure.Reference.init))
             var written = inFile
-            for (place, value) in nowAnnotations.enumerated() {
-                guard let annotation = now.structure.resolved(value).flatMap(PDFRawDictionary.init) else { return false }
+            for (place, annotation) in change.annotations.enumerated() {
                 guard let placeInFile = change.now[place] else {
-                    guard let reference = references[place], let kind = annotation.name("Subtype"), kind == change.kinds[place],
-                          kind != "Widget" else { return false }
+                    guard let reference = references[place], change.kinds[place] != "Widget" else { return false }
                     var result = PDFRawDictionary()
-                    var left = links
+                    for (key, value) in AnnotationEntries(of: annotation, leading: leading).values { result.append(key: key, writtenKey: AnnotationEntries.name(key), value: value) }
                     switch change.looks[place] {
-                    case let .drawn(look):
-                        guard add(look, to: &result, in: &save) else { return false }
-                        left.insert("AP")
-                    case let .brought(look):
-                        guard look.add(to: &result, sharing: &parts, in: &save) else { return false }
-                        left.insert("AP")
-                    case .asInFile, .fromPDFKit: break
-                    }
-                    for (key, writtenKey, value) in annotation.entries where !left.contains(key) {
-                        guard let value = entry(key, value) else { return false }
-                        result.append(key: key, writtenKey: writtenKey, value: value)
+                    case let .drawn(look): guard add(look, to: &result, in: &save) else { return false }
+                    case let .brought(look): guard look.add(to: &result, sharing: &parts, in: &save) else { return false }
+                    case .asInFile: break
                     }
                     result.set("P", to: pages[index].written)
                     if let popup = change.popups[place].flatMap({ references[$0] }) { result.set("Popup", to: popup.written) }
@@ -189,37 +136,27 @@ enum AppendedAnnotations {
                     continue
                 }
 
-                guard var result = save.file.resolved(inFile[placeInFile]).flatMap(PDFRawDictionary.init) else { return false }
+                guard var result = save.resolved(inFile[placeInFile]).flatMap(PDFRawDictionary.init) else { return false }
                 var isChanged = false
                 if change.changed.contains(placeInFile) {
-                    guard let old = beforeAnnotations[placeInFile],
-                          let kind = result.name("Subtype"), kind == change.kinds[place], kind == annotation.name("Subtype"),
-                          kind == old.name("Subtype") else { return false }
-                    var keys: Set<String> = [], compared = Set((annotation.entries + old.entries).map(\.key)).subtracting(links)
-                    var newLook: AnnotationLook?
-                    switch change.looks[place] {
-                    case .asInFile: compared.remove("AP")
-                    case let .drawn(look):
-                        compared.remove("AP")
-                        if !has(look, result, in: save.file) { newLook = look }
-                    // Only an added annotation brings one.
-                    case .brought, .fromPDFKit: break
-                    }
-                    for key in compared {
-                        // What cannot be compared must not pass for unchanged.
-                        guard let isAlike = nowSpelling.isAlike(annotation[key], beforeSpelling, old[key]) else { return false }
-                        if !isAlike { keys.insert(key) }
+                    guard let kind = result.name("Subtype"), kind == change.kinds[place], kind == change.before[placeInFile].type else { return false }
+                    let new = AnnotationEntries(of: annotation), old = AnnotationEntries(of: change.before[placeInFile])
+                    let keys = Set((new.values + old.values).map(\.key)).subtracting(neverChanged).filter { new[$0] != old[$0] }
+                    let isDrawnAnew = switch change.looks[place] {
+                    case .asInFile: false
+                    case let .drawn(look): !has(look, result, in: save.file)
+                    case .brought: true
                     }
                     // Changed and changed back, only the time differs.
-                    if !keys.subtracting(["M"]).isEmpty || newLook != nil {
+                    if !keys.subtracting(["M"]).isEmpty || isDrawnAnew {
                         isChanged = true
-                        if let newLook {
-                            guard add(newLook, to: &result, in: &save) else { return false }
+                        switch change.looks[place] {
+                        case let .drawn(look) where isDrawnAnew: guard add(look, to: &result, in: &save) else { return false }
+                        case let .brought(look): guard look.add(to: &result, sharing: &parts, in: &save) else { return false }
+                        default: break
                         }
                         for key in keys {
-                            guard let new = annotation.entries.last(where: { $0.key == key }) else { result.remove([key]); continue }
-                            guard let value = entry(key, new.value) else { return false }
-                            result.set(key, writtenKey: new.writtenKey, to: value)
+                            if let value = new[key] { result.set(key, writtenKey: AnnotationEntries.name(key), to: value) } else { result.remove([key]) }
                         }
                         // The same text with its fonts, which other apps would go on showing.
                         if keys.contains("Contents") {
@@ -281,27 +218,17 @@ enum AppendedAnnotations {
     }
 
     /// The annotations of a page, each a reference or, seldom, the dictionary itself.
-    private static func annotations(of page: PDFRawDictionary, in structure: PDFStructure) -> [Data]? {
+    private static func annotations(of page: PDFRawDictionary, in save: AppendedSave) -> [Data]? {
         guard let list = page["Annots"] else { return [] }
-        return structure.resolved(list).flatMap(PDFScanner.elements)
-    }
-
-    /// Coordinates, x and y in turn, moved by an offset.
-    private static func moved(_ coordinates: Data, by offset: CGPoint) -> Data? {
-        guard offset != .zero else { return coordinates }
-        guard let numbers = PDFScanner.elements(of: coordinates)?.map({ Double(String(decoding: $0, as: UTF8.self)) }),
-              !numbers.contains(nil) else { return nil }
-        let moved = numbers.enumerated().map { index, number in
-            // Rounded to what PDFKit itself writes.
-            PDFScanner.number(number! + (index.isMultiple(of: 2) ? offset.x : offset.y))
-        }
-        return Data("[\(moved.joined(separator: " "))]".utf8)
+        return save.resolved(list).flatMap(PDFScanner.elements)
     }
 }
 
 extension AnnotationLook {
-    /// The look an annotation has on its page, or nil for a kind that is not drawn here.
+    /// The look an annotation has on its page, or nil for a kind that is not drawn here. Nor is one whose file says
+    /// nothing of its color, which the property does not allow for: PDFKit has colors of its own for these.
     fileprivate init?(of annotation: PDFAnnotation) {
+        guard let paint = annotation.value(forAnnotationKey: .color) as? PlatformColor else { return nil }
         /// The places of a markup's text, measured from its bounds.
         func textPlaces() -> [TextPlace] {
             let bounds = annotation.bounds
@@ -323,8 +250,7 @@ extension AnnotationLook {
         default: return nil
         }
         self.init(size: annotation.bounds.size, shape: shape)
-        // An annotation in a file may have no color, which the property does not allow for.
-        color = (annotation.value(forAnnotationKey: .color) as? PlatformColor).flatMap(Paint.init)
+        color = Paint(paint)
         interiorColor = annotation.interiorColor.flatMap(Paint.init)
         if let border = annotation.border {
             // PDFKit draws a line also where the file asks for none, and so it is on the page.
@@ -373,7 +299,7 @@ extension AnnotationLook.Paint {
 /// Values spelled in one way only, so that those of two files can be compared: PDFKit breaks lines and orders
 /// entries as it comes. A digest of what is referred to stands for each reference, as the objects of the files
 /// have other numbers. Other annotations and pages are only named.
-private final class Spelling {
+final class Spelling {
     private let structure: PDFStructure
     /// An object is spelled out once, however often it is referred to: a file could make that endless.
     private var digests: [PDFStructure.Reference: Data] = [:]
@@ -441,19 +367,61 @@ struct ObjectCopier {
     private var pending: [PDFStructure.Reference] = []
     /// What is in the file already, by its content (`Spelling`), where objects of several sources are to be shared.
     private(set) var parts: [Data: PDFStructure.Reference] = [:]
-    private let spelling: Spelling?
+    private var spelling: Spelling?
 
-    init(source: PDFStructure) { (self.source, spelling) = (source, nil) }
+    /// The layers of the source, which need not say themselves what they are.
+    private let layers: Set<PDFStructure.Reference>
+
+    init(source: PDFStructure) {
+        (self.source, spelling) = (source, nil)
+        let catalog = source.trailer.reference("Root").flatMap(source.dictionary)
+        let properties = source.resolved(catalog?["OCProperties"]).flatMap(PDFRawDictionary.init)
+        layers = Set(source.resolved(properties?["OCGs"]).flatMap(PDFScanner.elements)?.compactMap(PDFStructure.Reference.init) ?? [])
+    }
 
     /// Copies no object that is among `parts`, and adds to them those it copies.
     init(source: PDFStructure, sharing parts: [Data: PDFStructure.Reference]) {
-        (self.source, self.parts, spelling) = (source, parts, Spelling(source))
+        self.init(source: source)
+        (self.parts, spelling) = (parts, Spelling(source))
+    }
+
+    /// What belongs to a document as a whole, or to what is not seen of it, and does not come along with a page.
+    private static let leadingOut: Set<String> = ["Catalog", "Pages", "Page", "OCG", "OCMD", "StructTreeRoot", "StructElem", "EmbeddedFile"]
+    /// What a stream has besides its content that belongs to the document it is from or to another app. Its length is
+    /// written anew.
+    private static let leftBehind: Set<String> = ["Length", "StructParent", "StructParents", "PieceInfo", "Metadata", "LastModified", "AF"]
+    /// The objects found by `canCopy` not to lead out.
+    private var checked: Set<PDFStructure.Reference> = []
+
+    /// An object as it is copied. Nil when it leads out of the pages, or cannot be read.
+    private func copied(_ reference: PDFStructure.Reference) -> (value: Data, stream: Data?)? {
+        guard !layers.contains(reference), let object = source.object(reference) else { return nil }
+        guard var dictionary = PDFRawDictionary(object.value) else { return object }
+        if dictionary.name("Type").map(Self.leadingOut.contains) ?? false || dictionary.name("S") == "JavaScript" { return nil }
+        guard let stream = object.stream else { return object }
+        dictionary.remove(Self.leftBehind)
+        return (dictionary.written, stream)
+    }
+
+    /// Whether everything the value refers to can be copied.
+    mutating func canCopy(_ value: Data) -> Bool {
+        var pending: [PDFStructure.Reference] = [], visited: Set<PDFStructure.Reference> = []
+        func look(at value: Data) -> Bool { PDFScanner.rewriting(value, reference: { pending.append($0); return $1 }) != nil }
+        guard look(at: value) else { return false }
+        while let reference = pending.popLast() {
+            guard copies[reference] == nil, !checked.contains(reference), source.has(reference), visited.insert(reference).inserted else { continue }
+            guard let object = copied(reference), look(at: object.value) else { return false }
+        }
+        checked.formUnion(visited)
+        return true
     }
 
     /// The value with references into the file. What they lead to is copied by `finish`.
     mutating func copy(_ value: Data, to save: inout AppendedSave) -> Data? {
         PDFScanner.rewriting(value, reference: { reference, _ in
             if let copy = copies[reference] { return copy.written }
+            // A file may refer to what it does not have, which stands for nothing.
+            guard source.has(reference) else { return Data("null".utf8) }
             let content = spelling?.digest(reference)
             if let content, let part = parts[content] {
                 copies[reference] = part
@@ -471,9 +439,8 @@ struct ObjectCopier {
     /// pages into the document as a whole.
     mutating func finish(_ save: inout AppendedSave) -> Bool {
         while let reference = pending.popLast() {
-            guard let object = source.object(reference), let new = copies[reference] else { return false }
-            if let type = PDFRawDictionary(object.value)?.name("Type"), ["Catalog", "Pages", "Page"].contains(type) { return false }
-            guard let value = copy(object.value, to: &save), save.set(new, to: value, stream: object.stream) else { return false }
+            guard let object = copied(reference), let new = copies[reference], let value = copy(object.value, to: &save),
+                  save.set(new, to: value, stream: object.stream) else { return false }
         }
         return true
     }

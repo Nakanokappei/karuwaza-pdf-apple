@@ -15,8 +15,6 @@ import PDFKit
 enum PageObjectFile {
     private static let pieceName = "KaruwazaPDF"
     private static let drawingName = "KaruwazaObject"
-    /// How far up a page's resources are looked for, against a tree that leads back to itself.
-    private static let deepestPage = 64
 
     // MARK: Saving
 
@@ -49,7 +47,7 @@ enum PageObjectFile {
         guard !objects.isEmpty else { return true }
 
         // The looks get names among what the page's content can draw.
-        guard var resources = inherited("Resources", by: page, in: file).map({ PDFRawDictionary($0) }) ?? PDFRawDictionary(),
+        guard var resources = file.resolved(file.entry("Resources", of: page)).map({ PDFRawDictionary($0) }) ?? PDFRawDictionary(),
               var drawings = resources["XObject"].map({ file.resolved($0).flatMap(PDFRawDictionary.init) }) ?? PDFRawDictionary(),
               let content = contentStreams(of: page, in: file) else { return false }
         var number = 1
@@ -123,17 +121,6 @@ enum PageObjectFile {
         guard let elements = file.resolved(value).flatMap(PDFScanner.elements) else { return nil }
         let numbers = elements.compactMap { Double(String(decoding: $0, as: UTF8.self)) }.filter(\.isFinite)
         return numbers.count == count && elements.count == count ? numbers.map { CGFloat($0) } : nil
-    }
-
-    /// An entry of a page, or of the nearest group of pages above it that has one.
-    private static func inherited(_ key: String, by page: PDFRawDictionary, in file: PDFStructure) -> Data? {
-        var node = page
-        for _ in 0..<deepestPage {
-            if let value = file.resolved(node[key]) { return value }
-            guard let parent = node.reference("Parent").flatMap(file.dictionary) else { return nil }
-            node = parent
-        }
-        return nil
     }
 
     /// The streams of a page's content, each a reference. Nil when they cannot be read.

@@ -1,10 +1,11 @@
 import CoreGraphics
-import CryptoKit
 import Foundation
 import PDFKit
 
 /// The look (`/AP` `/N`) of an annotation that brings a drawing of its own: what Fill In places, sticky notes,
 /// callouts, insertion marks and page objects (FillInStamp.make); and of a form field with text (FormFieldLook.swift).
+/// An annotation that has neither this nor a look of AnnotationLook.swift, such as a text box of another app in another
+/// color, is drawn by PDFKit into one.
 ///
 /// It is drawn with Core Graphics as the only page of a PDF. What Quartz writes for a page, its content and the
 /// resources that needs, is all that a Form has too, so it is taken over as it is: the letters stay text, with the
@@ -21,7 +22,7 @@ final class QuartzLook {
         let area = CGRect(origin: .zero, size: size)
         guard let pdf = NewPDF() else { return nil }
         pdf.addPage(mediaBox: area) { drawing($0, area) }
-        guard let drawn = PDFStructure(Self.withOwnFontTags(pdf.finishedContents())), let pages = drawn.pages(), pages.count == 1,
+        guard let drawn = PDFStructure(NewPDF.withOwnFontTags(pdf.finishedContents())), let pages = drawn.pages(), pages.count == 1,
               let page = drawn.dictionary(of: pages[0]), let resources = page["Resources"],
               let stream = page.reference("Contents").flatMap(drawn.object), let content = stream.stream,
               let encoding = PDFRawDictionary(stream.value) else { return nil }
@@ -37,26 +38,27 @@ final class QuartzLook {
         (self.drawn, self.form, self.content) = (drawn, form, content)
     }
 
-    /// The PDF with other names for its embedded fonts. A font with only some of its letters has six capitals
-    /// before its name, and no two in a file may have the same, but Quartz starts with the same ones in every PDF. Here
-    /// they come from the font's data, so that only fonts with the same letters are named alike.
-    private static func withOwnFontTags(_ contents: Data) -> Data {
-        guard let file = PDFStructure(contents) else { return contents }
-        var result = contents
-        for number in 1..<file.firstUnusedNumber {
-            guard let descriptor = file.dictionary(of: .init(number: number, generation: 0)), let name = descriptor["FontName"],
-                  name.count > 8, name[name.startIndex + 7] == UInt8(ascii: "+"),
-                  let font = ["FontFile", "FontFile2", "FontFile3"].compactMap(descriptor.reference).first.flatMap(file.object)?.stream else { continue }
-            let tag = SHA256.hash(data: font).prefix(6).map { UInt8(ascii: "A") + $0 % 26 }
-            // As long as the one before, so everything stays in its place.
-            let newName = Data("/".utf8) + Data(tag) + name.dropFirst(7)
-            var place = result.startIndex
-            while let found = result.range(of: name, in: place..<result.endIndex) {
-                result.replaceSubrange(found, with: newName)
-                place = found.upperBound
-            }
+    /// The look an annotation on a page has there, hidden on this screen or not. Nil for one that is not shown at all, or
+    /// that looks like nothing, such as a link.
+    convenience init?(of annotation: PDFAnnotation) {
+        guard let page = annotation.page, annotation.bounds.width > 0, annotation.bounds.height > 0, !["Link", "Popup"].contains(annotation.type),
+              LayersHiddenHere.showingAll({ annotation.shouldDisplay }) else { return nil }
+        let bounds = annotation.bounds, asShown = PageRedraw.shownSpace(of: page.bounds(for: .cropBox), turnedBy: page.rotation)
+        self.init(size: bounds.size) { context, _ in
+            context.translateBy(x: -bounds.minX, y: -bounds.minY)
+            // Asked directly, PDFKit draws an annotation where it is on the page as the page is shown.
+            context.concatenate(asShown)
+            LayersHiddenHere.showingAll { annotation.draw(with: .cropBox, in: context) }
         }
-        return result
+    }
+
+    /// Whether this is how the annotation looks when it is moved there. What PDFKit draws says where on the page it is.
+    func isLook(of annotation: PDFAnnotation, movedTo place: CGPoint) -> Bool {
+        let bounds = annotation.bounds
+        annotation.bounds.origin = place
+        defer { annotation.bounds = bounds }
+        guard let other = QuartzLook(of: annotation), content == other.content, form["BBox"] == other.form["BBox"] else { return false }
+        return Spelling(drawn).isAlike(form["Resources"], Spelling(other.drawn), other.form["Resources"]) ?? false
     }
 
     /// Gives an annotation this look and no other. `parts` are the objects that looks added before brought along,

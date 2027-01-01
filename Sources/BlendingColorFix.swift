@@ -14,10 +14,15 @@ enum BlendingColorFix {
     /// The bytes PDFKit wrote for a document, with the Forms it made mixed in the RGB of the device. As many bytes as
     /// before, so everything stays in its place. A page whose Form is not as expected stays as PDFKit wrote it.
     static func corrected(_ contents: Data, of document: PDFDocument) -> Data {
-        let wrapped = (0..<document.pageCount).filter { document.page(at: $0)?.pageRef.map(isPutIntoAForm) ?? false }
+        corrected(contents, drawnFrom: (0..<document.pageCount).map { document.page(at: $0)?.pageRef })
+    }
+
+    /// The same for what Quartz wrote when these pages were drawn, each into a page of its own.
+    static func corrected(_ contents: Data, drawnFrom drawings: [CGPDFPage?]) -> Data {
+        let wrapped = drawings.indices.filter { drawings[$0].map(isPutIntoAForm) ?? false }
         // Only what is never encrypted is read, so no password is needed.
         guard !wrapped.isEmpty, let file = PDFStructure(contents, password: nil), let pages = file.pages(),
-              pages.count == document.pageCount else { return contents }
+              pages.count == drawings.count else { return contents }
         var result = file.bytes
         for index in wrapped {
             guard let resources = file.resolved(file.dictionary(of: pages[index])?["Resources"]).flatMap(PDFRawDictionary.init),

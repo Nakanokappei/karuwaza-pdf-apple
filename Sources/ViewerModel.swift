@@ -1371,13 +1371,18 @@ struct UnreadablePDFsError: LocalizedError {
 
 extension PDFDocument {
     /// Copies of every page, in order, for Insert Pages: a page belongs to one document at a time. The links
-    /// from one to another lead to the copies; left alone they were saved as links to the first page.
+    /// from one to another lead to the copies; left alone they were saved as links to the first page. Each copy knows
+    /// its place in the bytes the document was opened from, so call this before anything in it is changed.
     var pageCopies: [PDFPage] {
+        let file = contentsAsRead.map { PageSourceFile($0, isDrawnHere: false) }
         let copies = (0..<pageCount).compactMap { index in
             page(at: index).flatMap { page in (page.copy() as? PDFPage).map { PageReplacement(old: page, new: $0) } }
         }
         let copyOf = Dictionary(uniqueKeysWithValues: copies.map { (ObjectIdentifier($0.old), $0.new) })
-        copies.forEach { $0.new.retargetLinks(to: copyOf) }
+        copies.forEach { copy in
+            copy.new.retargetLinks(to: copyOf)
+            copy.new.source = file.map { PageSource(file: $0, place: index(for: copy.old)) }
+        }
         return copies.map(\.new)
     }
 }
