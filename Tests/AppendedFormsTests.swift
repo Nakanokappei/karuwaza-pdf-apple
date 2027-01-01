@@ -6,7 +6,7 @@ import XCTest
 /// never left in it.
 @MainActor
 final class AppendedFormsTests: XCTestCase {
-    private func saved(_ file: PDFFileDocument) throws -> Data { try file.snapshot(contentType: .pdf) }
+    private func saved(_ file: PDFFileDocument) throws -> Data { try file.savedData(keepingFile: false) }
 
     private static func look(_ content: String) -> String {
         "<< /Type /XObject /Subtype /Form /BBox [0 0 20 20] /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream"
@@ -136,7 +136,7 @@ final class AppendedFormsTests: XCTestCase {
         Fixtures.asOneStep(undoManager) { model.apply(.move(from: [0], to: [1]), actionName: "Move") }
         Fixtures.asOneStep(undoManager) { model.addBookmarks(forPagesAt: [1]) }
         fillIn(try fields(of: file.pdf, page: 1))
-        XCTAssertNil(model.savingNotice)
+        XCTAssertFalse(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertTrue(data.starts(with: Self.contents))
         try assertFilledIn(data, page: 1)
@@ -183,7 +183,7 @@ final class AppendedFormsTests: XCTestCase {
         let (model, undoManager, file) = try Fixtures.open(contents)
         model.documentMode = .viewing
         Fixtures.asOneStep(undoManager) { model.clearForm() }
-        XCTAssertNotNil(model.savingNotice)
+        XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertFalse(data.starts(with: contents))
         XCTAssertNil(data.range(of: Data("(secret)".utf8)))
@@ -199,20 +199,18 @@ final class AppendedFormsTests: XCTestCase {
         let (model, _, file) = try Fixtures.open(contents)
         model.documentMode = .viewing
         try fields(of: file.pdf)[0].widgetStringValue = "typed"
-        model.showSavingNoticeForForm()
-        XCTAssertNotNil(model.savingNotice)
+        XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertFalse(data.starts(with: contents))
         XCTAssertEqual(try fields(of: PDFDocument(data: data))[0].widgetStringValue, "typed")
     }
 
-    func testEmptyFieldsAreFilledInWithoutANotice() throws {
+    func testEmptyFieldsAreFilledIn() throws {
         let contents = Fixtures.handWrittenPDF(objects: Self.objects().map { $0.replacingOccurrences(of: "/V (old) /RV (<p>old</p>)", with: "") })
         let (model, _, file) = try Fixtures.open(contents)
         model.documentMode = .viewing
         try fields(of: file.pdf)[0].widgetStringValue = "typed (one)"
-        model.showSavingNoticeForForm()
-        XCTAssertNil(model.savingNotice)
+        XCTAssertFalse(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertTrue(data.starts(with: contents))
         XCTAssertEqual(try fields(of: PDFDocument(data: data))[0].widgetStringValue, "typed (one)")

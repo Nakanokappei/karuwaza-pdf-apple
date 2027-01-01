@@ -238,6 +238,19 @@ final class PasswordProtectionSetting: @unchecked Sendable {
     /// PDFDocument.allowsContentChanges.
     var allowsContentChanges = true
 
+    /// What becomes of the protection of an AES-256 document once the whole file is written anew: AES-128, the
+    /// strongest kind Quartz can write, and a new permissions password when the original is not known. Nil for
+    /// any other document, and when Password Protection was changed.
+    var noticeForNewFile: String? {
+        guard isAES256, protection == .unchanged else { return nil }
+        let weakerEncryption = String(localized: "The saved file is encrypted with AES-128 instead of AES-256.")
+        // A new permissions password matters only when the file restricts something, and not
+        // once the original was entered.
+        guard let asOpened, asOpened.permissionsPassword == nil,
+              asOpened.restrictsAnything else { return weakerEncryption }
+        return weakerEncryption + " " + String(localized: "It keeps the restrictions, but the original permissions password does not lift them. To keep that password, enter it in Password Protection before you save.")
+    }
+
     /// The bytes Save writes for the document.
     func savedData(of document: PDFDocument) -> Data? {
         protection.savedData(of: document, asOpened: asOpened)
@@ -381,13 +394,6 @@ struct PasswordProtectionSheet: View {
                                 model.setPasswordProtection(.removed)
                                 dismiss()
                             }
-                        }
-                    }
-                    // Said before it is set, while the protection can still be left as it is.
-                    if model.document.fileAsRead != nil {
-                        Section {
-                            Text(String(localized: "Saving this change writes the whole file anew.") + "\n\n" + model.lossesOfWritingAnew)
-                                .foregroundStyle(.secondary)
                         }
                     }
                 }

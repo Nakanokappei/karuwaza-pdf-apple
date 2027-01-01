@@ -75,6 +75,8 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
         }
         self.init(pdf: parsed, contents: contents)
         parsed.fileAsRead = FileAsRead(contents: edited, original: contents)
+        // A file without pages has nothing to lose.
+        parsed.fileAsRead?.mayBeWrittenAnew = contents == Self.emptyPDFData
         if let name = filename,
            let changedSince = Self.changedSince.withLock({ $0.removeValue(forKey: name) }) {
             changedAt = changedSince
@@ -155,18 +157,39 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
     }
     #endif
 
-    func snapshot(contentType: UTType) throws -> Data {
+    /// Whether Save has to write the whole file anew, over a file that is not to be written that way.
+    var isOnlyWrittenAnew: Bool {
+        guard !isUnreadable, !pdf.isLocked, let file = pdf.fileAsRead, !file.mayBeWrittenAnew else { return false }
+        return passwordProtection.protection != .unchanged || !file.canBeKept(for: pdf)
+    }
+    /// Whether what was last saved was written anew.
+    private(set) var wasWrittenAnew = false
+
+    /// What iOS saves by itself. A file that would be written anew is not saved: it stays as it is until the
+    /// person closes the document, who is then asked for another name (DocumentClosing.swift).
+    func snapshot(contentType: UTType) throws -> Data { try savedData(keepingFile: true) }
+
+    /// The bytes Save writes. `keepingFile` refuses to write the whole file anew.
+    func savedData(keepingFile: Bool) throws -> Data {
         // Nothing is written over an unreadable file before the person has said so: by the time
         // of the write another app may have put a good version in its place.
         if isUnreadable { throw CocoaError(.fileWriteUnknown) }
-        unsavedChanges.wereSaved()
         // A locked document cannot have been edited, so its bytes are saved unchanged.
-        if pdf.isLocked { return originalData }
+        if pdf.isLocked {
+            unsavedChanges.wereSaved()
+            return originalData
+        }
+        // The file as it was read is kept where it can be, with changed annotations and Document Info added to it.
+        let kept = passwordProtection.protection == .unchanged && pdf.pageCount > 0 ? pdf.fileAsRead?.savedData(of: pdf) : nil
+        if keepingFile, kept == nil, let file = pdf.fileAsRead, !file.mayBeWrittenAnew {
+            throw CocoaError(.fileWriteUnknown, userInfo: [
+                NSLocalizedDescriptionKey: String(localized: "This PDF can only be saved under another name.")])
+        }
+        unsavedChanges.wereSaved()
+        wasWrittenAnew = kept == nil
         // A document with no pages is saved as an empty page tree, which PDFKit cannot write.
         // A password set on it is not applied: there is nothing in the file for it to protect.
         if pdf.pageCount == 0 { return Self.emptyPDFData }
-        // The file as it was read is kept where it can be, with changed annotations and Document Info added to it.
-        let kept = passwordProtection.protection == .unchanged ? pdf.fileAsRead?.savedData(of: pdf) : nil
         guard let data = kept ?? passwordProtection.savedData(of: pdf) else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -227,6 +250,16 @@ extension URL {
         if lstat(path, &status) == 0, status.st_flags & UInt32(SF_DATALESS) != 0 { return true }
         let values = try? resourceValues(forKeys: [.ubiquitousItemDownloadingStatusKey])
         return values?.ubiquitousItemDownloadingStatus == .notDownloaded
+    }
+
+    /// Whether both lead to one file that is there, also where the names differ only in case.
+    func isSameFile(as other: URL) -> Bool {
+        func identifier(_ url: URL) -> (any NSObjectProtocol)? {
+            // Read anew, not as remembered by the URL.
+            try? URL(fileURLWithPath: url.path).resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+        }
+        guard let one = identifier(self), let two = identifier(other) else { return false }
+        return one.isEqual(two)
     }
 
     /// The size of the file on disk, in bytes. Nil when it is not there.

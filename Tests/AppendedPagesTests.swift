@@ -6,7 +6,7 @@ import XCTest
 /// pictures that were removed are never left in it.
 @MainActor
 final class AppendedPagesTests: XCTestCase {
-    private func saved(_ file: PDFFileDocument) throws -> Data { try file.snapshot(contentType: .pdf) }
+    private func saved(_ file: PDFFileDocument) throws -> Data { try file.savedData(keepingFile: false) }
 
     /// Six pages in a tree of three nodes, which hold the box, the font and the rotation of their pages. Their labels
     /// are i, ii, A-5, A-6, A-7, A-8. Page 1 links to page 6, a bookmark leads to page 4 by name.
@@ -106,7 +106,7 @@ final class AppendedPagesTests: XCTestCase {
         // Page 4 goes to the front, which leaves its rotation and its box behind in the old node, and page 1 to the end.
         Fixtures.asOneStep(undoManager) { model.apply(.move(from: [3], to: [0]), actionName: "Move") }
         Fixtures.asOneStep(undoManager) { model.apply(.move(from: [1], to: [5]), actionName: "Move") }
-        XCTAssertNil(model.savingNotice)
+        XCTAssertFalse(file.isOnlyWrittenAnew)
         let moved = try saved(file)
         XCTAssertTrue(moved.starts(with: Self.contents))
         let movedPages = try pages(in: moved)
@@ -156,7 +156,7 @@ final class AppendedPagesTests: XCTestCase {
         model.document.keepAlive(blank.holder)
         // At the front, and in the middle of the turned pages.
         Fixtures.asOneStep(undoManager) { model.apply(.insert(pages: blank.pages + other.pageCopies, at: [0, 4]), actionName: "Insert") }
-        XCTAssertNil(model.savingNotice)
+        XCTAssertFalse(file.isOnlyWrittenAnew)
         Fixtures.asOneStep(undoManager) { model.addBookmarks(forPagesAt: [4]) }
         let data = try saved(file)
         XCTAssertTrue(data.starts(with: Self.contents))
@@ -188,7 +188,7 @@ final class AppendedPagesTests: XCTestCase {
             context.fill(CGRect(x: 210, y: 205, width: 40, height: 40))
         })
         Fixtures.asOneStep(undoManager) { model.replacePages(redrawn, for: originals, actionName: "Redraw") }
-        XCTAssertNil(model.savingNotice)
+        XCTAssertFalse(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertTrue(data.starts(with: Self.contents))
         let before = try pagesAsMeant(), asRead = try pages(in: Self.contents), read = try pages(in: data)
@@ -269,12 +269,12 @@ final class AppendedPagesTests: XCTestCase {
         }
     }
 
-    /// What was removed must be gone, so the file is written anew, and the person is told.
+    /// What was removed must be gone, so the file is written anew.
     func testRemovedPagesAreGoneFromTheFile() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
         model.documentMode = .editing
         Fixtures.asOneStep(undoManager) { model.apply(.remove(pageIndices: [4]), actionName: "Delete") }
-        XCTAssertNotNil(model.savingNotice)
+        XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertNil(data.range(of: Data("(Five)".utf8)))
         XCTAssertFalse(data.starts(with: Self.contents))
@@ -302,7 +302,7 @@ final class AppendedPagesTests: XCTestCase {
         model.documentMode = .editing
         let other = try XCTUnwrap(PDFDocument(data: InformationFixture.withTable))
         Fixtures.asOneStep(undoManager) { model.apply(.insert(pages: other.pageCopies, at: [0]), actionName: "Insert") }
-        XCTAssertNotNil(model.savingNotice)
+        XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertTrue(PDFDocument(data: data)?.page(at: 0)?.annotations.contains { $0.type == "Widget" } ?? false)
     }

@@ -257,7 +257,6 @@ extension ViewerModel {
         guard modePermits(edit) else { return }
         document.fileAsRead?.bookmarksWillChange(in: document)
         guard let inverse = edit.apply(to: self) else { return }
-        showSavingNoticeIfNeeded { $0.takesBookmarks ? nil : .structure }
         registerUndo(actionName: actionName, isAddedToFile: true) { $0.applyBookmarkEdit(inverse, actionName: actionName) }
         loadBookmarks()
     }

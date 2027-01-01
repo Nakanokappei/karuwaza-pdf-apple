@@ -195,8 +195,6 @@ struct DocumentView: View {
     /// The person changed the document, which Save then has to write.
     private func documentChanged() {
         shownFile.unsavedChanges.wereMade()
-        // PDFKit puts what is filled into a form into the document by itself, so it is looked at here.
-        model.showSavingNoticeForForm()
         // A change that cannot be saved must not go without a word, also after Not Now.
         if file.isUnreadable { fileChangedElsewhere() }
     }
@@ -390,7 +388,7 @@ struct DocumentView: View {
             #if os(iOS)
             // The focused scene value does not reach the menu bar on iPadOS; see MenuViewerModel.
             .modifier(MenuBarTarget(model: model))
-            .background(DocumentNavigationBarFix(isInFocus: model.isInFocus))
+            .background(DocumentNavigationBarFix(isInFocus: model.isInFocus, file: file, undoManager: undoManager))
             #endif
             // The document closed: what Recognize Text reads has nowhere to go, and it would go on
             // using the processor for as long as the pages last.
@@ -469,12 +467,8 @@ struct DocumentView: View {
             }
             #endif
             .noticeAlert("Recognize Text", message: Bindable(model).textRecognitionNotice)
-            .noticeAlert("Password Protection", message: Bindable(model).protectionNotice)
-            // Shown after the Password Protection notice, if both apply: one alert at a time.
-            .noticeAlert("Digital Signature", message: Bindable(model).digitalSignatureNotice,
-                         isOnTop: model.protectionNotice == nil)
+            .noticeAlert("Digital Signature", message: Bindable(model).digitalSignatureNotice)
             .noticeAlert("Page Edit Failed", message: Bindable(model).editFailure)
-            .noticeAlert("Saving Changes", message: Bindable(model).savingNotice)
             .noticeAlert("Link Not Opened", message: Bindable(model).linkNotice)
     }
 
@@ -997,9 +991,17 @@ private struct FindFieldBackdrop: View {
 private struct DocumentNavigationBarFix: UIViewRepresentable {
     /// True while the document is in Focus, which shows the pages only.
     let isInFocus: Bool
+    /// What the document saves, for the question on closing it.
+    let file: PDFFileDocument
+    /// The document's own.
+    let undoManager: UndoManager?
 
     func makeUIView(context: Context) -> FixingView { FixingView() }
-    func updateUIView(_ view: FixingView, context: Context) { view.hidesBar(isInFocus) }
+    func updateUIView(_ view: FixingView, context: Context) {
+        view.hidesBar(isInFocus)
+        view.documentUndoManager = undoManager
+        view.file = file
+    }
 
     final class FixingView: UIView {
         /// The view controller of this document's content, and the navigation controller around it.
@@ -1007,7 +1009,15 @@ private struct DocumentNavigationBarFix: UIViewRepresentable {
         private weak var documentController: UIViewController?
         private weak var navigation: UINavigationController?
         /// The document this content shows, to tell its closing from its content being dropped.
-        private weak var document: UIDocument?
+        private weak var document: UIDocument? { didSet { document?.openFile = file } }
+        weak var file: PDFFileDocument? { didSet { document?.openFile = file } }
+        weak var documentUndoManager: UndoManager?
+        /// The same on iOS 17, whose screen does not tell its document.
+        private var openDocument: UIDocument? {
+            let open = document ?? UIDocument.open(with: documentUndoManager)
+            open?.openFile = file
+            return open
+        }
 
         override init(frame: CGRect) {
             super.init(frame: frame)
@@ -1028,7 +1038,7 @@ private struct DocumentNavigationBarFix: UIViewRepresentable {
                 findNavigation()
                 matchBarToWindow()
                 let documentScreen = navigation?.topViewController as? UIDocumentViewController
-                documentScreen?.finishTypingBeforeBack()
+                navigation?.topViewController?.finishTypingBeforeBack { [weak self] in self?.openDocument }
                 document = documentScreen?.document
             } else if documentController?.viewIfLoaded?.window == nil {
                 // The document closed. While its own view is still on screen, SwiftUI only made

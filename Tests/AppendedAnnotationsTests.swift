@@ -5,7 +5,7 @@ import XCTest
 /// Save adds changed annotations after the bytes of the file as read, and everything else in it stays.
 @MainActor
 final class AppendedAnnotationsTests: XCTestCase {
-    private func saved(_ file: PDFFileDocument) throws -> Data { try file.snapshot(contentType: .pdf) }
+    private func saved(_ file: PDFFileDocument) throws -> Data { try file.savedData(keepingFile: false) }
 
     /// A page whose corner is not at zero, which PDFKit moves there when it writes a file, with annotations
     /// that carry entries PDFKit does not know or writes differently.
@@ -125,7 +125,7 @@ final class AppendedAnnotationsTests: XCTestCase {
             for annotation in new {
                 Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
             }
-            XCTAssertNil(model.savingNotice, name)
+            XCTAssertFalse(file.isOnlyWrittenAnew, name)
             let data = try saved(file)
             XCTAssertTrue(data.starts(with: contents), name)
             if name != "shifted" {
@@ -261,7 +261,7 @@ final class AppendedAnnotationsTests: XCTestCase {
                 for annotation in try added(to: model, page: page) {
                     Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
                 }
-                XCTAssertNil(model.savingNotice, name)
+                XCTAssertFalse(file.isOnlyWrittenAnew, name)
                 let data = try saved(file)
                 XCTAssertTrue(data.starts(with: fixture.contents), name)
                 for text in ["Added", "/KZMark (mark)"] { XCTAssertNil(data[fixture.contents.count...].range(of: Data(text.utf8)), "\(name): \(text)") }
@@ -290,10 +290,9 @@ final class AppendedAnnotationsTests: XCTestCase {
         Fixtures.asOneStep(undoManager) {
             model.apply(.add([PlacedAnnotation(annotation: note("Added", at: CGPoint(x: 20, y: 20)), page: page)]), actionName: "Add")
         }
-        XCTAssertNotNil(model.savingNotice)
-        model.savingNotice = nil
+        XCTAssertTrue(file.isOnlyWrittenAnew)
         Fixtures.asOneStep(undoManager) { model.apply(.setColor(page.annotations[0], .red), actionName: "Color") }
-        XCTAssertNil(model.savingNotice)
+        XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
         XCTAssertTrue(PDFDocument(data: data)?.page(at: 0)?.annotations.contains { $0.contents == "Added" } ?? false)
     }

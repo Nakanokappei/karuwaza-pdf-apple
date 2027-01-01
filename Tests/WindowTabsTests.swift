@@ -86,10 +86,95 @@ final class WindowTabsTests: XCTestCase {
         XCTAssertFalse(document.isDocumentEdited || document.tab.isEdited)
     }
 
+    /// A change that cannot be added to the file leaves it as it is: Save says so and asks for another name,
+    /// and the file saved under that name is then saved like any other.
+    func testAFileThatWouldBeWrittenAnewIsSavedOnlyUnderAnotherName() async throws {
+        func save(_ document: TabbedDocument, to url: URL, for operation: NSDocument.SaveOperationType) async -> (any Error)? {
+            await withCheckedContinuation { done in
+                document.save(to: url, ofType: "com.adobe.pdf", for: operation) { done.resume(returning: $0) }
+            }
+        }
+        let url = try makeFile("a.pdf"), before = try Data(contentsOf: url), controller = makeWindow()
+        let document = try open(url, in: controller)
+        controller.window?.orderFront(nil)
+        XCTAssertFalse(document.tab.file.isOnlyWrittenAnew)
+        document.tab.file.pdf.insert(PDFPage(), at: 0)
+        document.tab.file.pdf.fileAsRead?.otherChangeWasMade()
+        document.updateChangeCount(.changeDone)
+        XCTAssertTrue(document.tab.file.isOnlyWrittenAnew)
+
+        // Save, and Cancel in what it says. The delegate is told that nothing was saved, as closing needs to know.
+        let answer = SaveAnswer()
+        document.save(withDelegate: answer, didSave: #selector(SaveAnswer.document(_:didSave:contextInfo:)), contextInfo: nil)
+        try await press(String(localized: "Cancel"), in: controller)
+        XCTAssertEqual(answer.isSaved, false)
+
+        // Nor is it written by choosing the file itself in the save panel.
+        for operation in [NSDocument.SaveOperationType.saveOperation, .saveAsOperation] {
+            let refusal = await save(document, to: url, for: operation)
+            XCTAssertNotNil(refusal)
+        }
+        let after = try Data(contentsOf: url)
+        XCTAssertEqual(after, before)
+        XCTAssertTrue(document.isDocumentEdited)
+
+        let copy = folder.appendingPathComponent("b.pdf")
+        let failure = await save(document, to: copy, for: .saveAsOperation)
+        XCTAssertNil(failure)
+        XCTAssertEqual(document.fileURL?.lastPathComponent, "b.pdf")
+        XCTAssertFalse(document.isDocumentEdited || document.tab.file.isOnlyWrittenAnew)
+        XCTAssertEqual(PDFDocument(url: copy)?.pageCount, 2)
+        document.tab.file.pdf.insert(PDFPage(), at: 0)
+        document.updateChangeCount(.changeDone)
+        let second = await save(document, to: copy, for: .saveOperation)
+        XCTAssertNil(second)
+        XCTAssertEqual(PDFDocument(url: copy)?.pageCount, 3)
+        let original = try Data(contentsOf: url)
+        XCTAssertEqual(original, before)
+    }
+
+    /// Closing leads there as well: AppKit's question, the word on the other name, and the save panel with a
+    /// name of its own. Cancel in the panel keeps the document open.
+    func testClosingAsksForAnotherName() async throws {
+        let url = try makeFile("a.pdf"), controller = makeWindow(), document = try open(url, in: controller)
+        controller.window?.orderFront(nil)
+        document.tab.file.pdf.insert(PDFPage(), at: 0)
+        document.tab.file.pdf.fileAsRead?.otherChangeWasMade()
+        document.updateChangeCount(.changeDone)
+        let answer = SaveAnswer()
+        document.canClose(withDelegate: answer, shouldClose: #selector(SaveAnswer.document(_:shouldClose:contextInfo:)), contextInfo: nil)
+        for _ in 0..<100 where controller.window?.attachedSheet == nil { try await Task.sleep(for: .milliseconds(50)) }
+        // AppKit's own first button, whatever the language it is in.
+        let question = try XCTUnwrap(controller.window?.attachedSheet)
+        let save = try XCTUnwrap(question.defaultButtonCell?.controlView as? NSButton)
+        save.performClick(nil)
+        for _ in 0..<100 where controller.window?.attachedSheet == nil || controller.window?.attachedSheet === question {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTAssertNil(answer.mayClose)
+        try await press(String(localized: "Save As…"), in: controller, waitsUntilGone: false)
+        for _ in 0..<100 where !(controller.window?.attachedSheet is NSSavePanel) { try await Task.sleep(for: .milliseconds(50)) }
+        let panel = try XCTUnwrap(controller.window?.attachedSheet as? NSSavePanel)
+        let copy = String(localized: "\("a") copy")
+        XCTAssertTrue(panel.nameFieldStringValue.hasPrefix(copy), panel.nameFieldStringValue)
+        panel.cancel(nil)
+        for _ in 0..<100 where answer.mayClose == nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(answer.mayClose, false)
+        XCTAssertTrue(document.isDocumentEdited)
+    }
+
+    /// Hears from a document whether it was saved, or may close.
+    private final class SaveAnswer: NSObject {
+        var isSaved: Bool?, mayClose: Bool?
+        @objc func document(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) { mayClose = shouldClose }
+        @objc func document(_ document: NSDocument, didSave: Bool, contextInfo: UnsafeMutableRawPointer?) { isSaved = didSave }
+    }
+
     /// Browse All Versions leads back to the file as it was before each Save, the first one included,
     /// and lists nothing twice.
     func testSaveKeepsTheVersionBefore() async throws {
         let url = try makeFile("a.pdf"), document = try open(url, in: makeWindow())
+        document.tab.file.pdf.fileAsRead?.mayBeWrittenAnew = true
         defer { try? NSFileVersion.removeOtherVersionsOfItem(at: url) }
         var saved = [try Data(contentsOf: url)]
         for _ in 1...2 {
@@ -473,14 +558,14 @@ final class WindowTabsTests: XCTestCase {
     func testMovingATabLeavesTheDocumentAsItWas() async throws {
         let source = TabbedWindowController.openNewWindow(), target = TabbedWindowController.openNewWindow()
         controllers += [source, target]
-        let url = folder.appendingPathComponent("restricted.pdf")
-        try AES256Fixture.data(openPassword: "", permissionsPassword: "owner", permissions: 1 << 2).write(to: url)
+        let url = folder.appendingPathComponent("signed.pdf")
+        try SecurityTests.signedPDF().write(to: url)
         let tab = try open(url, in: source).tab
         try await waitForDocumentsToAppear(in: source)
         let model = try XCTUnwrap(tab.model)
-        XCTAssertNotNil(model.protectionNotice)
-        try await pressOK(in: source)
-        XCTAssertNil(model.protectionNotice)
+        XCTAssertNotNil(model.digitalSignatureNotice)
+        try await press(String(localized: "OK"), in: source)
+        XCTAssertNil(model.digitalSignatureNotice)
         model.selectedPageIndices = [0]
         let reading = Task<Void, Never> { try? await Task.sleep(for: .seconds(60)) }
         model.textRecognitionTask = reading
@@ -491,7 +576,7 @@ final class WindowTabsTests: XCTestCase {
         XCTAssertTrue(tab.model === model)
         XCTAssertTrue(tab.view?.window === target.window)
         XCTAssertFalse(reading.isCancelled, "Recognize Text was stopped")
-        XCTAssertNil(model.protectionNotice, "The notice came up again")
+        XCTAssertNil(model.digitalSignatureNotice, "The notice came up again")
         XCTAssertEqual(model.selectedPageIndices, [0], "The page is no longer selected")
 
         // Closing the tab still ends what is under way.
@@ -515,7 +600,7 @@ final class WindowTabsTests: XCTestCase {
     /// Reads the alert up on a window the way a person does: presses its OK, and waits until its sheet
     /// has gone. Clearing the notice in the model instead has SwiftUI close the sheet in the middle of
     /// a layout, and AppKit now and then crashes there (UC::DriverCore, macOS 26.6).
-    private func pressOK(in controller: TabbedWindowController) async throws {
+    private func press(_ title: String, in controller: TabbedWindowController, waitsUntilGone: Bool = true) async throws {
         let window = try XCTUnwrap(controller.window)
         for _ in 0..<100 where window.attachedSheet == nil {
             try await Task.sleep(for: .milliseconds(50))
@@ -524,8 +609,9 @@ final class WindowTabsTests: XCTestCase {
             (view as? NSButton).map { [$0] } ?? view.subviews.flatMap { buttons(in: $0) }
         }
         let content = try XCTUnwrap(window.attachedSheet?.contentView)
-        let ok = try XCTUnwrap(buttons(in: content).first { $0.title == String(localized: "OK") })
-        ok.performClick(nil)
+        let button = try XCTUnwrap(buttons(in: content).first { $0.title == title })
+        button.performClick(nil)
+        guard waitsUntilGone else { return }
         for _ in 0..<100 where window.attachedSheet != nil {
             try await Task.sleep(for: .milliseconds(50))
         }

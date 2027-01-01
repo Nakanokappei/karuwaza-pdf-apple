@@ -8,7 +8,7 @@ final class PageObjectTests: XCTestCase {
     private let red = PageObjectColor(red: 1, green: 0, blue: 0)
     private let blue = PageObjectColor(red: 0, green: 0, blue: 1)
 
-    private func saved(_ file: PDFFileDocument) throws -> Data { try file.snapshot(contentType: .pdf) }
+    private func saved(_ file: PDFFileDocument) throws -> Data { try file.savedData(keepingFile: false) }
 
     private func plainFile(pages: Int = 1) throws -> Data {
         try XCTUnwrap(Fixtures.document(pages: Array(repeating: { Fixtures.drawText("Page text", in: $0) }, count: pages)).dataRepresentation())

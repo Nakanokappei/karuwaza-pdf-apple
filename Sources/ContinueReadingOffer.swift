@@ -60,7 +60,7 @@ struct ContinueReadingOffer: ViewModifier {
 
     private var isInSight: Bool {
         // What is said of the document as it opens stands over the pages until it is read.
-        guard model.protectionNotice == nil, model.digitalSignatureNotice == nil else { return false }
+        guard model.digitalSignatureNotice == nil else { return false }
         #if os(macOS)
         return model.pdfView?.isHiddenOrHasHiddenAncestor == false
         #else

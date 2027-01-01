@@ -329,7 +329,7 @@ final class HiddenMarginsTests: XCTestCase {
         XCTAssertEqual(view.displayBox, .artBox)
         XCTAssertNotEqual(file.pdf.page(at: 0)?.bounds(for: .artBox), before[0][4])
 
-        let savedBoxes = try boxes(try file.snapshot(contentType: .pdf))
+        let savedBoxes = try boxes(try file.savedData(keepingFile: false))
         XCTAssertEqual(savedBoxes, before)
         let writtenBoxes = try boxes(file.pdf.dataRepresentation())
         XCTAssertEqual(writtenBoxes, before)
@@ -352,7 +352,7 @@ final class HiddenMarginsTests: XCTestCase {
         XCTAssertEqual(CGSize(width: picture.width, height: picture.height), letter.size)
         XCTAssertFalse(undoManager.canUndo)
         // A file without an art box does not get one.
-        let first = try XCTUnwrap(PDFDocument(data: try file.snapshot(contentType: .pdf))?.page(at: 0)?.pageRef?.dictionary)
+        let first = try XCTUnwrap(PDFDocument(data: try file.savedData(keepingFile: false))?.page(at: 0)?.pageRef?.dictionary)
         var box: CGPDFArrayRef?
         XCTAssertFalse(CGPDFDictionaryGetArray(first, "ArtBox", &box))
     }

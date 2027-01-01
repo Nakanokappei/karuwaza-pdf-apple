@@ -120,12 +120,12 @@ final class JPEG2000PalettesTests: XCTestCase {
         let contents = try file(with: picture(paletteColors: 4), colorSpace: "6 0 R")
         let (model, undoManager, file) = try Fixtures.open(contents)
         try assertIsRed(model.document)
-        XCTAssertEqual(try file.snapshot(contentType: .pdf), contents)
+        XCTAssertEqual(try file.savedData(keepingFile: false), contents)
         model.documentMode = .editing
         var info = model.documentInfo
         info.title = "After"
         Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
-        let saved = try file.snapshot(contentType: .pdf)
+        let saved = try file.savedData(keepingFile: false)
         XCTAssertGreaterThan(saved.count, contents.count)
         XCTAssertTrue(saved.starts(with: contents))
         try assertIsRed(PDFDocument(contents: saved))
@@ -246,12 +246,12 @@ final class JPEG2000PalettesTests: XCTestCase {
         XCTAssertEqual(changed, 2)
 
         let (model, undoManager, file) = try Fixtures.open(contents)
-        XCTAssertEqual(try file.snapshot(contentType: .pdf), contents)
+        XCTAssertEqual(try file.savedData(keepingFile: false), contents)
         model.documentMode = .editing
         var info = model.documentInfo
         info.title += " (After)"
         Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
-        let saved = try file.snapshot(contentType: .pdf)
+        let saved = try file.savedData(keepingFile: false)
         XCTAssertGreaterThan(saved.count, contents.count)
         XCTAssertTrue(saved.starts(with: contents))
 

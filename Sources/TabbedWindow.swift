@@ -71,13 +71,15 @@ class TabbedDocument: NSDocument {
     }
 
     override func data(ofType typeName: String) throws -> Data {
-        try MainActor.assumeIsolated { try tab.file.snapshot(contentType: .pdf) }
+        try MainActor.assumeIsolated { try tab.file.savedData(keepingFile: isWritingOverFile) }
     }
 
     /// Save keeps the file as it is on the disk before writing over it. Otherwise a file saved here for
     /// the first time, or written by another app since, could not be brought back.
     override func writeSafely(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType) throws {
         if saveOperation == .saveOperation { Self.keepVersion(of: url) }
+        isWritingOverFile = fileURL.map { url.isSameFile(as: $0) } ?? false
+        defer { isWritingOverFile = false }
         try super.writeSafely(to: url, ofType: typeName, for: saveOperation)
     }
 
@@ -171,6 +173,78 @@ class TabbedDocument: NSDocument {
         }
     }
 
+    // MARK: Saving under another name only
+
+    /// True while the document's own file is written, by Save or by choosing that file in the save panel.
+    private var isWritingOverFile = false
+    /// True while the save panel is up for a document that can only be saved as a new file.
+    private var isChoosingNewFile = false
+    private var saveAnswer: ((Bool) -> Void)?
+
+    /// Whether the changes cannot be added to the file, so that PDFKit has to write all of it, without what it
+    /// does not know. The file then stays as it is, and the document can only be saved as another one, which
+    /// from then on is saved like any file.
+    private var isSavedOnlyAsNewFile: Bool { fileURL != nil && tab.file.isOnlyWrittenAnew }
+
+    /// Save, also the one AppKit offers on closing and on Quit.
+    override func save(withDelegate delegate: Any?, didSave didSaveSelector: Selector?, contextInfo: UnsafeMutableRawPointer?) {
+        guard isSavedOnlyAsNewFile else {
+            return super.save(withDelegate: delegate, didSave: didSaveSelector, contextInfo: contextInfo)
+        }
+        saveAsNewFile { isSaved in self.tell(delegate, didSaveSelector, isSaved, contextInfo) }
+    }
+
+    /// Says that the document can only be saved under another name, and asks for it. `answer` is told whether
+    /// it was saved.
+    private func saveAsNewFile(then answer: @escaping (Bool) -> Void) {
+        showWindows()
+        let alert = NSAlert()
+        alert.messageText = String(localized: "This PDF can only be saved under another name.")
+        alert.informativeText = [String(localized: "These changes cannot be added to “\(displayName ?? "")”. The original file stays as it is."),
+                                 tab.file.passwordProtection.noticeForNewFile].compactMap { $0 }.joined(separator: "\n\n")
+        alert.addButton(withTitle: String(localized: "Save As…"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        let use = { (response: NSApplication.ModalResponse) in
+            guard response == .alertFirstButtonReturn else { return answer(false) }
+            self.isChoosingNewFile = true
+            self.saveAnswer = answer
+            self.runModalSavePanel(for: .saveAsOperation, delegate: self,
+                                   didSave: #selector(self.document(_:didSaveAsNewFile:contextInfo:)), contextInfo: nil)
+        }
+        if let window = tab.windowController?.window {
+            alert.beginSheetModal(for: window) { response in
+                // The save panel is a sheet too, and comes up only once this one is gone.
+                alert.window.orderOut(nil)
+                use(response)
+            }
+        } else {
+            use(alert.runModal())
+        }
+    }
+
+    @objc private func document(_ document: NSDocument, didSaveAsNewFile isSaved: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        isChoosingNewFile = false
+        let answer = saveAnswer
+        saveAnswer = nil
+        answer?(isSaved)
+    }
+
+    /// Offers a name other than that of the file, which cannot be chosen.
+    override func prepareSavePanel(_ savePanel: NSSavePanel) -> Bool {
+        if isChoosingNewFile, let name = fileURL?.deletingPathExtension().lastPathComponent {
+            savePanel.nameFieldStringValue = String(localized: "\(name) copy")
+        }
+        return super.prepareSavePanel(savePanel)
+    }
+
+    /// Gives an answer the way AppKit has it given: document(_:didSave:contextInfo:) or
+    /// document(_:shouldClose:contextInfo:) of the delegate.
+    private func tell(_ delegate: Any?, _ selector: Selector?, _ answer: Bool, _ contextInfo: UnsafeMutableRawPointer?) {
+        guard let delegate = delegate as? NSObject, let selector, let method = delegate.method(for: selector) else { return }
+        typealias Answer = @convention(c) (NSObject, Selector, NSDocument, ObjCBool, UnsafeMutableRawPointer?) -> Void
+        unsafeBitCast(method, to: Answer.self)(delegate, selector, self, ObjCBool(answer), contextInfo)
+    }
+
     // MARK: A file replaced in Organize & Combine Pages or Compress PDF
 
     /// Whether one of these wrote other contents over the file. The window goes on showing
@@ -233,6 +307,7 @@ class TabbedDocument: NSDocument {
         super.save(to: url, ofType: typeName, for: saveOperation) { error in
             if error == nil, isAskedFor {
                 self.isFileReplaced = false
+                if self.tab.file.wasWrittenAnew { self.tab.file.pdf.fileAsRead?.mayBeWrittenAnew = true }
                 self.tab.isEdited = self.isDocumentEdited
             }
             completionHandler(error)
@@ -261,13 +336,7 @@ class TabbedDocument: NSDocument {
         guard isFileReplaced else {
             return super.canClose(withDelegate: delegate, shouldClose: shouldCloseSelector, contextInfo: contextInfo)
         }
-        askAboutReplacedFile { mayClose in
-            guard let delegate = delegate as? NSObject, let shouldCloseSelector,
-                  let method = delegate.method(for: shouldCloseSelector) else { return }
-            // How AppKit has the answer given: document(_:shouldClose:contextInfo:) of the delegate.
-            typealias Answer = @convention(c) (NSObject, Selector, NSDocument, ObjCBool, UnsafeMutableRawPointer?) -> Void
-            unsafeBitCast(method, to: Answer.self)(delegate, shouldCloseSelector, self, ObjCBool(mayClose), contextInfo)
-        }
+        askAboutReplacedFile { mayClose in self.tell(delegate, shouldCloseSelector, mayClose, contextInfo) }
     }
 
     /// Asks whether to save the version in the window, over the pages that replaced it, and does so
@@ -285,6 +354,9 @@ class TabbedDocument: NSDocument {
         let use = { (response: NSApplication.ModalResponse) in
             self.isAskingAboutReplacedFile = false
             switch response {
+            case .alertFirstButtonReturn where self.isSavedOnlyAsNewFile:
+                alert.window.orderOut(nil)
+                self.saveAsNewFile(then: answer)
             case .alertFirstButtonReturn:
                 guard let url = self.fileURL, let type = self.fileType else { return answer(false) }
                 self.save(to: url, ofType: type, for: .saveOperation) { error in

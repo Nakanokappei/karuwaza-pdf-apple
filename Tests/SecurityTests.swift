@@ -119,7 +119,7 @@ final class SecurityTests: XCTestCase {
     /// A one-page PDF with a signature field whose signature covers the whole file but its own
     /// /Contents, as a signing app writes it. The signature bytes are zeros: nothing here
     /// checks them, only where they are.
-    private func signedPDF() -> Data {
+    static func signedPDF() -> Data {
         // The ByteRange is written with fixed-width numbers so that patching it keeps every offset.
         let placeholderRange = "/ByteRange [0000000000 0000000000 0000000000 0000000000]"
         let contents = String(repeating: "0", count: 512)
@@ -156,7 +156,7 @@ final class SecurityTests: XCTestCase {
     /// The app does not check signatures, so it must not present one as signed or valid.
     /// The signature field is a form field, not a comment, and no window text says "signed".
     func testSignatureFieldIsNotPresentedAsASignature() throws {
-        let data = signedPDF()
+        let data = Self.signedPDF()
         XCTAssertEqual(byteRange(in: data)?.last.map { byteRange(in: data)![2] + $0 }, data.count,
                        "the fixture's signature covers the file to its end")
         let document = try XCTUnwrap(PDFDocument(data: data))
@@ -171,7 +171,7 @@ final class SecurityTests: XCTestCase {
     /// This is why saving a signed PDF breaks its signature; if PDFKit ever learns incremental
     /// saving, this test fails and the notice can be looked at again.
     func testSavingRewritesTheBytesASignatureCovers() throws {
-        let data = signedPDF()
+        let data = Self.signedPDF()
         let document = try XCTUnwrap(PDFDocument(data: data))
         let saved = try XCTUnwrap(document.dataRepresentation())
         XCTAssertFalse(saved.starts(with: data), "the original bytes are not kept as a prefix")
@@ -180,10 +180,27 @@ final class SecurityTests: XCTestCase {
         }
     }
 
+    /// Black Out says beforehand that the original keeps what was under the areas.
+    /// Once the file is one written here, the version before is what keeps it.
+    func testBlackOutSaysWhereTheOriginalStays() throws {
+        let file = try PDFFileDocument(contents: InformationFixture.withTable, filename: nil)
+        let (model, undoManager) = Fixtures.model(for: file.pdf)
+        let original = String(localized: "The document can then only be saved under another name. The original file stays as it is, with what was under the areas.")
+        XCTAssertFalse(model.blackOutConsequences.contains(original), "there is no file yet")
+        model.fileURL = URL(fileURLWithPath: "/tmp/a.pdf")
+        XCTAssertTrue(model.blackOutConsequences.contains(original))
+        model.startBlackOut()
+        model.blackOutAreas = [BlackOutArea(page: try XCTUnwrap(file.pdf.page(at: 0)), rect: CGRect(x: 10, y: 10, width: 50, height: 50))]
+        Fixtures.asOneStep(undoManager) { model.blackOut() }
+        XCTAssertTrue(file.isOnlyWrittenAnew)
+        file.pdf.fileAsRead?.mayBeWrittenAnew = true
+        XCTAssertFalse(model.blackOutConsequences.contains(original))
+    }
+
     /// A signed PDF tells the person, as the window opens, that editing or saving it
     /// here makes the signature invalid.
     func testSignedPDFShowsTheDigitalSignatureNotice() throws {
-        let (model, _) = Fixtures.model(for: try XCTUnwrap(PDFDocument(data: signedPDF())))
+        let (model, _) = Fixtures.model(for: try XCTUnwrap(PDFDocument(data: Self.signedPDF())))
         model.showDigitalSignatureNoticeIfNeeded()
         XCTAssertNotNil(model.digitalSignatureNotice)
     }

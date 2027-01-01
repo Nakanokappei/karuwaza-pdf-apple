@@ -194,15 +194,6 @@ enum AppendedAnnotations {
         return true
     }
 
-    /// Whether every annotation PDFKit read from the file has its place there, so that changes can be added.
-    static func canBeAdded(to file: PDFStructure, readAs original: PDFDocument) -> Bool {
-        guard let pages = file.pages(), pages.count == original.pageCount else { return false }
-        return pages.enumerated().allSatisfy { index, reference in
-            guard let page = file.dictionary(of: reference), let annotations = annotations(of: page, in: file) else { return false }
-            return annotations.count == original.page(at: index)?.annotations.count
-        }
-    }
-
     /// The annotations of a page, each a reference or, seldom, the dictionary itself.
     private static func annotations(of page: PDFRawDictionary, in structure: PDFStructure) -> [Data]? {
         guard let list = page["Annots"] else { return [] }

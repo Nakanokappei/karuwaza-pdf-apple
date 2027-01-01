@@ -174,15 +174,14 @@ final class AES256ProtectionTests: XCTestCase {
         let permissionsPassword = UUID().uuidString
         let data = AES256Fixture.data(openPassword: "", permissionsPassword: permissionsPassword,
                                       permissions: printCopyAndForms)
-        let (model, document, setting) = try model(on: data)
+        let (_, document, setting) = try model(on: data)
         let asOpened = document.accessPermissions.rawValue
         XCTAssertFalse(document.allowsDocumentAssembly)
-        // The person is told, as the window appears, that the encryption will be weaker and the
-        // permissions password new.
-        model.showProtectionNoticeIfNeeded()
-        let notice = try XCTUnwrap(model.protectionNotice)
+        // The person is told, as Save asks for another name, that the encryption will be weaker and
+        // the permissions password new.
+        let notice = try XCTUnwrap(setting.noticeForNewFile)
         XCTAssertTrue(notice.contains("AES-128"))
-        XCTAssertTrue(notice.contains("\n\n"), "the permissions password is told of as well")
+        XCTAssertTrue(notice.contains(String(localized: "Password Protection")), "the permissions password is told of as well")
 
         let saved = try XCTUnwrap(PDFDocument(data: try XCTUnwrap(setting.savedData(of: document))))
         XCTAssertTrue(saved.isEncrypted)
@@ -215,19 +214,16 @@ final class AES256ProtectionTests: XCTestCase {
     }
 
     /// Without restrictions there is no word on the permissions password, but the weaker encryption is
-    /// told of all the same, once the document is open.
+    /// told of all the same.
     func testWeakerEncryptionIsToldWithoutRestrictions() throws {
         let openPassword = UUID().uuidString
         let data = AES256Fixture.data(openPassword: openPassword, permissionsPassword: UUID().uuidString,
                                       permissions: 0xFFFF_FFFC)
         let (model, document, setting) = try model(on: data)
-        model.showProtectionNoticeIfNeeded()
-        XCTAssertNil(model.protectionNotice, "nothing to tell while the document is locked")
-
         XCTAssertTrue(model.unlock(password: openPassword))
-        let notice = try XCTUnwrap(model.protectionNotice)
+        let notice = try XCTUnwrap(setting.noticeForNewFile)
         XCTAssertTrue(notice.contains("AES-128"))
-        XCTAssertFalse(notice.contains("\n\n"), "nothing is restricted")
+        XCTAssertFalse(notice.contains(String(localized: "Password Protection")), "nothing is restricted")
         // What the notice says is what Save does.
         let saved = try XCTUnwrap(setting.savedData(of: document))
         XCTAssertFalse(PDFDocument.usesAES256(saved))
@@ -252,10 +248,9 @@ final class AES256ProtectionTests: XCTestCase {
         // Quartz's own encryption (not AES-256), which PDFKit keeps on Save by itself.
         let restricted = Fixtures.restrictedLikeTheTaxForm(Fixtures.document(pages: [{ _ in }]))
         let data = try XCTUnwrap(restricted.dataRepresentation())
-        let (model, _, setting) = try model(on: data)
+        let (_, _, setting) = try model(on: data)
         XCTAssertFalse(setting.isAES256)
-        model.showProtectionNoticeIfNeeded()
-        XCTAssertNil(model.protectionNotice)
+        XCTAssertNil(setting.noticeForNewFile)
     }
 }
 

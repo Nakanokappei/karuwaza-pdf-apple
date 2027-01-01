@@ -90,6 +90,8 @@ enum DocumentWindowSwitch {
         // A document that could not be saved or closed keeps the window, so no edit is lost.
         do throws(NotOpened) {
             try await closeDocument(in: documentScreen)
+        } catch .keptOpen {
+            return
         } catch {
             tellNotOpened(url, because: error, over: documentScreen)
             return
@@ -109,6 +111,8 @@ enum DocumentWindowSwitch {
         case openDocumentNotSaved
         /// The open document was still closing when the wait was over.
         case openDocumentNotClosed
+        /// The person chose to stay in the open document.
+        case keptOpen
         /// The window has no document list to open it with.
         case noDocumentList
     }
@@ -121,7 +125,7 @@ enum DocumentWindowSwitch {
             String(localized: "The changes to the document that is open could not be saved, so it was kept open.")
         case .openDocumentNotClosed:
             String(localized: "The document that was open took too long to close. Open this one from the document list.")
-        case .noDocumentList:
+        case .noDocumentList, .keptOpen:
             String(localized: "Open it from the document list.")
         }
         let name = url.deletingPathExtension().lastPathComponent
@@ -155,6 +159,7 @@ enum DocumentWindowSwitch {
 
         // Saved here rather than left to the closing, which would not say that it failed.
         await documentScreen.finishTyping()
+        guard await documentScreen.mayClose(documentScreen.document) else { throw .keptOpen }
         if document.hasUnsavedChanges {
             guard await document.autosave() else { throw .openDocumentNotSaved }
         }
