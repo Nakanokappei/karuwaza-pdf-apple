@@ -113,6 +113,7 @@
 		5E9DB42B23573CCDDEF53CE7 /* FillMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BDCF9AD94022444F9BF731C /* FillMark.swift */; };
 		5EB97D964B1FB5B55EB60BA5 /* FakeGitHub.swift in Sources */ = {isa = PBXBuildFile; fileRef = D75C31E89A38BBD2B6BE0809 /* FakeGitHub.swift */; };
 		5ED9DEA7B508D1339A390D3A /* PageBookmarkMark.swift in Sources */ = {isa = PBXBuildFile; fileRef = 843F1C3DECD472C518FC9243 /* PageBookmarkMark.swift */; };
+		617D58CF23648CA16081A414 /* SealTypefaceChoiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD7D07880ABD04C39354FA49 /* SealTypefaceChoiceTests.swift */; };
 		61A3D828A59CDA30D2528E7C /* AnnotationPanelTestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 059C1E00E4F66B155442EA18 /* AnnotationPanelTestCase.swift */; };
 		63EDBF089D4DBD1AF5CFEA56 /* OCRTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DE1FCC4367FFFB099A141B /* OCRTests.swift */; };
 		6573CC0A90071746CC9F0FD3 /* PDFObjects.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94329C7F3A95B0BB1AD28311 /* PDFObjects.swift */; };
@@ -503,6 +504,7 @@
 		CBB17543C97D6F94AAAEFDF9 /* TabDragging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabDragging.swift; sourceTree = "<group>"; };
 		CBF02117CD5E9AEC6658C1A2 /* OneLineText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OneLineText.swift; sourceTree = "<group>"; };
 		CD3D529DECACBAAC38B1396E /* ThumbnailKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThumbnailKeys.swift; sourceTree = "<group>"; };
+		CD7D07880ABD04C39354FA49 /* SealTypefaceChoiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SealTypefaceChoiceTests.swift; sourceTree = "<group>"; };
 		CEB27DDA75A0F3D54EC5DFF5 /* OpenDocumentChoice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenDocumentChoice.swift; sourceTree = "<group>"; };
 		CEECB1454370F7DF2FF7B5C4 /* OFL.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = OFL.txt; sourceTree = "<group>"; };
 		CF6F2747FAC404BC7FCFC91F /* StickyNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickyNote.swift; sourceTree = "<group>"; };
@@ -642,6 +644,7 @@
 				3BBEA35FF9461D552DD8DD1F /* RestrictedFixture.swift */,
 				B2319466332C2BAA21A1CCE5 /* SealLayoutTests.swift */,
 				A1DA24C9E5204B98BBB64034 /* SealTests.swift */,
+				CD7D07880ABD04C39354FA49 /* SealTypefaceChoiceTests.swift */,
 				173FF441E3E861FACC1C3516 /* SecurityTests.swift */,
 				ABB819AF02CB34EEDA06A100 /* SelectionPlaceTests.swift */,
 				34AE2C136A686140760152A8 /* ShortcutsActionsTests.swift */,
@@ -1224,6 +1227,7 @@
 				DCAF0B60C5A71717294194CC /* RestrictedFixture.swift in Sources */,
 				348B801628670769BB9DD2D4 /* SealLayoutTests.swift in Sources */,
 				0BE30F65EF4549BD7EE0DBC0 /* SealTests.swift in Sources */,
+				617D58CF23648CA16081A414 /* SealTypefaceChoiceTests.swift in Sources */,
 				B7C48C66A599E6C74910D1E6 /* SecurityTests.swift in Sources */,
 				3F01D274C7B51841A8B67666 /* SelectionPlaceTests.swift in Sources */,
 				D2D91CD677D89315B46F5137 /* ShortcutsActionsTests.swift in Sources */,
