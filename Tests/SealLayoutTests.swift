@@ -10,7 +10,7 @@ final class SealLayoutTests: XCTestCase {
                                 "株式会社中野商事", "株式会社中野商事之印", "株式会社中野商事代表取締役"]
 
     private static let faces: [(name: String, face: SealLayout.Face)] = [
-        ("one circle", .circle(radius: 0.454)), ("in a ring", .circle(radius: Seal.MiddleCircle.small.radius - 0.011)), ("square", .square(half: 0.454)),
+        ("one circle", .circle(radius: 0.49)), ("in a ring", .circle(radius: Seal.MiddleCircle.small.radius + 0.011)), ("square", .square(half: 0.49)),
     ]
 
     /// What is drawn for a character, with its added line width, measured from the middle of the seal.
@@ -32,6 +32,7 @@ final class SealLayoutTests: XCTestCase {
             let places = SealLayout.places(of: text, inside: face, font: font)
             XCTAssertEqual(String(places.map(\.character)), text, "\(what): read in the same order")
             let paths = try places.map(drawn)
+            var nearest = Double.infinity
             for (place, path) in zip(places, paths) {
                 let scale = try XCTUnwrap(place.scale)
                 XCTAssertLessThanOrEqual(max(scale.width / scale.height, scale.height / scale.width), SealLayout.largestStretch * 1.001, what)
@@ -41,13 +42,18 @@ final class SealLayoutTests: XCTestCase {
                     let point = element.pointee.points[0]
                     farthest = min(farthest, face.depth(of: SIMD2(Double(point.x), Double(point.y))))
                 }
-                XCTAssertGreaterThan(farthest, face.reach * SealLayout.marginAtLine * 0.8, "\(what): \(place.character) keeps clear of the line")
+                XCTAssertGreaterThan(farthest, -0.001, "\(what): \(place.character) does not go over the edge")
+                nearest = min(nearest, farthest)
             }
+            XCTAssertLessThan(nearest, face.reach * 0.015, "\(what): reaches the outer edge of the line")
             for first in paths.indices {
                 for second in paths.indices where second > first {
                     XCTAssertFalse(paths[first].intersects(paths[second]), "\(what): \(places[first].character) touches \(places[second].character)")
                 }
             }
+            // They start out in one size and only grow into the room around them, so none is much larger than another.
+            let sizes = places.compactMap(\.scale).map { ($0.width * $0.height).squareRoot() }
+            XCTAssertLessThan(try XCTUnwrap(sizes.max()) / XCTUnwrap(sizes.min()), 1.5, "\(what): about one size")
             // Columns from the right, each read from the top.
             for (place, next) in zip(places, places.dropFirst()) {
                 XCTAssertTrue(next.center.y < place.center.y || next.center.x < place.center.x, what)
@@ -109,32 +115,42 @@ final class SealLayoutTests: XCTestCase {
     /// The single stroke that stands out of a character runs into the line and the next character; nothing goes through the line.
     func testEndsOfStrokesAreJoined() throws {
         let line = Seal.frameWidth, font = Seal.Typeface.gothic.fontName
-        for face in [SealLayout.Face.circle(radius: 0.454), .square(half: 0.454)] {
+        for face in [SealLayout.Face.circle(radius: 0.49), .square(half: 0.49)] {
             let apart = SealLayout.places(of: "中野", inside: face, font: font)
             let joined = SealLayout.places(of: "中野", inside: face, font: font, joinedTo: line)
             XCTAssertNotEqual(joined, apart)
             let paths = try joined.map(drawn)
             XCTAssertTrue(paths[0].intersects(paths[1]), "the foot of 中 reaches 野")
-            for (path, touches) in zip(paths, [true, false]) {
+            for path in paths {
                 var least = Double.infinity
                 path.flattened(threshold: 0.0005).applyWithBlock { element in
                     guard element.pointee.type != .closeSubpath else { return }
                     least = min(least, face.depth(of: SIMD2(Double(element.pointee.points[0].x), Double(element.pointee.points[0].y))))
                 }
-                XCTAssertEqual(least < 0, touches)
-                XCTAssertGreaterThan(least, -line, "not through the line")
+                XCTAssertLessThan(least, line, "in the line")
+                XCTAssertGreaterThan(least, -0.001, "not through the line")
             }
             XCTAssertEqual(SealLayout.places(of: "田", inside: face, font: font, joinedTo: line), SealLayout.places(of: "田", inside: face, font: font),
                            "with two feet longer it would be another character")
         }
+        // Nor does a large character in Mincho, whose strokes are made wider.
+        for face in [SealLayout.Face.circle(radius: 0.49), .square(half: 0.49)] {
+            let place = try XCTUnwrap(SealLayout.places(of: "印", inside: face, font: SealGlyph.mincho, joinedTo: line).first)
+            try drawn(place).flattened(threshold: 0.0005).applyWithBlock { element in
+                guard element.pointee.type != .closeSubpath else { return }
+                let point = element.pointee.points[0]
+                XCTAssertGreaterThan(face.depth(of: SIMD2(Double(point.x), Double(point.y))), -0.001, "not through the line")
+            }
+        }
         // In Mincho there is a place to lengthen 平 right under its level stroke at the top, too.
-        func strokes(joinedTo line: CGFloat?) throws -> [StrokeLengthening.Stretch] {
-            try XCTUnwrap(SealLayout.places(of: "平", inside: .circle(radius: 0.454), font: SealGlyph.mincho, joinedTo: line).first?.lengthening).upward
+        func strokes(joinedTo line: CGFloat?) throws -> [[StrokeLengthening.Stretch]] {
+            try SealLayout.places(of: "平平", inside: .circle(radius: 0.49), font: SealGlyph.mincho, joinedTo: line)
+                .map { try XCTUnwrap($0.lengthening).upward }
         }
         let apart = try strokes(joinedTo: nil), joined = try strokes(joinedTo: line)
-        XCTAssertGreaterThan(apart.count, 1)
-        XCTAssertEqual(joined.last, apart.last, "the level stroke at the top of 平 stays where it is")
-        XCTAssertNotEqual(joined.first, apart.first, "its foot is joined")
+        XCTAssertGreaterThan(apart[1].count, 1)
+        XCTAssertNotEqual(joined[0].first, apart[0].first, "the foot of the upper one is joined to the lower")
+        XCTAssertEqual(joined[1].last, apart[1].last, "the level stroke at the top of 平 stays where it is")
         var seal = Seal()
         seal.joinsStrokes = true
         XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
