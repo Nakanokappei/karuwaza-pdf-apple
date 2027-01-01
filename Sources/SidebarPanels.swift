@@ -96,6 +96,10 @@ final class SidebarPanels {
 
     // MARK: Without dragging
 
+    func close(_ panels: [SidebarPanel]) { arrangement.close(panels) }
+
+    func open(_ panel: SidebarPanel) { arrangement.open(panel) }
+
     func bringToFront(_ panel: SidebarPanel) { arrangement.bringToFront(panel) }
 
     func move(_ panel: SidebarPanel, to place: SidebarDropPlace) { arrangement.move([panel], to: place) }
@@ -270,6 +274,18 @@ final class SidebarPanels {
         if canStack, share > 0.75 { return .stacked(beside: anchor, isAbove: false) }
         // Its own tab let go over the panel stays where it is.
         return others.count < group.panels.count ? .unchanged : .tab(beside: anchor, before: nil)
+    }
+}
+
+extension ViewerModel {
+    /// Whether any of the sidebar's panels is to be seen with this document. Shown again after all were
+    /// closed, the sidebar has all of them.
+    var isSidebarOpen: Bool {
+        get { isSidebarShown && !SidebarPanels.shared.arrangement.isEmpty }
+        set {
+            if newValue, SidebarPanels.shared.arrangement.isEmpty { SidebarPanel.allCases.forEach(SidebarPanels.shared.open) }
+            isSidebarShown = newValue
+        }
     }
 }
 

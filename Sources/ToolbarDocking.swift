@@ -5,7 +5,8 @@ import SwiftUI
 // Where the two toolbars are. Each lies along an edge of the document's window: the horizontal toolbar
 // (HorizontalToolbar.swift) at the top or the bottom, the vertical toolbar (VerticalToolbar.swift) at the
 // left or the right. Dragged by its grip it comes off and floats over the windows, as an annotation panel
-// does (FloatingAnnotationPanels.swift); let go near one of its edges, it docks there. The places are the
+// does (FloatingAnnotationPanels.swift); let go near one of its edges, it docks there. It has the close
+// button and the options of every panel (PanelHeading.swift). The places are the
 // same for every window and kept for the next time.
 
 /// One of the two toolbars.
@@ -54,14 +55,14 @@ enum ToolbarPlace: RawRepresentable, Equatable {
 @Observable
 final class Toolbars {
     static let shared = Toolbars()
-    static let isVerticalShownKey = "isVerticalToolbarShown"
+    static func isOpenKey(_ toolbar: ToolbarKind) -> String { "is\(toolbar.rawValue.capitalized)ToolbarShown" }
     static func placeKey(_ toolbar: ToolbarKind) -> String { toolbar.rawValue + "ToolbarPlace" }
     /// How near the pointer must come to an edge of the window for the toolbar to dock there.
     static let dockingDistance: CGFloat = 48
 
     private(set) var places: [ToolbarKind: ToolbarPlace]
-    /// Whether the vertical toolbar is shown at all.
-    var isVerticalShown: Bool { didSet { defaults.set(isVerticalShown, forKey: Self.isVerticalShownKey) } }
+    /// The toolbars closed. Each keeps its place, for when it is opened again.
+    private(set) var closed: Set<ToolbarKind>
     /// The toolbar being dragged; nil when none is.
     private(set) var dragged: ToolbarKind?
     /// Where it would dock if it were let go now.
@@ -82,7 +83,7 @@ final class Toolbars {
     init(defaults: UserDefaults = .standard, keyDocument: KeyDocumentWindow = .shared) {
         self.defaults = defaults
         self.keyDocument = keyDocument
-        isVerticalShown = defaults.object(forKey: Self.isVerticalShownKey) as? Bool ?? true
+        closed = Set(ToolbarKind.allCases.filter { defaults.object(forKey: Self.isOpenKey($0)) as? Bool == false })
         places = Dictionary(uniqueKeysWithValues: ToolbarKind.allCases.map { toolbar in
             let kept = defaults.string(forKey: Self.placeKey(toolbar)).flatMap(ToolbarPlace.init)
             // An edge of the other toolbar is none of its own.
@@ -102,8 +103,25 @@ final class Toolbars {
         defaults.set(place.rawValue, forKey: Self.placeKey(toolbar))
     }
 
-    /// Docks a toolbar where it usually is, for those who do not drag.
-    func dock(_ toolbar: ToolbarKind) { put(toolbar, .docked(toolbar.edges[0])) }
+    func isOpen(_ toolbar: ToolbarKind) -> Bool { !closed.contains(toolbar) }
+
+    func setOpen(_ toolbar: ToolbarKind, _ isOpen: Bool) {
+        guard isOpen != self.isOpen(toolbar) else { return }
+        if isOpen { closed.remove(toolbar) } else { closed.insert(toolbar) }
+        defaults.set(isOpen, forKey: Self.isOpenKey(toolbar))
+    }
+
+    // MARK: Without dragging
+
+    /// Docks a toolbar at an edge of its own, or where it usually is.
+    func dock(_ toolbar: ToolbarKind, at edge: ToolbarEdge? = nil) { put(toolbar, .docked(edge ?? toolbar.edges[0])) }
+
+    /// Lets a toolbar float over the document's window, near its top left.
+    func float(_ toolbar: ToolbarKind, over window: NSWindow?) {
+        guard let frame = areas.allObjects.first(where: { $0.window === window && !$0.isHiddenOrHasHiddenAncestor })?.frameOnScreen
+        else { return }
+        put(toolbar, .floating(CGPoint(x: frame.minX + 80, y: frame.maxY - 80)))
+    }
 
     // MARK: Windows
 
@@ -136,9 +154,9 @@ final class Toolbars {
         }
     }
 
-    /// The vertical toolbar needs pages, and can be hidden.
+    /// The vertical toolbar needs pages, and both can be closed.
     static func isShown(_ toolbar: ToolbarKind, for model: ViewerModel, _ toolbars: Toolbars) -> Bool {
-        toolbar == .horizontal || toolbars.isVerticalShown && !model.isLocked && model.pageCount > 0
+        toolbars.isOpen(toolbar) && (toolbar == .horizontal || !model.isLocked && model.pageCount > 0)
     }
 
     // MARK: Dragging
@@ -234,21 +252,16 @@ private struct FloatingToolbar: View {
     /// While a sheet is up on the document, which dims the docked ones too.
     let isDimmed: Bool
     /// As wide as its buttons and the Find field need.
-    private static let horizontalWidth: CGFloat = 640
+    private static let horizontalWidth: CGFloat = 680
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
         Group {
             switch toolbar {
             case .horizontal: HorizontalToolbar(model: model).frame(width: Self.horizontalWidth)
             case .vertical: VerticalToolbar(model: model).fixedSize()
             }
         }
-        .clipShape(shape)
-        .overlay { shape.strokeBorder(.separator) }
-        .disabled(isDimmed)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text(toolbar.localizedName))
+        .modifier(FloatingPanelLook(name: toolbar.localizedName, isDimmed: isDimmed))
     }
 }
 
@@ -338,58 +351,63 @@ private struct ToolbarDockAreaView: NSViewRepresentable {
     func updateNSView(_ view: ToolbarDockArea, context: Context) {}
 }
 
-/// The dots a toolbar is dragged by. A double click docks a floating one.
+/// The bar a toolbar is dragged by. A double click docks a floating one.
 struct ToolbarGrip: View {
+    /// What each toolbar is called as a coordinate space, to tell where in it the grip is.
+    nonisolated static let space = "Toolbar"
+
     let toolbar: ToolbarKind
     var toolbars = Toolbars.shared
+    @State private var placeInToolbar = CGPoint.zero
 
     var body: some View {
-        Image(systemName: "line.3.horizontal")
-            .font(.caption)
-            .foregroundStyle(.tertiary)
-            .rotationEffect(.degrees(toolbar == .horizontal ? 90 : 0))
-            .frame(width: toolbar == .horizontal ? 14 : 28, height: toolbar == .horizontal ? 28 : 14)
-            .overlay { ToolbarDragArea(toolbar: toolbar, toolbars: toolbars) }
+        let isHorizontal = toolbar == .horizontal
+        Capsule()
+            .fill(.tertiary)
+            .frame(width: isHorizontal ? 4 : 20, height: isHorizontal ? 20 : 4)
+            .frame(width: isHorizontal ? 14 : 28, height: isHorizontal ? 28 : 14)
+            .overlay {
+                PanelHeadingDragArea(click: {}, doubleClick: dock) { pointer, topLeft in
+                    // The place on the screen counts upward, the one in the toolbar downward.
+                    toolbars.beginDragging(toolbar, at: pointer,
+                                           toolbarTopLeft: CGPoint(x: topLeft.x - placeInToolbar.x, y: topLeft.y + placeInToolbar.y))
+                }
+            }
+            .onGeometryChange(for: CGPoint.self) { $0.frame(in: .named(Self.space)).origin } action: { placeInToolbar = $0 }
             .help(Text("Drag to move the toolbar. Near an edge of the window it docks."))
             .accessibilityElement()
             .accessibilityLabel(Text("Move Toolbar"))
             .accessibilityAddTraits(.isButton)
-            .accessibilityAction { if toolbars.edge(of: toolbar) == nil { toolbars.dock(toolbar) } }
+            .accessibilityAction(.default, dock)
+    }
+
+    private func dock() {
+        if toolbars.edge(of: toolbar) == nil { toolbars.dock(toolbar) }
     }
 }
 
-private struct ToolbarDragArea: NSViewRepresentable {
+/// A toolbar's options that move it, for those who do not drag.
+struct ToolbarMoves: View {
+    let model: ViewerModel
     let toolbar: ToolbarKind
-    let toolbars: Toolbars
+    var toolbars = Toolbars.shared
 
-    func makeNSView(context: Context) -> ToolbarDragView { ToolbarDragView(toolbar: toolbar, toolbars: toolbars) }
-    func updateNSView(_ view: ToolbarDragView, context: Context) {}
-}
-
-private final class ToolbarDragView: ClickOrDragView {
-    private let toolbar: ToolbarKind
-    private let toolbars: Toolbars
-
-    init(toolbar: ToolbarKind, toolbars: Toolbars) {
-        self.toolbar = toolbar
-        self.toolbars = toolbars
-        super.init(frame: .zero)
+    var body: some View {
+        Button("Float Toolbar") { toolbars.float(toolbar, over: model.pdfView?.window) }
+            .disabled(toolbars.edge(of: toolbar) == nil)
+        ForEach(toolbar.edges, id: \.self) { edge in
+            Button(title(edge)) { toolbars.dock(toolbar, at: edge) }
+                .disabled(toolbars.edge(of: toolbar) == edge)
+        }
     }
 
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not made from a nib") }
-
-    override func mouseUp(with event: NSEvent) {
-        super.mouseUp(with: event)
-        if event.clickCount == 2, toolbars.edge(of: toolbar) == nil { toolbars.dock(toolbar) }
-    }
-
-    override func dragBegan(from event: NSEvent) {
-        guard let window else { return }
-        // The grip is at the toolbar's top left, so its corner stands for the toolbar's.
-        let frame = window.convertToScreen(convert(bounds, to: nil))
-        toolbars.beginDragging(toolbar, at: window.convertPoint(toScreen: event.locationInWindow),
-                               toolbarTopLeft: CGPoint(x: frame.minX, y: frame.maxY))
+    private func title(_ edge: ToolbarEdge) -> LocalizedStringKey {
+        switch edge {
+        case .top: "Dock Toolbar at the Top"
+        case .bottom: "Dock Toolbar at the Bottom"
+        case .left: "Dock Toolbar on the Left"
+        case .right: "Dock Toolbar on the Right"
+        }
     }
 }
 #endif

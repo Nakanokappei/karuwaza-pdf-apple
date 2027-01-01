@@ -154,7 +154,7 @@ private struct SidebarGroup: View {
     }
 }
 
-/// The tabs of a group and the menu that moves the panel in front. A tab is dragged alone, the room beside
+/// The tabs of a group, and the buttons of every panel (PanelHeading.swift) for the one in front. A tab is dragged alone, the room beside
 /// the tabs drags the whole group.
 struct SidebarGroupHeading: View {
     static let height: CGFloat = 30
@@ -167,7 +167,8 @@ struct SidebarGroupHeading: View {
     let isFloating: Bool
 
     var body: some View {
-        HStack(spacing: 2) {
+        // The buttons are for the panel in front, as its name is the one seen.
+        PanelHeading(model: model, name: group.front.localizedName, close: { panels.close([group.front]) }) {
             // Icons where the column is too narrow for the names.
             ViewThatFits(in: .horizontal) {
                 tabs(hasNames: true)
@@ -178,7 +179,8 @@ struct SidebarGroupHeading: View {
                 .overlay { PanelHeadingDragArea(click: model.returnKeysToPages) { drag(group.panels, $0, $1) } }
                 .help(Text("Drag to move the panels"))
                 .accessibilityHidden(true)
-            movesMenu
+        } options: {
+            moves
         }
         .padding(.horizontal, 6)
         .frame(height: Self.height)
@@ -226,32 +228,25 @@ struct SidebarGroupHeading: View {
     }
 
     /// The same moves for those who do not drag.
-    private var movesMenu: some View {
+    @ViewBuilder
+    private var moves: some View {
         let panel = group.front
         let isAlone = group.panels.count == 1
-        return Menu {
-            Button("Float Panel") { panels.float(panel, from: area) }
-                .disabled(isFloating && isAlone)
-            ForEach(SidebarSide.allCases, id: \.self) { side in
-                Button(side == .left ? "Dock Panel on the Left" : "Dock Panel on the Right") { panels.dock(panel, on: side) }
-                    .disabled(panels.arrangement.column(side).flatMap(\.panels) == [panel])
-            }
-            let others = SidebarPanel.allCases.filter { !group.panels.contains($0) }
-            if !others.isEmpty { Divider() }
-            ForEach(others) { other in
-                Button("Combine with \(other.localizedName)") { panels.move(panel, to: .tab(beside: other, before: nil)) }
-            }
-        } label: {
-            Image(systemName: "ellipsis").frame(width: 20, height: 20).contentShape(Rectangle())
+        Button("Float Panel") { panels.float(panel, from: area) }
+            .disabled(isFloating && isAlone)
+        ForEach(SidebarSide.allCases, id: \.self) { side in
+            Button(side == .left ? "Dock Panel on the Left" : "Dock Panel on the Right") { panels.dock(panel, on: side) }
+                .disabled(panels.arrangement.column(side).flatMap(\.panels) == [panel])
         }
-        .menuStyle(.button)
-        .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .foregroundStyle(.secondary)
-        .fixedSize()
-        .help(Text("Move Panel"))
-        // Which panel, as there is a menu like this in each group.
-        .accessibilityLabel(Text("Move Panel") + Text(verbatim: ": ") + Text(panel.title))
+        let others = SidebarPanel.allCases.filter { !group.panels.contains($0) && panels.arrangement.group(of: $0) != nil }
+        if !others.isEmpty { Divider() }
+        ForEach(others) { other in
+            Button("Combine with \(other.localizedName)") { panels.move(panel, to: .tab(beside: other, before: nil)) }
+        }
+        if !isAlone {
+            Divider()
+            Button("Close All Tabs") { panels.close(group.panels) }
+        }
     }
 }
 
@@ -264,15 +259,11 @@ struct FloatingSidebarGroup: View {
     let isDimmed: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
         SidebarGroup(model: model, group: group, panels: panels, isFloating: true)
             // Another document has other pages, and nothing of this one's is to be left.
             .id(ObjectIdentifier(model))
             .frame(minWidth: SidebarWidth.minimum, maxWidth: .infinity, minHeight: 160, maxHeight: .infinity)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .clipShape(shape)
-            .overlay { shape.strokeBorder(.separator).allowsHitTesting(false) }
-            .disabled(isDimmed)
+            .modifier(FloatingPanelLook(name: group.front.localizedName, isDimmed: isDimmed))
             .defaultAppStorage(panels.defaults)
             // The document's window waits with a file changed elsewhere while a name is typed here.
             .environment(model.inputPanels)

@@ -44,6 +44,22 @@ struct SidebarPanelArrangement: Codable, Equatable {
     private(set) var left = [Group(panels: SidebarPanel.allCases, front: .thumbnails)]
     private(set) var right: [Group] = []
     private(set) var floating: [FloatingGroup] = []
+    /// Nil for none, as in an arrangement kept before panels could be closed.
+    private var closedPanels: [ClosedPanel]?
+
+    /// A closed panel, and where it was.
+    private struct ClosedPanel: Codable, Equatable {
+        var panel: SidebarPanel
+        /// The panels whose tabs were beside its own.
+        var companions: [SidebarPanel]
+        /// Which of the tabs there was its own.
+        var tab: Int
+        /// The column it was in, and which group of it from the top; nil if it floated.
+        var side: SidebarSide?
+        var index = 0
+        var share = 1.0
+        var frame: CGRect?
+    }
 
     init() {}
 
@@ -66,6 +82,8 @@ struct SidebarPanelArrangement: Codable, Equatable {
         floating = floating.compactMap { kept in
             repaired(kept.group).map { FloatingGroup(group: $0, frame: kept.frame) }
         }
+        let closed = (closedPanels ?? []).filter { seen.insert($0.panel).inserted }
+        closedPanels = closed.isEmpty ? nil : closed
         let missing = SidebarPanel.allCases.filter { !seen.contains($0) }
         guard let first = missing.first else { return }
         if left.isEmpty { left = [Group(panels: missing, front: first)] } else { left[0].panels += missing }
@@ -75,7 +93,10 @@ struct SidebarPanelArrangement: Codable, Equatable {
 
     func column(_ side: SidebarSide) -> [Group] { side == .left ? left : right }
 
-    /// The group a panel is in.
+    /// Whether all panels are closed.
+    var isEmpty: Bool { left.isEmpty && right.isEmpty && floating.isEmpty }
+
+    /// The group a panel is in; nil while it is closed.
     func group(of panel: SidebarPanel) -> Group? {
         (left + right + floating.map(\.group)).first { $0.panels.contains(panel) }
     }
@@ -102,7 +123,7 @@ struct SidebarPanelArrangement: Codable, Equatable {
         case .unchanged:
             return
         case let .tab(beside, before):
-            guard !panels.contains(beside) else { return }
+            guard !panels.contains(beside), group(of: beside) != nil else { return }
             let moved = take(panels)
             changeGroups { group in
                 guard group.panels.contains(beside) else { return }
@@ -129,6 +150,40 @@ struct SidebarPanelArrangement: Codable, Equatable {
     /// Takes panels from where they are and lets them float.
     mutating func float(_ panels: [SidebarPanel], at frame: CGRect) {
         floating.append(FloatingGroup(group: take(panels), frame: frame))
+    }
+
+    /// Closes panels of one group. Each keeps in mind where it was.
+    mutating func close(_ panels: [SidebarPanel]) {
+        guard let first = panels.first, let group = group(of: first), panels.allSatisfy(group.panels.contains) else { return }
+        let side = side(of: first)
+        let index = side.flatMap { column($0).firstIndex { $0.id == group.id } } ?? 0
+        let frame = floating.first { $0.id == group.id }?.frame
+        closedPanels = (closedPanels ?? []) + panels.map { panel in
+            ClosedPanel(panel: panel, companions: group.panels.filter { $0 != panel },
+                        tab: group.panels.firstIndex(of: panel) ?? 0, side: side, index: index, share: group.share, frame: frame)
+        }
+        _ = take(panels)
+    }
+
+    /// Opens a closed panel where it was: among the tabs of a panel that was beside it, or else alone.
+    mutating func open(_ panel: SidebarPanel) {
+        guard let closed = closedPanels?.first(where: { $0.panel == panel }) else { return }
+        closedPanels?.removeAll { $0.panel == panel }
+        if closedPanels?.isEmpty == true { closedPanels = nil }
+        if let companion = closed.companions.first(where: { group(of: $0) != nil }) {
+            changeGroups { group in
+                guard group.panels.contains(companion) else { return }
+                group.panels.insert(panel, at: min(max(closed.tab, 0), group.panels.count))
+                group.front = panel
+            }
+        } else if let frame = closed.frame {
+            floating.append(FloatingGroup(group: Group(panels: [panel], front: panel), frame: frame))
+        } else {
+            let side = closed.side ?? .left
+            var column = column(side)
+            column.insert(Group(panels: [panel], front: panel, share: closed.share), at: min(max(closed.index, 0), column.count))
+            set(column, on: side)
+        }
     }
 
     /// Keeps where the person has put a floating group, or how large they have made it.

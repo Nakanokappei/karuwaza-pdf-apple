@@ -3,9 +3,9 @@ import AppKit
 import SwiftUI
 
 // Annotation panels out of the dock. A panel dragged out of the dock (AnnotationDock.swift), or sent
-// out with the button in its heading, floats over the windows as Illustrator's do, and acts on the
+// out with the options in its heading, floats over the windows as Illustrator's do, and acts on the
 // chosen tab of the window in front, as the menu bar does (`KeyDocumentWindow`). Dragged back over a
-// dock, or with the same button, it returns there. The order of the panels and the places of the
+// dock, or with the same menu, it returns there. The order of the panels and the places of the
 // floating ones are the same for every window and kept for the next time.
 //
 // A floating panel is a window that does not take the keys or the front from the document's window
@@ -13,17 +13,22 @@ import SwiftUI
 // while there is a document to act on: not on the Lounge's tab, in Focus, or while another app is in
 // front.
 
-/// The order of the panels, and which of them float where, in the form the defaults keep:
-/// `Markers,Shapes@120.0 800.0,…`.
+/// The order of the panels, which of them float where, and which are closed (`!`), in the form the defaults
+/// keep: `Markers,Color!,Shapes@120.0 800.0,…`.
 struct AnnotationPanelArrangement: RawRepresentable, Equatable {
     /// Every panel. A floating one keeps its place in the order, for when it returns to the dock.
     private(set) var order = AnnotationCategory.allCases
-    /// The top left corners of the floating panels, in AppKit's screen coordinates. The top, since
+    /// The top left corners of the panels out of the dock, in AppKit's screen coordinates. The top, since
     /// it stays where it is when a panel is folded.
-    private(set) var floating: [AnnotationCategory: CGPoint] = [:]
+    private var places: [AnnotationCategory: CGPoint] = [:]
+    /// The panels closed. Each keeps its place, for when it is opened again.
+    private(set) var closed: Set<AnnotationCategory> = []
+
+    /// Where the floating panels are.
+    var floating: [AnnotationCategory: CGPoint] { places.filter { !closed.contains($0.key) } }
 
     /// The panels in the dock, from the top.
-    var docked: [AnnotationCategory] { order.filter { floating[$0] == nil } }
+    var docked: [AnnotationCategory] { order.filter { places[$0] == nil && !closed.contains($0) } }
 
     init() {}
 
@@ -33,13 +38,16 @@ struct AnnotationPanelArrangement: RawRepresentable, Equatable {
         order = []
         for item in rawValue.split(separator: ",") {
             let parts = item.split(separator: "@", maxSplits: 1)
-            guard let name = parts.first, let category = AnnotationCategory(rawValue: String(name)),
+            guard let name = parts.first else { continue }
+            let isClosed = name.hasSuffix(Self.closedMark)
+            guard let category = AnnotationCategory(rawValue: String(isClosed ? name.dropLast() : name)),
                   !order.contains(category) else { continue }
             order.append(category)
+            if isClosed { closed.insert(category) }
             guard parts.count == 2 else { continue }
             let place = parts[1].split(separator: " ").compactMap { Double($0) }
             if place.count == 2, place.allSatisfy(\.isFinite) {
-                floating[category] = CGPoint(x: place[0], y: place[1])
+                places[category] = CGPoint(x: place[0], y: place[1])
             }
         }
         order += AnnotationCategory.allCases.filter { !order.contains($0) }
@@ -47,22 +55,32 @@ struct AnnotationPanelArrangement: RawRepresentable, Equatable {
 
     var rawValue: String {
         order.map { category in
-            category.rawValue + (floating[category].map { "@\(Double($0.x)) \(Double($0.y))" } ?? "")
+            category.rawValue + (closed.contains(category) ? Self.closedMark : "")
+                + (places[category].map { "@\(Double($0.x)) \(Double($0.y))" } ?? "")
         }.joined(separator: ",")
     }
 
+    private static let closedMark = "!"
+
+    mutating func close(_ category: AnnotationCategory) { closed.insert(category) }
+
+    /// Opens a closed panel where it was.
+    mutating func open(_ category: AnnotationCategory) { closed.remove(category) }
+
     mutating func float(_ category: AnnotationCategory, at topLeft: CGPoint) {
-        floating[category] = topLeft
+        places[category] = topLeft
+        closed.remove(category)
     }
 
     /// Puts a panel into the dock where it was in the order.
     mutating func dock(_ category: AnnotationCategory) {
-        floating[category] = nil
+        places[category] = nil
+        closed.remove(category)
     }
 
     /// Puts a panel into the dock, or to another place in it, to stand at `index` among the others there.
     mutating func dock(_ category: AnnotationCategory, at index: Int) {
-        floating[category] = nil
+        dock(category)
         let others = docked.filter { $0 != category }
         order.removeAll { $0 == category }
         if index < others.count, let next = order.firstIndex(of: others[index]) {
@@ -137,7 +155,7 @@ final class AnnotationPanels {
             if let window = windows[category] {
                 window.show(content)
             } else {
-                windows[category] = FloatingPanel(content, title: String(localized: String.LocalizationValue(category.rawValue)))
+                windows[category] = FloatingPanel(content, title: category.localizedName)
             }
             guard category != draggedPanel, let window = windows[category] else { continue }
             // The place kept stays the person's: when the display is back, so is the panel.
@@ -162,7 +180,20 @@ final class AnnotationPanels {
                        y: min(max(topLeft.y, nearest.minY + size.height), nearest.maxY))
     }
 
-    // MARK: The button in the heading
+    // MARK: The buttons in the heading
+
+    /// Closes a panel. With the last one in it the dock closes too.
+    func close(_ category: AnnotationCategory) {
+        let wasDocked = arrangement.docked.contains(category)
+        arrangement.close(category)
+        if wasDocked, arrangement.docked.isEmpty { defaults.set(false, forKey: AnnotationDock.isOpenKey) }
+    }
+
+    /// Opens a closed panel where it was, and the dock if it is there.
+    func open(_ category: AnnotationCategory) {
+        arrangement.open(category)
+        if arrangement.floating[category] == nil { defaults.set(true, forKey: AnnotationDock.isOpenKey) }
+    }
 
     /// Lets a panel float, left of its place in the dock.
     func float(_ category: AnnotationCategory, from dock: AnnotationDockArea) {
@@ -298,19 +329,14 @@ private struct FloatingPanelContent: View {
     let isDimmed: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8)
         AnnotationPanel(model: model, category: category, panels: panels, dock: nil)
             .padding(.vertical, 2)
             .frame(width: AnnotationDock.width)
-            .background(Color(nsColor: .windowBackgroundColor), in: shape)
-            .overlay { shape.strokeBorder(.separator) }
             // As in the dock: a click beside the buttons, or on one that is dimmed, too.
-            .contentShape(shape)
+            .contentShape(Rectangle())
             .onTapGesture { model.returnKeysToPages() }
-            .disabled(isDimmed)
+            .modifier(FloatingPanelLook(name: category.localizedName, isDimmed: isDimmed))
             .defaultAppStorage(panels.defaults)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(Text(category.title))
     }
 }
 
@@ -351,9 +377,10 @@ struct AnnotationDockAreaView: NSViewRepresentable {
     func updateNSView(_ view: AnnotationDockArea, context: Context) {}
 }
 
-/// Lies over a panel's heading, or a tab of the sidebar's panels, and takes the mouse there.
+/// Lies over a panel's heading, a tab of the sidebar's panels or a toolbar's grip, and takes the mouse there.
 struct PanelHeadingDragArea: NSViewRepresentable {
     let click: () -> Void
+    var doubleClick: () -> Void = {}
     /// Told of the pointer and of the heading's top left corner, both on the screen.
     let drag: (CGPoint, CGPoint) -> Void
 
@@ -362,6 +389,7 @@ struct PanelHeadingDragArea: NSViewRepresentable {
     func updateNSView(_ view: PanelHeadingDragView, context: Context) {
         view.isEnabled = context.environment.isEnabled
         view.click = click
+        view.doubleClick = doubleClick
         view.drag = drag
     }
 }
@@ -369,11 +397,17 @@ struct PanelHeadingDragArea: NSViewRepresentable {
 final class PanelHeadingDragView: ClickOrDragView {
     var isEnabled = true
     var click: () -> Void = {}
+    var doubleClick: () -> Void = {}
     /// Told of the pointer and of the heading's top left corner, both on the screen.
     var drag: (CGPoint, CGPoint) -> Void = { _, _ in }
 
     override func clicked() {
         if isEnabled { click() }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+        if isEnabled, event.clickCount == 2 { doubleClick() }
     }
 
     override func dragBegan(from event: NSEvent) {

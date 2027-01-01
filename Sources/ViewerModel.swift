@@ -38,6 +38,8 @@ final class ViewerModel {
     /// in the Find field.
     private(set) var findFieldFocusRequests = 0
     #if os(macOS)
+    /// Whether Find has just opened the closed horizontal toolbar, whose new Find field is to take the cursor.
+    @ObservationIgnored var isToolbarOpenedForFind = false
     /// Whether the sidebar's panels are shown with this document, docked and floating (SidebarPanels.swift).
     var isSidebarShown = true
     /// The open panels of the document's window with input that is not in the document yet; floating panels
@@ -603,8 +605,15 @@ final class ViewerModel {
     /// search before the pages get the field's room. A page edit forgets it.
     @ObservationIgnored private(set) var matchShown: (page: PDFPage, bounds: CGRect)?
 
-    /// Opens the Find field, if it is not open yet, and puts the cursor in it.
+    /// Opens the Find field, if it is not open yet, and puts the cursor in it. On the Mac the toolbar it is
+    /// in opens with it.
     func openFindField() {
+        #if os(macOS)
+        if !Toolbars.shared.isOpen(.horizontal) {
+            isToolbarOpenedForFind = true
+            Toolbars.shared.setOpen(.horizontal, true)
+        }
+        #endif
         // Opening it brings the cursor along. Asking for the cursor as well at that moment made the
         // Mac's field sometimes close again at once, so that is only for a field already open.
         if isFindFieldOpen {

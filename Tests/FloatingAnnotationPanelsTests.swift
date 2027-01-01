@@ -50,11 +50,18 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         XCTAssertEqual(arrangement.docked, AnnotationCategory.allCases)
         arrangement.dock(.color, at: 0)
         arrangement.float(.signatureAndSeal, at: CGPoint(x: -120.5, y: 800))
-        let read = Arrangement(rawValue: arrangement.rawValue)
+        arrangement.float(.shapes, at: CGPoint(x: 5, y: 6))
+        arrangement.close(.shapes)
+        arrangement.close(.markers)
+        var read = Arrangement(rawValue: arrangement.rawValue)
         XCTAssertEqual(read, arrangement)
+        XCTAssertEqual(read.closed, [.shapes, .markers])
         XCTAssertEqual(read.order.first, .color)
         XCTAssertEqual(read.floating, [.signatureAndSeal: CGPoint(x: -120.5, y: 800)])
         XCTAssertFalse(read.docked.contains(.signatureAndSeal))
+        XCTAssertFalse(read.docked.contains(.markers))
+        read.open(.shapes)
+        XCTAssertEqual(read.floating[.shapes], CGPoint(x: 5, y: 6))
     }
 
     /// Whatever the defaults hold, every panel is there once.
@@ -312,7 +319,7 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
             var names: [String] = []
             wait {
                 names = panels.windows[category]?.contentView.map { Self.buttons(in: $0).map(\.id) } ?? []
-                return names.count >= 2
+                return !names.isEmpty
             }
             for name in names {
                 window.makeFirstResponder(thumbnails)
@@ -329,13 +336,12 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
                 wait { pagesHaveKeys }
                 XCTAssertTrue(pagesHaveKeys, "\(category) \(name)")
                 pressed += 1
-                // Folded or returned to the dock, it is brought back for the next button.
-                panels.defaults.set("", forKey: AnnotationDock.foldedPanelsKey)
-                if panels.arrangement.floating[category] == nil { panels.float(category, from: AnnotationDockArea()) }
+                // Closed, it is brought back for the next button.
+                panels.open(category)
             }
         }
-        // A heading and a button to return in each, and six colors.
-        XCTAssertGreaterThanOrEqual(pressed, 2 * 7 + 6)
+        // A button to close in each, and six colors.
+        XCTAssertGreaterThanOrEqual(pressed, 8 + 6)
     }
 
     /// A click on a dimmed button acts on nothing, but gives the keys back as well.
@@ -366,8 +372,9 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         XCTAssertTrue(pagesHaveKeys)
     }
 
-    /// The buttons in the headings do without a drag, and returning opens a closed dock.
-    func testFloatingAndReturningWithTheButtons() throws {
+    /// The button in the heading closes a panel, in the dock and floating. Opened again it is where it was, and
+    /// the dock opens for it.
+    func testClosingWithTheButton() throws {
         let (panels, keyDocument) = try makePanels()
         setScreenReader(true)
         defer { setScreenReader(false) }
@@ -376,21 +383,35 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         window.orderFront(nil)
         defer { window.close() }
         keyDocument.model = model
-        func press(_ title: String.LocalizationValue, in view: () -> NSView?) throws {
+        func pressClose(in view: () -> NSView?) throws {
             var button: NSObject?
             wait {
-                let name = String(localized: title) + ": " + String(localized: "Markers")
+                let name = String(localized: "Close") + ": " + String(localized: "Markers")
                 button = view().flatMap { Self.buttons(in: $0).first { $0.name == name }?.element }
                 return button != nil
             }
             Self.press(try XCTUnwrap(button))
         }
-        try press("Float Panel") { window.contentView }
-        XCTAssertNotNil(panels.arrangement.floating[.markers])
+        try pressClose { window.contentView }
+        XCTAssertEqual(panels.arrangement.docked, AnnotationCategory.allCases.filter { $0 != .markers })
         panels.defaults.set(false, forKey: AnnotationDock.isOpenKey)
-        try press("Return Panel to Dock") { panels.windows[.markers]?.contentView }
+        panels.open(.markers)
         XCTAssertEqual(panels.arrangement.docked, AnnotationCategory.allCases)
         XCTAssertTrue(panels.defaults.bool(forKey: AnnotationDock.isOpenKey))
+
+        panels.float(.markers, from: AnnotationDockArea())
+        let place = try XCTUnwrap(panels.arrangement.floating[.markers])
+        try pressClose { panels.windows[.markers]?.contentView }
+        wait { panels.windows.isEmpty }
+        XCTAssertTrue(panels.windows.isEmpty)
+        XCTAssertTrue(panels.defaults.bool(forKey: AnnotationDock.isOpenKey))
+        panels.open(.markers)
+        XCTAssertEqual(panels.arrangement.floating, [.markers: place])
+        panels.returnToDock(.markers)
+        XCTAssertEqual(panels.arrangement.docked, AnnotationCategory.allCases)
+
+        for category in AnnotationCategory.allCases { panels.close(category) }
+        XCTAssertFalse(panels.defaults.bool(forKey: AnnotationDock.isOpenKey), "the dock closes with its last panel")
     }
 
     /// A click leaves the document's window in front, with its keys.

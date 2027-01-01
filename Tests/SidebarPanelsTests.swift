@@ -73,6 +73,42 @@ final class SidebarPanelsTests: AnnotationPanelTestCase {
     }
 
     /// Whatever the defaults hold, every panel is there once.
+    func testAClosedPanelComesBackToItsPlace() throws {
+        var arrangement = Arrangement()
+        arrangement.close([.thumbnails])
+        XCTAssertEqual(names(arrangement.left), [[.bookmarks, .comments]])
+        XCTAssertEqual(arrangement.left.first?.front, .bookmarks)
+        // Kept, it stays closed.
+        arrangement = Arrangement(data: try JSONEncoder().encode(arrangement))
+        XCTAssertNil(arrangement.group(of: .thumbnails))
+        arrangement.open(.thumbnails)
+        XCTAssertEqual(names(arrangement.left), [SidebarPanel.allCases])
+        XCTAssertEqual(arrangement.left.first?.front, .thumbnails)
+
+        // Alone in its group, above another.
+        arrangement.move([.comments], to: .stacked(beside: .bookmarks, isAbove: true))
+        let before = names(arrangement.left)
+        arrangement.close([.comments])
+        arrangement.open(.comments)
+        XCTAssertEqual(names(arrangement.left), before)
+
+        let frame = CGRect(x: 1, y: 2, width: 300, height: 400)
+        arrangement.float([.comments], at: frame)
+        arrangement.close([.comments])
+        XCTAssertTrue(arrangement.floating.isEmpty)
+        // Nothing goes to the tabs of a closed panel.
+        let closed = arrangement
+        arrangement.move([.bookmarks], to: .tab(beside: .comments, before: nil))
+        XCTAssertEqual(arrangement, closed)
+        arrangement.open(.comments)
+        XCTAssertEqual(arrangement.floating.first?.frame, frame)
+
+        for panel in SidebarPanel.allCases { arrangement.close([panel]) }
+        XCTAssertTrue(arrangement.isEmpty)
+        for panel in SidebarPanel.allCases { arrangement.open(panel) }
+        XCTAssertTrue(SidebarPanel.allCases.allSatisfy { arrangement.group(of: $0) != nil })
+    }
+
     func testArrangementReadsAnything() throws {
         XCTAssertEqual(names(Arrangement(data: Data("no".utf8)).left), [SidebarPanel.allCases])
         let id = UUID().uuidString
