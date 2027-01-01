@@ -81,6 +81,28 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         }
     }
 
+    /// The typeface of its characters: one of the three with Japanese characters that every Mac, iPhone and
+    /// iPad has, or one that comes with the app, so that a seal looks the same on each.
+    enum Typeface: String, Codable, CaseIterable, Identifiable, Sendable {
+        case mincho, gothic, roundGothic
+        /// 隷書, the script of old inscriptions that seals are often cut in.
+        case clerical
+        var id: Self { self }
+
+        /// Those a seal of a shape can have: the thin figures of Clerical are not for a date.
+        static func choices(for shape: Shape) -> [Self] { allCases.filter { $0 != .clerical || !shape.isDateStamp } }
+
+        /// The name of its font, in the weight that suits a seal.
+        var fontName: String {
+            switch self {
+            case .mincho: SealGlyph.mincho
+            case .gothic: "HiraginoSans-W6"
+            case .roundGothic: SealGlyph.roundGothic
+            case .clerical: SealGlyph.clerical
+            }
+        }
+    }
+
     /// What it is cut from, which decides how its ink lies on the paper (InkTransfer).
     enum Material: String, Codable, CaseIterable, Identifiable, Sendable {
         case stone
@@ -106,6 +128,8 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var text = ""
     /// The text around the middle of a round seal. A square seal keeps it unused.
     var ringText = ""
+    /// The typeface chosen for it; nil is the usual one of its shape.
+    var typeface: Typeface?
     var ink = Ink.vermilion
     /// What was chosen for it; a date stamp keeps it unused (usedMaterial).
     var material = Material.boxwood
@@ -131,6 +155,14 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
 
     /// Date stamps are always rubber.
     var usedMaterial: Material { shape.isDateStamp ? .rubber : material }
+
+    /// The one chosen, or else Mincho as on carved seals, and on date stamps the Gothic of rubber ones,
+    /// legible at the size of a long name in a narrow band. One chosen that the shape cannot have waits
+    /// for a shape that can.
+    var usedTypeface: Typeface {
+        if let typeface, Typeface.choices(for: shape).contains(typeface) { return typeface }
+        return shape.isDateStamp ? .gothic : .mincho
+    }
 
     /// How it is pressed: as set by hand, or close to the usual.
     var usedInkPress: InkPress { inkPress ?? .usual(pressing: pressing) }
@@ -200,6 +232,15 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         texts.joined().filter { !$0.isWhitespace && SealGlyph(of: $0, isVertical: false).outline.isEmpty }.map { $0 }
     }
 
+    /// The characters Clerical does not have, each once, which are in Mincho instead.
+    var charactersInMinchoInstead: [Character] {
+        guard shape != .waxSeal, usedTypeface == .clerical else { return [] }
+        let cut = texts.joined().filter { !$0.isWhitespace && !charactersWithoutOutline.contains($0) }
+        return cut.enumerated().filter { index, character in
+            SealGlyph.isMissingInClerical(character) && !cut.prefix(index).contains(character)
+        }.map(\.element)
+    }
+
     // MARK: - Layout
 
     /// Where one character goes, in a square of side 1 measured from the bottom left.
@@ -231,15 +272,17 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         switch shape {
         case .square:
             let side = (Self.extent - Self.frameWidth * 2) * 0.93
-            return Self.places(of: columns, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side))
+            return Self.places(of: columns, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side),
+                               font: usedTypeface.fontName)
         case .round:
             // The largest square in the inner circle, a little over its line's inside: characters
             // seldom reach into their corners.
             let side = Self.innerRadius * 2.0.squareRoot() * 0.97
             let ring = Self.places(of: ringCharacters, around: middle, from: Self.innerRadius + 0.01,
-                                   to: Self.extent / 2 - Self.frameWidth)
+                                   to: Self.extent / 2 - Self.frameWidth, font: usedTypeface.fontName)
             return ring + Self.places(of: columns, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2,
-                                                              width: side, height: side))
+                                                              width: side, height: side),
+                                     font: usedTypeface.fontName)
         case .roundDateStamp, .rectangularDateStamp:
             return dateStampPlaces(on: date)
         case .waxSeal:
@@ -249,19 +292,20 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
 
     /// Columns from the right, each divided evenly by its own number of characters: a column of
     /// two has larger characters than one of four, and all reach from the top to the bottom.
-    static func places(of columns: [[Character]], in area: CGRect) -> [Place] {
+    static func places(of columns: [[Character]], in area: CGRect, font: String = SealGlyph.mincho) -> [Place] {
         columns.enumerated().flatMap { column, characters in
             let width = area.width / CGFloat(columns.count), height = area.height / CGFloat(characters.count)
             return characters.enumerated().map { row, character in
                 Place(character: character,
                       center: CGPoint(x: area.maxX - width * (CGFloat(column) + 0.5), y: area.maxY - height * (CGFloat(row) + 0.5)),
-                      size: CGSize(width: width * 0.95, height: height * 0.95), isStretched: true, isVertical: true)
+                      size: CGSize(width: width * 0.95, height: height * 0.95), isStretched: true, isVertical: true, font: font)
             }
         }
     }
 
     /// Characters clockwise on an arc whose middle is at the top, their heads outward.
-    static func places(of characters: [Character], around center: CGPoint, from inner: CGFloat, to outer: CGFloat) -> [Place] {
+    static func places(of characters: [Character], around center: CGPoint, from inner: CGFloat, to outer: CGFloat,
+                       font: String = SealGlyph.mincho) -> [Place] {
         let radius = (inner + outer) / 2
         let step = sweep / CGFloat(characters.count)
         return characters.enumerated().map { index, character in
@@ -269,7 +313,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
             let angle = step * (CGFloat(index) + 0.5) - sweep / 2
             return Place(character: character,
                          center: CGPoint(x: center.x + radius * sin(angle), y: center.y + radius * cos(angle)),
-                         size: CGSize(width: radius * step * 0.9, height: (outer - inner) * 0.8), angle: -angle, isStretched: false)
+                         size: CGSize(width: radius * step * 0.9, height: (outer - inner) * 0.8), angle: -angle, isStretched: false, font: font)
         }
     }
 
@@ -338,27 +382,60 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
 struct SealGlyph {
     /// The heaviest Mincho every Mac, iPhone and iPad has.
     static let mincho = "HiraMinProN-W6"
+    /// The only weight there is of it.
+    static let roundGothic = "HiraMaruProN-W4"
+    /// Aoyagi Reisho Shimo, written by Aoyagi Kozan and made into a font by SIMO. It comes with the app, in
+    /// Sources/Fonts with its own terms: whoever passes it on may not charge for it, and has to pass on the
+    /// two documents beside it as well.
+    static let clerical = "aoyagireisyosimo2"
+    private static let clericalFile = "aoyagireisyosimo_ttf_2_01"
     private static let fontSize: CGFloat = 100
+
+    /// Clerical in the size characters are laid out in, read from its file. It is not registered, so it is in
+    /// no list of fonts. Nil if the file is not there. Never changed, so any thread may use it.
+    nonisolated(unsafe) private static let clericalFont: CTFont? = Bundle.main.url(forResource: clericalFile, withExtension: "ttf")
+        .flatMap { CTFontManagerCreateFontDescriptorsFromURL($0 as CFURL) as? [CTFontDescriptor] }?.first
+        .map { CTFontCreateWithFontDescriptor($0, fontSize, nil) }
+
+    /// Whether Clerical cannot draw a character. For thousands it says it can, but has an empty outline.
+    static func isMissingInClerical(_ character: Character) -> Bool {
+        guard let clericalFont else { return true }
+        var units = Array(String(character).utf16)
+        var glyphs = [CGGlyph](repeating: 0, count: units.count)
+        guard CTFontGetGlyphsForCharacters(clericalFont, &units, &glyphs, units.count) else { return true }
+        return CTFontCreatePathForGlyph(clericalFont, glyphs[0], nil)?.isEmpty ?? true
+    }
+
     /// How much thicker its lines are made, as cut ones are thicker than printed ones, in the size
-    /// it is laid out in: a larger character gets thicker lines. Only the Mincho's, as the lines of
-    /// the other fonts are thick already and would close up.
+    /// it is laid out in: a larger character gets thicker lines. Only those of the fonts with thin lines,
+    /// as others are thick already and would close up.
     private let addedLineWidth: CGFloat
     /// How much of its place's height a character takes up in the font.
-    private static let inkHeight = fontSize * 0.9
+    private let inkHeight: CGFloat
     /// How wide the character is for a place of height 1, unstretched.
-    var widthForHeight: CGFloat { width / Self.inkHeight }
+    var widthForHeight: CGFloat { width / inkHeight }
     /// Never stretched more than this one way than the other.
     private static let largestStretch: CGFloat = 2.8
 
     let outline: CGPath
     private let width: CGFloat
     /// The middle of the font's square above the baseline.
-    private static let middle = fontSize * 0.38
+    private let middle: CGFloat
 
-    /// `isVertical` picks the shape a character has in a column: a long vowel mark stands there.
-    init(of character: Character, isVertical: Bool, font fontName: String = Self.mincho) {
-        addedLineWidth = fontName == Self.mincho ? Self.fontSize * 0.045 : 0
-        let font = CTFontCreateWithName(fontName as CFString, Self.fontSize, nil)
+    /// `isVertical` picks the shape a character has in a column: a long vowel mark stands there. One that
+    /// Clerical does not have is in Mincho, rather than in whatever the system would choose.
+    init(of character: Character, isVertical: Bool, font chosenFont: String = Self.mincho) {
+        let fontName = chosenFont == Self.clerical && Self.isMissingInClerical(character) ? Self.mincho : chosenFont
+        // The characters of Clerical are wide and low: measured over the common kanji, 0.80 of the font's
+        // size high where those of Mincho are 0.92, and their middle is lower.
+        inkHeight = Self.fontSize * (fontName == Self.clerical ? 0.78 : 0.9)
+        middle = Self.fontSize * (fontName == Self.clerical ? 0.354 : 0.38)
+        addedLineWidth = switch fontName {
+        case Self.mincho, Self.clerical: Self.fontSize * 0.045
+        case Self.roundGothic: Self.fontSize * 0.05
+        default: 0
+        }
+        let font = fontName == Self.clerical ? Self.clericalFont! : CTFontCreateWithName(fontName as CFString, Self.fontSize, nil)
         func line(isVertical: Bool) -> CTLine {
             CTLineCreateWithAttributedString(NSAttributedString(string: String(character), attributes: [
                 .init(kCTFontAttributeName as String): font,
@@ -388,11 +465,20 @@ struct SealGlyph {
                 outline.addPath(path, transform: CGAffineTransform(translationX: position.x - origin.x, y: position.y - origin.y))
             }
         }
-        self.outline = outline
+        if isVertical, fontName == Self.clerical, Self.turnedInColumns.contains(character) {
+            // Clerical has no other shape of it for a column, so it is turned clockwise around its middle.
+            var turn = CGAffineTransform(translationX: width / 2, y: middle).rotated(by: -.pi / 2).translatedBy(x: -width / 2, y: -middle)
+            self.outline = outline.copy(using: &turn) ?? outline
+        } else {
+            self.outline = outline
+        }
     }
 
+    /// Long vowel marks, dashes and brackets, which follow the direction of the text.
+    private static let turnedInColumns: Set<Character> = ["ー", "―", "－", "～", "〜", "…", "（", "）", "「", "」", "『", "』", "【", "】"]
+
     func draw(at place: Seal.Place, in context: CGContext) {
-        var scale = CGSize(width: place.size.width / width, height: place.size.height / Self.inkHeight)
+        var scale = CGSize(width: place.size.width / width, height: place.size.height / inkHeight)
         if place.isStretched {
             // A seal's characters are not kept square but fill their places, up to a limit.
             scale = CGSize(width: min(scale.width, scale.height * Self.largestStretch),
@@ -405,7 +491,7 @@ struct SealGlyph {
         context.translateBy(x: place.center.x, y: place.center.y)
         context.rotate(by: place.angle)
         context.scaleBy(x: scale.width, y: scale.height)
-        context.translateBy(x: -width / 2, y: -Self.middle)
+        context.translateBy(x: -width / 2, y: -middle)
         context.addPath(outline)
         context.setLineWidth(addedLineWidth)
         context.setLineJoin(.round)
@@ -417,7 +503,7 @@ struct SealGlyph {
 
 extension Seal {
     private enum CodingKeys: String, CodingKey {
-        case id, madeAt, shape, text, ringText, ink, material, nthPressing, inkPress, organization, wording, dateStyle
+        case id, madeAt, shape, text, ringText, typeface, ink, material, nthPressing, inkPress, organization, wording, dateStyle
         case initials, waxDesign, waxColor, pressing, size
         /// What earlier versions have instead of the material and the pressing.
         case texture
@@ -448,6 +534,7 @@ extension Seal {
         try kept.encode(shape, forKey: .shape)
         try kept.encode(text, forKey: .text)
         try kept.encode(ringText, forKey: .ringText)
+        try kept.encodeIfPresent(typeface, forKey: .typeface)
         try kept.encode(ink, forKey: .ink)
         try kept.encode(material, forKey: .material)
         try kept.encode(nthPressing, forKey: .nthPressing)
@@ -481,6 +568,7 @@ extension Seal {
         nthPressing = min(max(nthPressing, Self.nthPressings.lowerBound), Self.nthPressings.upperBound)
         pressing = try kept.decode(UInt32.self, forKey: .pressing)
         size = try kept.decode(Double.self, forKey: .size)
+        typeface = try kept.decodeIfPresent(Typeface.self, forKey: .typeface)
         organization = try kept.decodeIfPresent(String.self, forKey: .organization) ?? organization
         wording = try kept.decodeIfPresent(String.self, forKey: .wording) ?? wording
         dateStyle = try kept.decodeIfPresent(DateStyle.self, forKey: .dateStyle) ?? dateStyle

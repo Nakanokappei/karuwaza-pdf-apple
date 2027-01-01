@@ -16,6 +16,7 @@ The words the interface uses, and what they are called in the code where the two
 | Date Stamp (Round), Date Stamp (Rectangular) | 日付印（丸）, 日付印（四角） | `Seal.Shape.roundDateStamp`, `.rectangularDateStamp` |
 | Wax Seal | 封蝋 | `Seal.Shape.waxSeal` |
 | Material: Stone, Buffalo Horn, Boxwood, Rubber | 材質: 石, 水牛, つげ, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
+| Typeface: Mincho, Gothic, Round Gothic, Clerical | 書体: 明朝, 角ゴシック, 丸ゴシック, 隷書 | `Seal.Typeface` |
 | Ink Color: Vermilion, Indigo, Black | 朱肉の色: 朱, 藍, 黒 | `Seal.Ink` |
 | Pressing Since It Was Inked | 朱肉をつけてから何回目 | `Seal.nthPressing` (`Seal.pressing` is something else: it picks what is left to chance) |
 | Press Again | 押し直す | `Seal.pressing`, `SealSheet.nextPressing` |

@@ -85,6 +85,73 @@ final class SealTests: XCTestCase {
             .contains { $0.center.y < 0.2 })
     }
 
+    // MARK: - Typeface
+
+    /// Mincho, or Gothic on a date stamp, until another is chosen, which then stays whatever the shape.
+    func testTypefaceIsTheUsualOneOfTheShapeUntilChosen() throws {
+        for shape in Seal.Shape.allCases where shape != .waxSeal {
+            var seal = made("代表者印", shape, around: "株式会社アルファ")
+            (seal.organization, seal.wording) = ("みほん商事", "受領")
+            XCTAssertEqual(seal.usedTypeface, shape.isDateStamp ? .gothic : .mincho)
+            XCTAssertEqual(Set(seal.places(on: .now).map(\.font)), [seal.usedTypeface.fontName])
+            var faces: [[UInt8]] = []
+            for typeface in Seal.Typeface.choices(for: shape) {
+                seal.typeface = typeface
+                XCTAssertEqual(Set(seal.places(on: .now).map(\.font)), [typeface.fontName], "\(shape)")
+                faces.append(try XCTUnwrap(seal.face()).covered)
+                XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
+            }
+            XCTAssertEqual(Set(faces).count, shape.isDateStamp ? 3 : 4, "\(shape)")
+        }
+    }
+
+    /// Each font is there, as the system would put another in its place without a word.
+    func testFontsOfTheTypefacesAreThere() {
+        for typeface in Seal.Typeface.allCases where typeface != .clerical {
+            XCTAssertEqual(CTFontCopyPostScriptName(CTFontCreateWithName(typeface.fontName as CFString, 20, nil)) as String, typeface.fontName)
+        }
+        XCTAssertEqual(Seal.Typeface.allCases.map(\.rawValue), ["mincho", "gothic", "roundGothic", "clerical"], "written into the kept files")
+    }
+
+    /// Clerical is there with its terms; a date stamp does not have it, but keeps it for another shape.
+    func testClericalIsForSealsOnly() throws {
+        for (name, type) in [("aoyagireisyosimo_ttf_2_01", "ttf"), ("フォントの使用方法", "txt"), ("フォントの解説", "pdf")] {
+            XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: type), name)
+        }
+        var seal = made("代表者印", .round, around: "株式会社アルファ")
+        seal.typeface = .clerical
+        XCTAssertEqual(seal.usedTypeface, .clerical)
+        XCTAssertEqual(seal.charactersInMinchoInstead, [])
+        seal.shape = .roundDateStamp
+        XCTAssertEqual(seal.usedTypeface, .gothic)
+        seal.shape = .square
+        XCTAssertEqual(seal.usedTypeface, .clerical)
+    }
+
+    /// A character Clerical lacks, or has with nothing in it, is named once and drawn in Mincho.
+    func testCharactersMissingInClericalAreInMincho() throws {
+        var seal = made("髙﨑髙橋", .round, around: "德山😀")
+        XCTAssertEqual(seal.charactersInMinchoInstead, [], "Mincho has them")
+        seal.typeface = .clerical
+        XCTAssertEqual(seal.charactersInMinchoInstead, ["德", "髙", "﨑"])
+        XCTAssertEqual(seal.charactersWithoutOutline, ["😀"])
+        for character: Character in ["髙", "德", "é"] {
+            XCTAssertEqual(SealGlyph(of: character, isVertical: true, font: SealGlyph.clerical).outline,
+                           SealGlyph(of: character, isVertical: true).outline)
+        }
+        XCTAssertNotEqual(SealGlyph(of: "橋", isVertical: true, font: SealGlyph.clerical).outline, SealGlyph(of: "橋", isVertical: true).outline)
+    }
+
+    /// A long vowel mark stands in a column and lies around the middle, in every typeface.
+    func testLongVowelMarkStandsInColumns() {
+        for typeface in Seal.Typeface.allCases {
+            let standing = SealGlyph(of: "ー", isVertical: true, font: typeface.fontName).outline.boundingBox
+            let lying = SealGlyph(of: "ー", isVertical: false, font: typeface.fontName).outline.boundingBox
+            XCTAssertGreaterThan(standing.height, standing.width * 2, "\(typeface)")
+            XCTAssertGreaterThan(lying.width, lying.height * 2, "\(typeface)")
+        }
+    }
+
     // MARK: - Picture
 
     /// Ink only where the seal has some, in its color, and nothing in between.

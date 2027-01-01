@@ -6770,6 +6770,66 @@
         }
       }
     },
+    "Typeface" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書体"
+          }
+        }
+      }
+    },
+    "Mincho" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "明朝"
+          }
+        }
+      }
+    },
+    "Gothic" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "角ゴシック"
+          }
+        }
+      }
+    },
+    "Round Gothic" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丸ゴシック"
+          }
+        }
+      }
+    },
+    "Clerical" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隷書"
+          }
+        }
+      }
+    },
+    "Not in Clerical, so in Mincho: %@" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隷書にないので明朝にした文字: %@"
+          }
+        }
+      }
+    },
     "Vermilion" : {
       "localizations" : {
         "ja" : {

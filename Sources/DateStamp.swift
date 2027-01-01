@@ -47,8 +47,6 @@ extension Seal {
             .map { Array($0.trimmingCharacters(in: .whitespaces)) }.filter { !$0.isEmpty }
     }
 
-    /// The Gothic of rubber stamps, legible at the size of a long name in a narrow band.
-    private static let gothic = "HiraginoSans-W6"
     private static let dateStampFrameWidth: CGFloat = 0.022
 
     /// Half the height of the middle band.
@@ -76,7 +74,7 @@ extension Seal {
                 let top = isUpper ? far - fromTop : -near - fromTop
                 let half = halfWidth(at: max(abs(top), abs(top - height))) * 0.92
                 return Self.places(ofLine: line, in: CGRect(x: 0.5 - half, y: 0.5 + top - height * 0.95, width: half * 2,
-                                                            height: height * 0.9), font: Self.gothic)
+                                                            height: height * 0.9), font: usedTypeface.fontName)
             }
         }
         return band(organization, isUpper: true) + datePlaces(on: date) + band(wording, isUpper: false)
@@ -86,7 +84,7 @@ extension Seal {
     func datePlaces(on date: Date) -> [Place] {
         let half = halfWidth(at: middleBand * 0.6) * 0.93, height = middleBand * 1.75
         return Self.places(ofLine: Array(dateStyle.text(for: date)),
-                           in: CGRect(x: 0.5 - half, y: 0.5 - height / 2, width: half * 2, height: height), font: Self.gothic)
+                           in: CGRect(x: 0.5 - half, y: 0.5 - height / 2, width: half * 2, height: height), font: usedTypeface.fontName)
     }
 
     /// Characters side by side in the middle of an area, as large as fits: narrowed a little before

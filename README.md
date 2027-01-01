@@ -116,6 +116,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `CompressPDF*`, `PDFCompression`, `DiscardableImages`, `ImagePlacement`, `PDFObjects` | Compress PDF |
 | `FilesDialog`, `FilesSession`, `FileListPane`, `OpenDocumentChoice` | The window or sheet, the list of files, open documents and dropped files of Compress PDF, OCR and Organize & Combine Pages |
 | `ShortcutsActions` | Shortcuts actions |
+| `Fonts` | The font of the typeface Clerical, with its terms |
 | `Localizable.xcstrings` | Interface text in English and Japanese |
 
 [CLAUDE.md](CLAUDE.md) describes the architecture and the PDFKit behavior worth knowing before a change. [docs/glossary.md](docs/glossary.md) lists the words of the interface that the code calls something else. [docs/versioning.md](docs/versioning.md) has the rule for version numbers.
@@ -127,3 +128,5 @@ The app icon is a placeholder, made with ChatGPT.
 Copyright 2026 Nakano Kappei. Licensed under the [Apache License 2.0](LICENSE).
 
 The license covers the code. It does not give permission to use the name "Karuwaza PDF" for your own version, beyond saying where it came from.
+
+It does not cover the typeface Clerical of the stamps either, the free font Aoyagi Reisho Shimo (青柳隷書しも), written by the calligrapher Aoyagi Kozan and made into a font by SIMO, who holds the copyright. It is in [`Sources/Fonts`](Sources/Fonts) as it was published, with the two documents its author asks to pass on together with it. By its terms it may be used for any purpose, commercial ones too, and given to others free of charge, but not for a fee. To sell a version of this app, take the font out of it first.

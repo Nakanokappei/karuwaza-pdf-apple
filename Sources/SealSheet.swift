@@ -85,6 +85,17 @@ private extension Seal {
     }
 }
 
+private extension Seal.Typeface {
+    var title: LocalizedStringKey {
+        switch self {
+        case .mincho: "Mincho"
+        case .gothic: "Gothic"
+        case .roundGothic: "Round Gothic"
+        case .clerical: "Clerical"
+        }
+    }
+}
+
 private extension Seal.Ink {
     var title: LocalizedStringKey {
         switch self {
@@ -346,6 +357,17 @@ struct SealSheet: View {
                 .foregroundStyle(.red)
         }
         if shape != .waxSeal {
+            // The usual one of the shape until another is chosen.
+            segments("Typeface", selection: Binding(get: { seal.wrappedValue.usedTypeface }, set: { seal.wrappedValue.typeface = $0 })) {
+                ForEach(Seal.Typeface.choices(for: shape)) { Text($0.title).tag($0) }
+            }
+            let replaced = seal.wrappedValue.charactersInMinchoInstead
+            if !replaced.isEmpty {
+                Label("Not in Clerical, so in Mincho: \(String(replaced))", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             choice("Ink Color", selection: seal.ink) {
                 ForEach(Seal.Ink.allCases) { Text($0.title).tag($0) }
             }

@@ -36,6 +36,7 @@
 		1CB820F511A198787652FD23 /* AppendedAnnotationsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58324A8315436EA5C6BEA543 /* AppendedAnnotationsTests.swift */; };
 		1D0B506CA916E8795BD3710B /* TabbedWindowRestoration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B377BEABE42358DD0E7336EF /* TabbedWindowRestoration.swift */; };
 		1D1F16D6A0069A8CC1B537A3 /* LoungeFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEE728EDD97706870DEF87D7 /* LoungeFolders.swift */; };
+		2032853CA828416FAB3C0C60 /* フォントの使用方法.txt in Resources */ = {isa = PBXBuildFile; fileRef = 18A4D9AE7B72C11C5C1838E5 /* フォントの使用方法.txt */; };
 		22403ADA3E67733B4EC59936 /* PageEditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAFA71372912ABF36E220359 /* PageEditTests.swift */; };
 		224CB43563677A3F4CD1F78D /* SplitFileTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982FC6776A3CA8C4A88BADA6 /* SplitFileTests.swift */; };
 		234486B77F18313FEC98317C /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C28333C86234FC91D478D3DE /* Assets.xcassets */; };
@@ -161,6 +162,7 @@
 		AC3B09C21B8320FC027B3608 /* PDFCompression.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0F4C4A37129B339BA559B4 /* PDFCompression.swift */; };
 		ACCCDA60B5200442120F0427 /* FilesDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B746DFF872B9CBC5420DAFBB /* FilesDialog.swift */; };
 		ADCFA000CFB84AB037316815 /* DeleteCommentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C12649864B5D1EA4C271710 /* DeleteCommentTests.swift */; };
+		AF24D5709E6FC20A65CC7DA7 /* フォントの解説.pdf in Resources */ = {isa = PBXBuildFile; fileRef = 020617D918F4950E7A0A48C8 /* フォントの解説.pdf */; };
 		AFC17801B7706A95FBA6C06D /* InkPressSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 061106D341136EB983B26050 /* InkPressSettings.swift */; };
 		AFCAC36BC2E236BA5D436AC0 /* BlackOut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7954C31DF6F1EA0E29BE0B1A /* BlackOut.swift */; };
 		B0105162DE55C2DEBF76ACAB /* ContinueReadingOffer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40D7F386ECC2DCAF48E379E /* ContinueReadingOffer.swift */; };
@@ -224,6 +226,7 @@
 		F1844BFB0913F80DCF623770 /* OrganizePagesDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1C97C5E1BEA0D6F7B9E11A8 /* OrganizePagesDialog.swift */; };
 		F3A0D41A4EEE84425F42A12A /* TextRecognitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDA9E65F8F7D8943BAEF8ED5 /* TextRecognitionTests.swift */; };
 		F48CAE4D4FD1798B6003FA7D /* PageRedraw.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C1788B3201114605F80E469 /* PageRedraw.swift */; };
+		F4B1EC3DE0BFFEE36BC490B3 /* aoyagireisyosimo_ttf_2_01.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 0855C2C04E172B3D7B911825 /* aoyagireisyosimo_ttf_2_01.ttf */; };
 		F4F2C3383796EE388D8D1120 /* AnnotationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98B94AF29D8D48B74D52B1EA /* AnnotationViews.swift */; };
 		F5B1A17A5EF16C617BCD064C /* AppendedFormsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9E857B1F0DFCDB4FA3D683D /* AppendedFormsTests.swift */; };
 		F79CF0417603098FBD259F90 /* TabbedWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B603EBC2E734C416214C321 /* TabbedWindow.swift */; };
@@ -253,10 +256,12 @@
 
 /* Begin PBXFileReference section */
 		02025478F5BA6DCB474744E9 /* SelectionPlace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelectionPlace.swift; sourceTree = "<group>"; };
+		020617D918F4950E7A0A48C8 /* フォントの解説.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = "フォントの解説.pdf"; sourceTree = "<group>"; };
 		05132F1E872F08280ECFD0BC /* MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkdownText.swift; sourceTree = "<group>"; };
 		059C1E00E4F66B155442EA18 /* AnnotationPanelTestCase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnnotationPanelTestCase.swift; sourceTree = "<group>"; };
 		061106D341136EB983B26050 /* InkPressSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkPressSettings.swift; sourceTree = "<group>"; };
 		06B0904A0A900D86CC98D18C /* FileMovingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileMovingTests.swift; sourceTree = "<group>"; };
+		0855C2C04E172B3D7B911825 /* aoyagireisyosimo_ttf_2_01.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = aoyagireisyosimo_ttf_2_01.ttf; sourceTree = "<group>"; };
 		09D1BC243D6AC73F646234D1 /* EncryptedFixture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EncryptedFixture.swift; sourceTree = "<group>"; };
 		0BDCF9AD94022444F9BF731C /* FillMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FillMark.swift; sourceTree = "<group>"; };
 		0C31E33AF09126B6DA3AE8D5 /* Focus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Focus.swift; sourceTree = "<group>"; };
@@ -270,6 +275,7 @@
 		17FC4B6F688CDFAC4BE34427 /* DocumentMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentMode.swift; sourceTree = "<group>"; };
 		1836775A3048E9E47BE5A147 /* PageNumbersAndWatermark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageNumbersAndWatermark.swift; sourceTree = "<group>"; };
 		1873C9CCBDAA4C589C31904B /* OpenHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenHistoryTests.swift; sourceTree = "<group>"; };
+		18A4D9AE7B72C11C5C1838E5 /* フォントの使用方法.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "フォントの使用方法.txt"; sourceTree = "<group>"; };
 		196AC487DED3CD5489681D2E /* LoungeGreeting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeGreeting.swift; sourceTree = "<group>"; };
 		19DE1FCC4367FFFB099A141B /* OCRTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCRTests.swift; sourceTree = "<group>"; };
 		1AF1758A624E6404D7BB2428 /* FloatingAnnotationPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingAnnotationPanels.swift; sourceTree = "<group>"; };
@@ -491,6 +497,14 @@
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
+		4D2A20D51437C945A041497E /* Fonts */ = {
+			isa = PBXGroup;
+			children = (
+				FD9BEA9E6691E08B66B47A89 /* Aoyagi Reisho Shimo */,
+			);
+			path = Fonts;
+			sourceTree = "<group>";
+		};
 		5DC07B4BEFF148B5A8DC9DCE /* Tests */ = {
 			isa = PBXGroup;
 			children = (
@@ -735,6 +749,7 @@
 				C3C6FB61F0525E378769EE0C /* ViewerCommands.swift */,
 				43B3255FCCC2A44AA99693B4 /* ViewerModel.swift */,
 				A55537527044EFE7A01A4496 /* WaxSeal.swift */,
+				4D2A20D51437C945A041497E /* Fonts */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -755,6 +770,16 @@
 				5DC07B4BEFF148B5A8DC9DCE /* Tests */,
 				CEB656ECB2FE9EE5F6E0EB00 /* Products */,
 			);
+			sourceTree = "<group>";
+		};
+		FD9BEA9E6691E08B66B47A89 /* Aoyagi Reisho Shimo */ = {
+			isa = PBXGroup;
+			children = (
+				0855C2C04E172B3D7B911825 /* aoyagireisyosimo_ttf_2_01.ttf */,
+				020617D918F4950E7A0A48C8 /* フォントの解説.pdf */,
+				18A4D9AE7B72C11C5C1838E5 /* フォントの使用方法.txt */,
+			);
+			path = "Aoyagi Reisho Shimo";
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -840,6 +865,9 @@
 				FC938FA895A64AEF4211C8A9 /* DocumentIcon.icns in Resources */,
 				3C6171D1BE390E67F1797FFA /* Localizable.xcstrings in Resources */,
 				FC0ACF741FF800DBE1F264EE /* PrivacyInfo.xcprivacy in Resources */,
+				F4B1EC3DE0BFFEE36BC490B3 /* aoyagireisyosimo_ttf_2_01.ttf in Resources */,
+				2032853CA828416FAB3C0C60 /* フォントの使用方法.txt in Resources */,
+				AF24D5709E6FC20A65CC7DA7 /* フォントの解説.pdf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
