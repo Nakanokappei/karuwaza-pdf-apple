@@ -8,6 +8,7 @@ enum LayerListing: String, CaseIterable, Identifiable {
     case kinds = "Kinds"
     /// The topmost first: the annotations, under them the objects drawn with the vertical toolbar, and under
     /// all of that the page's own content. That is their order in the saved file, and only here it can be changed.
+    /// The content can be opened too, but only looked at.
     case stackingOrder = "Stacking Order"
     /// The layers of the PDF itself, in the whole document. Only offered for a file that has some.
     case pdfLayers = "PDF Layers"
@@ -27,6 +28,12 @@ struct LayerList: View {
     @State private var foldedHeadings: Set<String> = []
     /// The layer being dragged to another place in the stacking order, and the place it would get there.
     @State private var drag: (id: Layer.ID, place: Int)?
+    /// Page Content starts closed: it is only read once someone wants to see it.
+    @State private var isContentOpen = false
+    /// What was read of a page's content last.
+    @State private var content: (page: PDFPage, tree: PageContentTree)?
+    /// The containers and drawings in it that are open.
+    @State private var openParts: Set<PageContentPart.ID> = []
     /// More rows than this scroll, so that a floating panel stays on the screen.
     private static let mostRows = 12
     private static let rowHeight: CGFloat = 24
@@ -70,6 +77,8 @@ struct LayerList: View {
         let layers = model.layers(onPage: index)
         let hidden = layers.filter(\.annotation.isHiddenHere)
         let sections = sections(of: layers.reversed())
+        let page = model.document.page(at: index)
+        let contentRows = contentRows(of: page)
         return VStack(alignment: .leading, spacing: 0) {
             Text("Page \(index + 1)")
                 .font(.caption)
@@ -78,17 +87,42 @@ struct LayerList: View {
                 .padding(.horizontal, 6)
                 .padding(.bottom, 2)
             // The headings, the rows under those that are open, and the page's content.
-            if sections.reduce(1, { $0 + 1 + (foldedHeadings.contains($1.id) ? 0 : $1.layers.count) }) > Self.mostRows {
+            if sections.reduce(1, { $0 + 1 + (foldedHeadings.contains($1.id) ? 0 : $1.layers.count) }) + contentRows.count > Self.mostRows {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) { rows(sections) }
+                    LazyVStack(alignment: .leading, spacing: 0) { rows(sections, contentRows) }
                 }
                 .frame(height: CGFloat(Self.mostRows) * Self.rowHeight)
             } else {
-                rows(sections)
+                rows(sections, contentRows)
             }
             // Under the rows, which would otherwise move away from the pointer that has just hidden one.
             if !hidden.isEmpty { hiddenNotice(hidden) }
         }
+        // An edit that changes the content puts another page in the place of this one.
+        .task(id: listing == .stackingOrder && isContentOpen ? page : nil) { await readContent(of: page) }
+    }
+
+    private func readContent(of page: PDFPage?) async {
+        guard listing == .stackingOrder, isContentOpen, let page, content?.page !== page else { return }
+        content = nil
+        openParts = []
+        let tree = await PageContentTree.read(page)
+        if !Task.isCancelled { content = (page, tree) }
+    }
+
+    /// The rows under Page Content, those in an open container after it. None while it is closed.
+    private func contentRows(of page: PDFPage?) -> [PageContentRow.Content] {
+        guard listing == .stackingOrder, isContentOpen else { return [] }
+        guard let content, content.page === page else { return [.note("Reading…")] }
+        var rows: [PageContentRow.Content] = content.tree.isComplete ? [] : [.note("There is more than is listed here.")]
+        func add(_ parts: [PageContentPart], depth: Int) {
+            for part in parts {
+                rows.append(.part(part, depth: depth))
+                if openParts.contains(part.id) { add(part.parts, depth: depth + 1) }
+            }
+        }
+        add(content.tree.parts, depth: 0)
+        return rows.isEmpty ? [.note("None")] : rows
     }
 
     /// Says that something is missing on the screen only, and brings it back.
@@ -114,7 +148,7 @@ struct LayerList: View {
     }
 
     @ViewBuilder
-    private func rows(_ sections: [Section]) -> some View {
+    private func rows(_ sections: [Section], _ contentRows: [PageContentRow.Content]) -> some View {
         ForEach(sections) { section in
             let isFolded = foldedHeadings.contains(section.id)
             Button {
@@ -131,12 +165,7 @@ struct LayerList: View {
                             .foregroundStyle(.secondary)
                             .accessibilityLabel(Text("Hidden on This Screen"))
                     }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isFolded ? 0 : 90))
-                        .padding(.trailing, 10)
-                        .accessibilityHidden(true)
+                    FoldingMark(isOpen: !isFolded)
                 }
                 .contentShape(Rectangle())
             }
@@ -166,7 +195,29 @@ struct LayerList: View {
                 }
             }
         }
-        heading("Page Content", systemImage: "doc.text")
+        if listing == .stackingOrder {
+            Button {
+                isContentOpen.toggle()
+                afterPress()
+            } label: {
+                HStack(spacing: 4) {
+                    heading("Page Content", systemImage: "doc.text")
+                    Spacer(minLength: 0)
+                    FoldingMark(isOpen: isContentOpen)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(isContentOpen ? Text("Expanded") : Text("Collapsed"))
+            ForEach(contentRows) { row in
+                PageContentRow(content: row, isOpen: openParts.contains(row.id), height: Self.rowHeight) {
+                    openParts.formSymmetricDifference([row.id])
+                    afterPress()
+                }
+            }
+        } else {
+            heading("Page Content", systemImage: "doc.text")
+        }
     }
 
     /// A row that can be dragged to another place, or moved there with its context menu.
@@ -226,6 +277,99 @@ struct LayerList: View {
             .padding(.horizontal, 6)
             .frame(minHeight: 24)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// At the right end of a row that can be opened.
+private struct FoldingMark: View {
+    let isOpen: Bool
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .rotationEffect(.degrees(isOpen ? 90 : 0))
+            .padding(.trailing, 10)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A part of the page's content. It can only be looked at, so it is paler than a layer and has neither eye nor lock;
+/// a container or drawing with something in it opens.
+private struct PageContentRow: View {
+    enum Content: Identifiable {
+        case part(PageContentPart, depth: Int)
+        /// Said in place of parts, or over them.
+        case note(LocalizedStringKey)
+
+        var id: PageContentPart.ID { if case let .part(part, _) = self { part.id } else { -1 } }
+    }
+
+    let content: Content
+    let isOpen: Bool
+    let height: CGFloat
+    let toggle: () -> Void
+
+    var body: some View {
+        Group {
+            switch content {
+            case let .note(text):
+                Text(text).font(.caption).foregroundStyle(.tertiary).padding(.leading, 44)
+            case let .part(part, depth):
+                let title = Self.title(of: part.kind)
+                Group {
+                    if part.parts.isEmpty {
+                        label(title, part.kind)
+                    } else {
+                        Button(action: toggle) {
+                            HStack(spacing: 4) {
+                                label(title, part.kind)
+                                Spacer(minLength: 0)
+                                FoldingMark(isOpen: isOpen)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+                    }
+                }
+                .padding(.leading, 20 + CGFloat(min(depth, 6)) * 12)
+                .help(Text(verbatim: title))
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+    }
+
+    private func label(_ title: String, _ kind: PageContentPart.Kind) -> some View {
+        Label { Text(verbatim: title) } icon: { Image(systemName: Self.systemImage(of: kind)) }
+            .labelStyle(PanelLabelStyle())
+            .font(.callout)
+            .foregroundStyle(.secondary)
+            .padding(.leading, 6)
+    }
+
+    private static func title(of kind: PageContentPart.Kind) -> String {
+        switch kind {
+        case let .container(tag): String(localized: "Container <\(tag)>")
+        case let .pdfLayer(name): String(localized: "PDF Layer “\(name)”")
+        case .drawing: String(localized: "Drawing")
+        case .text: String(localized: "Text")
+        case let .image(width, height): String(localized: "Image, \(String(width)) × \(String(height))")
+        case let .paths(count): count == 1 ? String(localized: "Path") : String(localized: "\(count) Paths")
+        case .gradient: String(localized: "Gradient")
+        }
+    }
+
+    private static func systemImage(of kind: PageContentPart.Kind) -> String {
+        switch kind {
+        case .container: "shippingbox"
+        case .pdfLayer: "square.3.layers.3d"
+        case .drawing: "square.on.square.dashed"
+        case .text: "textformat"
+        case .image: "photo"
+        case .paths: "scribble"
+        case .gradient: "circle.lefthalf.filled"
+        }
     }
 }
 
