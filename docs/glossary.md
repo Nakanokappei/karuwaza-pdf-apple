@@ -23,7 +23,8 @@ The words the interface uses, and what they are called in the code where the two
 | Material: Stone, Buffalo Horn, Boxwood, Rubber | 材質: 石, 水牛, つげ, ゴム | `Seal.Material`; how each prints is in `InkTransfer` |
 | Typeface: Mincho, Gothic, Round Gothic, Clerical | 書体: 明朝, 角ゴシック, 丸ゴシック, 隷書 | `Seal.Typeface` |
 | Ink Color: Vermilion, Indigo, Black | 朱肉の色: 朱, 藍, 黒 | `Seal.Ink` |
-| Pressing Since It Was Inked | 朱肉をつけてから何回目 | `Seal.nthPressing` (`Seal.pressing` is something else: it picks what is left to chance) |
+| Once, Continuously | 1回、連続 | `StampPressingMode`; the stamp being pressed is `StampInHand`. Which pressing it is since it was inked is `Seal.nthPressing` (`Seal.pressing` is something else: it picks what is left to chance) |
+| Ink the Stamp | 朱肉をつける | `ViewerModel.inkStamp()` |
 | Press Again | 押し直す | `Seal.pressing`, `SealSheet.nextPressing` |
 | Pressure and Lean | 押し方 | `InkPress`, `InkPressSettings` |
 | Pressure | 押す強さ | `InkPress.pressure` |

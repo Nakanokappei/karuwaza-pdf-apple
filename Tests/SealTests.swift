@@ -249,7 +249,7 @@ final class SealTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: folder) }
         let store = SealStore(folder: folder)
         XCTAssertEqual(store.load(), [])
-        var first = made("代表者印", .round, around: "株式会社アルファ", nthPressing: 3, ink: .indigo)
+        var first = made("代表者印", .round, around: "株式会社アルファ", ink: .indigo)
         first.pressing = 77
         first.size = 18
         first.madeAt = Date(timeIntervalSinceReferenceDate: 100)

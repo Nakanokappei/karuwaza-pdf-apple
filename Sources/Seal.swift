@@ -158,7 +158,8 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var ink = Ink.vermilion
     /// What was chosen for it; a date stamp keeps it unused (usedMaterial).
     var material = Material.boxwood
-    /// Which pressing it shows since the face was inked, the first being 1. Rubber keeps it unused.
+    /// Which pressing its picture shows since the face was inked, the first being 1. It belongs to the stamp in hand
+    /// (StampInHand) and is not kept. Rubber and wax do not show it.
     var nthPressing = 1
     /// How it is pressed, when that was set by hand; nil leaves it to chance, close to the usual.
     var inkPress: InkPress?
@@ -579,25 +580,14 @@ extension Seal {
     private enum CodingKeys: String, CodingKey {
         case id, madeAt, shape, text, ringText, hasOuterRing, middleCircle, facePicture, typeface, ink, material, nthPressing, inkPress, organization, wording, dateStyle
         case initials, waxTypeface, waxDesign, waxColor, pressing, size
-        /// What earlier versions have instead of the material and the pressing.
+        /// What earlier versions have instead of the material.
         case texture
     }
 
     /// How the ink looked in versions before there were materials. Files still say it, as those versions do
-    /// not read a stamp without it.
+    /// not read a stamp without it, but it is not used: a kept stamp is freshly inked.
     private enum Texture: String, Codable {
         case even, natural, faint
-
-        /// The pressing that looks most like it, with boxwood.
-        var nthPressing: Int {
-            switch self {
-            case .even: 1
-            case .natural: 2
-            case .faint: 3
-            }
-        }
-
-        init(nthPressing: Int) { self = nthPressing <= 1 ? .even : nthPressing == 2 ? .natural : .faint }
     }
 
     /// Writes all it is made from.
@@ -614,8 +604,9 @@ extension Seal {
         try kept.encodeIfPresent(typeface, forKey: .typeface)
         try kept.encode(ink, forKey: .ink)
         try kept.encode(material, forKey: .material)
-        try kept.encode(nthPressing, forKey: .nthPressing)
-        try kept.encode(Texture(nthPressing: usedMaterial.runsOutOfInk ? nthPressing : 1), forKey: .texture)
+        // Earlier versions keep the pressing with the stamp.
+        try kept.encode(1, forKey: .nthPressing)
+        try kept.encode(Texture.even, forKey: .texture)
         try kept.encodeIfPresent(inkPress, forKey: .inkPress)
         try kept.encode(organization, forKey: .organization)
         try kept.encode(wording, forKey: .wording)
@@ -639,11 +630,9 @@ extension Seal {
         text = try kept.decode(String.self, forKey: .text)
         ringText = try kept.decode(String.self, forKey: .ringText)
         ink = try kept.decode(Ink.self, forKey: .ink)
-        let texture = try kept.decode(Texture.self, forKey: .texture)
-        // One kept before there were materials becomes boxwood, at the pressing that looks most like it did.
+        _ = try kept.decode(Texture.self, forKey: .texture)
+        // One kept before there were materials becomes boxwood.
         material = try kept.decodeIfPresent(Material.self, forKey: .material) ?? .boxwood
-        nthPressing = try kept.decodeIfPresent(Int.self, forKey: .nthPressing) ?? texture.nthPressing
-        nthPressing = min(max(nthPressing, Self.nthPressings.lowerBound), Self.nthPressings.upperBound)
         pressing = try kept.decode(UInt32.self, forKey: .pressing)
         size = try kept.decode(Double.self, forKey: .size)
         hasOuterRing = try kept.decodeIfPresent(Bool.self, forKey: .hasOuterRing) ?? hasOuterRing

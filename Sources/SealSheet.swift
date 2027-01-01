@@ -109,7 +109,7 @@ private extension Seal.WaxColor {
     }
 }
 
-private extension Seal {
+extension Seal {
     /// What a kept seal is called when it is read out: its words, or for wax and a picture what it is.
     var spokenName: String {
         if shape == .custom { return String(localized: "Custom") }
@@ -163,11 +163,13 @@ private extension Seal.Material {
 // MARK: - The sheet
 
 /// The picture of a seal on white paper, drawn anew when the seal or the date on it changes.
-private struct SealPicture: View {
+struct SealPicture: View {
     let seal: Seal
     let date: Date
     /// Picks what is left to chance; nil shows it as it was when it was made.
     var seed: UInt32?
+    /// Around it, in points.
+    var margin: CGFloat = 8
     @State private var image: CGImage?
 
     var body: some View {
@@ -177,7 +179,7 @@ private struct SealPicture: View {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .scaledToFit()
-                    .padding(8)
+                    .padding(margin)
             }
         }
         .task(id: Shown(seal: seal, date: seal.shape.isDateStamp ? seal.dateStyle.text(for: date) : "", seed: seed)) {
@@ -275,6 +277,7 @@ struct SealSheet: View {
     /// opens, so no two are alike; the pictures show it, so what is seen is what is placed.
     @State private var nextPressing = UInt32.random(in: 1 ... .max)
     @State private var saveFailure: String?
+    @AppStorage(StampPressingMode.key) private var mode = StampPressingMode.once
     /// Whether something is dragged over the form, where a picture for a custom stamp can be dropped.
     @State private var isDropTarget = false
     /// Why a picture did not become the face of a custom stamp.
@@ -299,8 +302,8 @@ struct SealSheet: View {
     private var date: Date { chosenDate ?? today }
 
     var body: some View {
-        SheetFrame("Stamp", confirm: draft == nil ? "Place on Page" : "Keep Stamp", minimumSize: CGSize(width: 600, height: 460),
-                   isConfirmDisabled: draft?.isBlank ?? (selected == nil), onConfirm: draft == nil ? place : keep) {
+        SheetFrame("Stamp", confirm: draft == nil ? "Press Stamp" : "Keep Stamp", minimumSize: CGSize(width: 600, height: 460),
+                   isConfirmDisabled: draft?.isBlank ?? (selected == nil), onConfirm: draft == nil ? pickUp : keep) {
             if let draft {
                 // Not Binding($draft), which crashes when the form reads it once more on its way
                 // out, after the seal was kept.
@@ -346,6 +349,15 @@ struct SealSheet: View {
             .labelStyle(.iconOnly)
             .buttonStyle(.bordered)
             #endif
+            VStack(alignment: .leading, spacing: 4) {
+                StampPressingModePicker(model: model)
+                // On an iPhone the tool strip has both buttons this speaks of.
+                Text(mode == .once ? "After this window closes, press the page where the stamp goes."
+                     : "After this window closes, press the pages as often as you like. The print gets fainter each time, until you choose Ink the Stamp.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             notice
         }
         .padding()
@@ -518,14 +530,6 @@ struct SealSheet: View {
                     ForEach(Seal.Material.allCases) { Text($0.title).tag($0) }
                 }
             }
-            if seal.wrappedValue.usedMaterial.runsOutOfInk {
-                VStack(alignment: .leading, spacing: 4) {
-                    segments("Pressing Since It Was Inked", selection: seal.nthPressing) {
-                        ForEach(Seal.nthPressings, id: \.self) { Text(Self.ordinals[$0 - 1]).tag($0) }
-                    }
-                    Text("There is less ink left each time.").font(.footnote).foregroundStyle(.secondary)
-                }
-            }
             InkPressSettings(seal: seal)
         }
         // In steps of a millimeter, or a twentieth of an inch.
@@ -588,8 +592,6 @@ struct SealSheet: View {
                 .fixedSize()
         }
     }
-
-    private static let ordinals: [LocalizedStringKey] = ["1st", "2nd", "3rd", "4th"]
 
     /// One of a few values, all of them in sight, under its name.
     private func segments<Value: Hashable>(_ title: LocalizedStringKey, selection: Binding<Value>,
@@ -656,7 +658,7 @@ struct SealSheet: View {
             saveFailure = error.localizedDescription
             return
         }
-        seals = store.load()
+        rereadSeals(after: seal)
         selectedID = seal.id
         // It is pressed next as it was seen while it was made.
         nextPressing = seal.pressing
@@ -666,15 +668,23 @@ struct SealSheet: View {
     private func deleteSelected() {
         guard let selected else { return }
         store.delete(selected)
-        seals = store.load()
+        rereadSeals(after: selected)
         selectedID = seals.last?.id
         if seals.isEmpty { draft = Seal() }
     }
 
-    private func place() {
-        // With no date chosen it is the day of this very moment, whatever the sheet still shows.
-        guard let selected, let picture = FillInPicture.seal(selected, on: chosenDate ?? .now, seed: nextPressing) else { return }
-        model.placePictureOnCurrentPage(picture)
+    /// Shows the kept stamps as they are now, here and in the panels. The one that was changed or deleted is not
+    /// pressed as it was before.
+    private func rereadSeals(after changed: Seal) {
+        seals = store.load()
+        KeptStamps.shared.read()
+        if model.stampInHand?.seal.id == changed.id { model.endAnnotationTool() }
+    }
+
+    private func pickUp() {
+        guard let selected else { return }
+        // With no date chosen it is the day of the very moment it is pressed, whatever the sheet still shows.
+        model.pickUp(StampInHand(selected, mode: mode, date: chosenDate, seed: nextPressing))
         dismiss()
     }
 }

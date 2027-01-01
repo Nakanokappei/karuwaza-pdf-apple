@@ -41,7 +41,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Paper, arrow and film sticky notes, and callouts
 - Proofreading marks: insert, replace and delete
 - PDF forms, and marks, text on one line and text in boxes for forms without fields
-- A drawn signature, and stamps: Japanese seals, date stamps, wax seals, and stamps made from a picture. These are pictures, not digital signatures
+- A signature, drawn or taken from a picture, and stamps: Japanese seals, date stamps, wax seals, and stamps made from a picture. These are pictures, not digital signatures
 
 **Text and output**
 
@@ -109,7 +109,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `PageObject*`, `VerticalToolbar`, `LayersPanel` | The shapes and texts drawn into pages, their tools, and the Layers panel |
 | `HorizontalToolbar`, `ToolbarDocking` | The horizontal toolbar, and docking and floating both toolbars |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
-| `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `InkPressSettings`, `StampImpression`, `DateStamp`, `WaxSeal`, `WaxFigure`, `FacePicture`, `DarkParts`, `PictureChoice` | Filling in, signatures and stamps |
+| `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `InkPressSettings`, `StampImpression`, `StampInHand`, `DateStamp`, `WaxSeal`, `WaxFigure`, `FacePicture`, `DarkParts`, `PictureChoice` | Filling in, signatures and stamps |
 | `PageRedraw`, `BlackOut`, `PageNumbersAndWatermark`, `TextRecognition` | Changes that become part of the page |
 | `OCR*`, `PageStraightening` | OCR |
 | `OrganizePages*`, `PageDestinations` | Organize & Combine Pages |

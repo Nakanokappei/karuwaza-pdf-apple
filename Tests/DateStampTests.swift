@@ -161,7 +161,6 @@ final class DateStampTests: XCTestCase {
         expected.text = "代表者印"
         expected.ringText = "株式会社アルファ"
         expected.ink = .vermilion
-        expected.nthPressing = 3
         expected.pressing = 77
         expected.size = 19
         XCTAssertEqual(store.load(), [expected])
