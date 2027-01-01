@@ -294,6 +294,7 @@ extension ViewerModel {
             if let name = mark.replacement { InsertionMark.setReplacement(name, ofStruck: new) }
             new.contents = old.contents
             new.userName = old.userName
+            new.layerName = old.layerName
             return (old: PlacedAnnotation(annotation: old, page: page), new: PlacedAnnotation(annotation: new, page: page))
         }
         apply(.swap(struckText + [change]), actionName: String(localized: "Change Color"))

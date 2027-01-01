@@ -49,7 +49,9 @@ So a word cannot be added to a value without older versions taking the annotatio
 | `KaruwazaProofreading` | Caret, StrikeOut | Insert Text and Replace Text |
 | `KaruwazaObject` | Stamp | A page object; see [Page objects](#page-objects) |
 
-Highlights, underlines, struck out text, notes, shapes, lines and freehand drawings are the standard annotations of PDF, without a private entry.
+Highlights, underlines, struck out text, notes, shapes, lines and freehand drawings are the standard annotations of PDF, without a private entry of this kind.
+
+Any annotation but a form field or a link can also have a `KaruwazaName`; see [below](#karuwazaname).
 
 ### KaruwazaMark
 
@@ -126,6 +128,12 @@ On each StrikeOut that belongs to a replacement: `struck` *name*, such as `struc
 
 The text to put in is the Caret's `/Contents`. The *turn* is how far the line of text is turned from left to right in the page's own space, counterclockwise: 0, 90, 180 or 270, which for upright text is the page's rotation. The *name* is eight hexadecimal digits, and its parts are looked for on the same page only. A StrikeOut without this entry is text to delete.
 
+### KaruwazaName
+
+The name the person gave the annotation in Layers, such as `Seal of the company`: any text, never empty. Without a name there is no entry. It is not drawn, and stays when the annotation is drawn anew. An annotation from another app can have one too. A page object has its name in its [KaruwazaObject](#karuwazaobject).
+
+What is hidden or locked on this screen in Layers is not written at all. Unlock in the File takes ReadOnly (64), Locked (128) and LockedContents (512) out of `/F` and leaves the other flags.
+
 ## Looks of the standard annotations
 
 Highlights, underlines, struck out text, notes, shapes, lines and freehand drawings get a look written from their own entries. It is a Form with the `/BBox` `[0 0 width height]` of the annotation's rectangle and no `/Matrix`, in the space whose corner is the lower left of the rectangle. So the look stays the same when the annotation is moved, and when the page is turned or its `/MediaBox` starts elsewhere than at zero. What reaches over the rectangle is cut off.
@@ -200,8 +208,9 @@ A JSON object:
 | `text` | The words of a text. `text` breaks only where the person did, `areaText` also at the edge of its area. |
 | `fontSize` | 0.1 to 10000 |
 | `isVertical` | Whether the text is vertical, with its lines from right to left |
+| `name` | The name the person gave it in Layers. Left out for none. |
 
-Colors have `red`, `green` and `blue` in sRGB, from 0 to 1. The order of the entries means nothing. All but `fill` and `stroke` have to be there. Entries that are not in this table are ignored, and are lost when the object is drawn anew.
+Colors have `red`, `green` and `blue` in sRGB, from 0 to 1. The order of the entries means nothing. All but `fill`, `stroke` and `name` have to be there. Entries that are not in this table are ignored, and are lost when the object is drawn anew.
 
 An object that cannot be read, such as one of an unknown kind, is still shown and saved as an object, but cannot be changed.
 
@@ -228,7 +237,7 @@ The bytes of the file stay as they are, and what was changed is added after them
 - the first half of `/ID` stays and the second is new
 - in an encrypted file, what is added is encrypted with the file's own key
 
-Added this way are: annotations that were added, changed, deleted or put in another order; bookmarks; pages that were turned, moved, inserted or drawn again; what was filled into form fields; Document Info; page objects.
+Added this way are: annotations that were added, changed, named, unlocked, deleted or put in another order; bookmarks; pages that were turned, moved, inserted or drawn again; what was filled into form fields; Document Info; page objects.
 
 A page keeps its object when it is moved or drawn again, so links, bookmarks and named places go on leading to it. Page labels move with their pages.
 

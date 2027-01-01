@@ -890,6 +890,8 @@ final class ViewerModel {
     @ObservationIgnored var undoManager: UndoManager?
     /// Counts page and annotation edits, so views that list or draw pages know to refresh.
     var revision = 0
+    /// Counts what is hidden or locked on this screen only (LayersOnThisScreen.swift), which is no edit.
+    var layerStateCount = 0
     /// Whether the pages hold form fields, remembered for the revision it was worked out at.
     @ObservationIgnored var formFieldCache: (revision: Int, hasFields: Bool)?
     /// The signature fields that have been signed, read once the document is open; see signedFieldNames.

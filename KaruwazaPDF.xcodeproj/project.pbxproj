@@ -81,6 +81,7 @@
 		45715F0F827B196DFC67EDD4 /* Callout.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1E081FA0C1AA5CDF555A390 /* Callout.swift */; };
 		45789523C1CBAA3218B57091 /* ArrowStickyNote.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7FDD909EFF051FB48D5BF229 /* ArrowStickyNote.swift */; };
 		4614AB8C4A189B3D1F56B2A3 /* LoungeFileMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE33076D14C6739AE5FAFEB /* LoungeFileMenu.swift */; };
+		46541136B65903DDB220CCAA /* LayersOnThisScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F09A7CFC01BB83FF22EEFE /* LayersOnThisScreen.swift */; };
 		4742F13F1EA1A54A66614028 /* AnnotationDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC447AFB2BE0E3C44C989034 /* AnnotationDock.swift */; };
 		4A0F85063AE19FA60AB67F51 /* SidebarPanelArrangement.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00B1AF8DE12CFB0DEAA4C17A /* SidebarPanelArrangement.swift */; };
 		4AE6703BB452A390C6C00562 /* AES256Fixture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78ABA0BE4896494ECDB618CE /* AES256Fixture.swift */; };
@@ -219,6 +220,7 @@
 		D0D0A3C5757C1982380E6757 /* WaxFigure.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5704B9935D12789AFB4C027F /* WaxFigure.swift */; };
 		D1A2CD12A746F1CD4DA6FDD6 /* DocumentTextSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD9369113B213DC166CD440B /* DocumentTextSearch.swift */; };
 		D29CEE2607C0F8FFAAD896F6 /* SealStrokes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4529E3E6566CBF26EADB93C1 /* SealStrokes.swift */; };
+		D2BE3700CE4DAD7B64F74FFE /* LayersOnThisScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82743F6E107CD775E1E409A5 /* LayersOnThisScreenTests.swift */; };
 		D2D91CD677D89315B46F5137 /* ShortcutsActionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34AE2C136A686140760152A8 /* ShortcutsActionsTests.swift */; };
 		D46FBDDA72E411DBFE181702 /* PageDestinations.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20EE371433F229215678539 /* PageDestinations.swift */; };
 		D5C8C6DEA05E303B54BE398A /* ThumbnailTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1150DED2B8833C6445D236E1 /* ThumbnailTools.swift */; };
@@ -419,6 +421,7 @@
 		7C617CE58B3E5D2E46A05DC4 /* PDFStructure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFStructure.swift; sourceTree = "<group>"; };
 		7FDD909EFF051FB48D5BF229 /* ArrowStickyNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrowStickyNote.swift; sourceTree = "<group>"; };
 		815DBD5BEEBAE5C65E17022C /* PageDragTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageDragTests.swift; sourceTree = "<group>"; };
+		82743F6E107CD775E1E409A5 /* LayersOnThisScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayersOnThisScreenTests.swift; sourceTree = "<group>"; };
 		82CAE2B67A7599D14FC7F23A /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		843F1C3DECD472C518FC9243 /* PageBookmarkMark.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageBookmarkMark.swift; sourceTree = "<group>"; };
 		84C7849E721C105AE0D9D0A0 /* SealLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SealLayout.swift; sourceTree = "<group>"; };
@@ -445,6 +448,7 @@
 		A1678CCCFA7D4B09A1E4B4AF /* LoungeFileInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeFileInfo.swift; sourceTree = "<group>"; };
 		A196202E09CAC13526EA2A74 /* CompressPDFDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressPDFDialog.swift; sourceTree = "<group>"; };
 		A1DA24C9E5204B98BBB64034 /* SealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SealTests.swift; sourceTree = "<group>"; };
+		A1F09A7CFC01BB83FF22EEFE /* LayersOnThisScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayersOnThisScreen.swift; sourceTree = "<group>"; };
 		A55537527044EFE7A01A4496 /* WaxSeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaxSeal.swift; sourceTree = "<group>"; };
 		A6AC900525280581CB0C105B /* DocumentReloadingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentReloadingTests.swift; sourceTree = "<group>"; };
 		A6FEBE28D8B0B41AC15869F3 /* LoungeSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeSearch.swift; sourceTree = "<group>"; };
@@ -606,6 +610,7 @@
 				DAE6AF65B09E19082E7C07F3 /* InformationFixture.swift */,
 				41975CB3ACA05FC6C6ACF670 /* InkPressTests.swift */,
 				C394400F40477E1A30BFC320 /* JPEG2000PalettesTests.swift */,
+				82743F6E107CD775E1E409A5 /* LayersOnThisScreenTests.swift */,
 				02D7BBFB1621B041D3B86F3F /* LayerTests.swift */,
 				FD40AB0C7666793938716D90 /* LoungeClickTests.swift */,
 				78A107137999E7456E4A3285 /* LoungeDragScrollTests.swift */,
@@ -723,6 +728,7 @@
 				B414D5BFA501E1E4CC071E15 /* KaruwazaPDF.entitlements */,
 				6EC58CA8C07A3B9E0C4E7E8E /* KaruwazaPDFApp.swift */,
 				6950EF9581829D308412C305 /* Layer.swift */,
+				A1F09A7CFC01BB83FF22EEFE /* LayersOnThisScreen.swift */,
 				FDBAB04BFC934F6448C80509 /* LayersPanel.swift */,
 				C5654657C9DF575B87A2616A /* Links.swift */,
 				82CAE2B67A7599D14FC7F23A /* Localizable.xcstrings */,
@@ -1029,6 +1035,7 @@
 				5A5483DD6467A213F65A7A06 /* JPEG2000Palettes.swift in Sources */,
 				C880CB504BE6ADDA02A8301C /* KaruwazaPDFApp.swift in Sources */,
 				26C0714BDEA202EFCC6BB631 /* Layer.swift in Sources */,
+				46541136B65903DDB220CCAA /* LayersOnThisScreen.swift in Sources */,
 				EAC84F8ED4646C7BAE756BCB /* LayersPanel.swift in Sources */,
 				9C4648E7C4F4DCDD364482B6 /* Links.swift in Sources */,
 				0393B335C7586BCA551FCC73 /* Lounge.swift in Sources */,
@@ -1184,6 +1191,7 @@
 				53362B770EFBD7C1C87CC895 /* InkPressTests.swift in Sources */,
 				B5A1DB2727CA7E136720FB08 /* JPEG2000PalettesTests.swift in Sources */,
 				F650C00267975B1CCFA1E126 /* LayerTests.swift in Sources */,
+				D2BE3700CE4DAD7B64F74FFE /* LayersOnThisScreenTests.swift in Sources */,
 				E48536B2269F203D89BC8A82 /* LoungeClickTests.swift in Sources */,
 				C1C9FED77ABDBF6D2BCB8C79 /* LoungeDragScrollTests.swift in Sources */,
 				7C3ABA0B7C52AEE46E822210 /* LoungeFileMenuTests.swift in Sources */,

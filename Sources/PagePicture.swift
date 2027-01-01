@@ -36,7 +36,8 @@ extension PDFPage {
         // setting of the page, so it is put back as it was once the page is drawn.
         let displayedAnnotations = displaysAnnotations
         if !showingAnnotations { displaysAnnotations = false }
-        draw(with: .cropBox, to: context)
+        // What is hidden on the screen only is in the picture all the same.
+        LayersHiddenHere.showingAll { draw(with: .cropBox, to: context) }
         if !showingAnnotations { displaysAnnotations = displayedAnnotations }
         return context.makeImage()
     }

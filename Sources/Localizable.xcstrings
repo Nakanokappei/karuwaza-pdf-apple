@@ -31,6 +31,36 @@
         }
       }
     },
+    "Hidden on This Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面で非表示"
+          }
+        }
+      }
+    },
+    "Hidden on this screen only. The file and prints still have it." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面でだけ隠しています。ファイルと印刷には残っています。"
+          }
+        }
+      }
+    },
+    "Hide on This Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面で隠す"
+          }
+        }
+      }
+    },
     "Kinds" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -38,6 +68,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "種類"
+          }
+        }
+      }
+    },
+    "Lock on This Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面でロック"
+          }
+        }
+      }
+    },
+    "Rename Layer" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイヤー名を変更"
           }
         }
       }
@@ -58,6 +108,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最背面へ移動"
+          }
+        }
+      }
+    },
+    "Show All" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべて表示"
+          }
+        }
+      }
+    },
+    "Show on This Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面で表示"
           }
         }
       }
@@ -936,6 +1006,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圧縮後"
+          }
+        }
+      }
+    },
+    "Unlock in the File" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルのロックを解除"
+          }
+        }
+      }
+    },
+    "Unlock on This Screen" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面のロックを解除"
           }
         }
       }

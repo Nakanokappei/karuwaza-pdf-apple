@@ -223,7 +223,9 @@ enum PageRedraw {
             redrawn.rotation = source.page.rotation
             // Notes, highlights, links and form fields carry over; popups are recreated by PDFKit as needed.
             for annotation in source.page.annotations where keepingAnnotations && annotation.type != "Popup" {
-                if let copy = annotation.copy() as? PDFAnnotation { redrawn.addAnnotation(copy) }
+                guard let copy = annotation.copy() as? PDFAnnotation else { continue }
+                copy.takeStateHere(from: annotation)
+                redrawn.addAnnotation(copy)
             }
         }
         return Result(pages: made.pages, holder: made.holder)
