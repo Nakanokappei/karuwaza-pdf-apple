@@ -12,7 +12,7 @@ import PDFKit
 /// The measures are those of the looks PDFKit draws, on the page and in a file that is written anew, so that a
 /// field looks the same before and after saving. They are left where PDFKit loses a part of the text: in a field that is
 /// turned, and where the text breaks into lines on a single one. PDFKit draws typed text by itself also where the file
-/// has a look, so those two are seen in other apps, and not in this one. docs/file-format.md has the measures.
+/// has a look, so FormFieldTextFix.swift has it draw those two as they are here. docs/file-format.md has the measures.
 struct FormFieldLook {
     /// What a field has to show.
     private enum Content {
@@ -27,6 +27,8 @@ struct FormFieldLook {
     }
 
     private let size: CGSize
+    /// The lower left corner of the field on its page.
+    private let corner: CGPoint
     /// How far what is in the field is turned against the page, counterclockwise: 90, 270, or 0 for upright.
     private let rotation: Int
     /// Where the field is in the space of its page. PDFKit puts text at whole points there. In a turned field, the
@@ -56,7 +58,7 @@ struct FormFieldLook {
             }
         default: return nil
         }
-        size = field.bounds.size
+        (size, corner) = (field.bounds.size, field.bounds.origin)
         text = field.widgetStringValue ?? ""
         // PDFKit has worked out the font, its size and its color from `/DA`. A size of 0, which leaves the size to
         // the app, is 12 to it.
@@ -104,41 +106,57 @@ struct FormFieldLook {
     func drawing(isOverBackground: Bool) -> QuartzLook? {
         switch content {
         case .checkBox, .radioButton: nil
-        case let .text(isMultiline, boxes):
-            look { context, area in
-                if !isOverBackground {
-                    drawBackground(in: area.insetBy(dx: 1, dy: 1), context)
-                    drawBorder(width: 1, in: area, context)
-                }
-                drawText(isMultiline: isMultiline, boxes: boxes, context)
-            }
-        case .menu:
-            look { context, area in
-                drawBackground(in: area, context)
-                // In the middle of the height, as high as its size, and a whole number of points below the top.
-                let top = area.height - ((area.height - font.pointSize) / 2).rounded(.up)
-                drawRow(text, at: CGPoint(x: 2, y: top), size: CGSize(width: area.width - 4, height: area.height), context)
-                drawBorder(width: borderWidth, in: area, context)
-                drawArrow(in: area, context)
-            }
-        case let .list(choices):
-            look { context, area in
-                drawBackground(in: area, context)
-                drawList(choices, in: area, context)
-                drawBorder(width: borderWidth, in: area, context)
-            }
+        case .text, .menu, .list: QuartzLook(size: size) { context, _ in draw(isOverBackground: isOverBackground, context) }
         }
     }
 
-    /// The look with a drawing that is made upright, in an area whose corner is at zero, and turned as the field is.
-    private func look(_ draw: (CGContext, CGRect) -> Void) -> QuartzLook? {
-        QuartzLook(size: size) { context, _ in
-            switch rotation {
-            case 90: context.concatenate(CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: size.width, ty: 0))
-            case 270: context.concatenate(CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: size.height))
-            default: break
+    /// Draws into the space of the page the field is on: a typed text over what is there already, a field to choose from as a
+    /// whole.
+    func draw(onPageIn context: CGContext) {
+        context.saveGState()
+        context.translateBy(x: corner.x, y: corner.y)
+        context.clip(to: CGRect(origin: .zero, size: size))
+        draw(isOverBackground: true, context)
+        context.restoreGState()
+    }
+
+    /// Whether PDFKit would not show all of what is in the field, but the look made here does.
+    var isCutOffByPDFKit: Bool {
+        switch content {
+        case .checkBox, .radioButton: false
+        case .menu, .list: rotation != 0
+        case let .text(isMultiline, boxes):
+            !text.isEmpty && (rotation != 0 || !isMultiline && boxes == nil && losesLines(in: fittingFont(asInPDFKit: true)))
+        }
+    }
+
+    /// Draws into an area whose corner is at zero. All is drawn upright, and turned as the field is.
+    private func draw(isOverBackground: Bool, _ context: CGContext) {
+        switch rotation {
+        case 90: context.concatenate(CGAffineTransform(a: 0, b: 1, c: -1, d: 0, tx: size.width, ty: 0))
+        case 270: context.concatenate(CGAffineTransform(a: 0, b: -1, c: 1, d: 0, tx: 0, ty: size.height))
+        default: break
+        }
+        let area = CGRect(origin: .zero, size: bounds.size)
+        switch content {
+        case .checkBox, .radioButton: break
+        case let .text(isMultiline, boxes):
+            if !isOverBackground {
+                drawBackground(in: area.insetBy(dx: 1, dy: 1), context)
+                drawBorder(width: 1, in: area, context)
             }
-            draw(context, CGRect(origin: .zero, size: bounds.size))
+            drawText(isMultiline: isMultiline, boxes: boxes, context)
+        case .menu:
+            drawBackground(in: area, context)
+            // In the middle of the height, as high as its size, and a whole number of points below the top.
+            let top = area.height - ((area.height - font.pointSize) / 2).rounded(.up)
+            drawRow(text, at: CGPoint(x: 2, y: top), size: CGSize(width: area.width - 4, height: area.height), context)
+            drawBorder(width: borderWidth, in: area, context)
+            drawArrow(in: area, context)
+        case let .list(choices):
+            drawBackground(in: area, context)
+            drawList(choices, in: area, context)
+            drawBorder(width: borderWidth, in: area, context)
         }
     }
 
@@ -159,7 +177,7 @@ struct FormFieldLook {
     private func drawText(isMultiline: Bool, boxes: Int?, _ context: CGContext) {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = alignment
-        let font = isMultiline ? font : fittingFont(isInBoxes: boxes != nil)
+        let font = isMultiline ? font : fittingFont(asInPDFKit: boxes != nil)
         // Each letter by itself, as PDFKit writes them into a file, also where the font has one sign for two.
         var attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: textColor, .paragraphStyle: paragraph, .ligature: 0]
         if let boxes {
@@ -208,12 +226,12 @@ struct FormFieldLook {
     ///
     /// PDFKit measures with the font of the system, whichever one the field has, and without the margin. In a wider font the
     /// text then breaks, and mostly there is no room for what comes after the first line. So the size goes on getting smaller
-    /// until all lines are seen. Letters in boxes never break.
-    private func fittingFont(isInBoxes: Bool) -> PlatformFont {
+    /// until all lines are seen, but for letters in boxes, which never break.
+    private func fittingFont(asInPDFKit: Bool) -> PlatformFont {
         var size = font.pointSize
         while size > 4 {
             let needed = NSAttributedString(string: text, attributes: [.font: PlatformFont.systemFont(ofSize: size)]).size()
-            if needed.width <= bounds.width, needed.height <= bounds.height, isInBoxes || !losesLines(in: font.withSize(size)) { break }
+            if needed.width <= bounds.width, needed.height <= bounds.height, asInPDFKit || !losesLines(in: font.withSize(size)) { break }
             size = max(4, size - 1)
         }
         return font.withSize(size)
@@ -289,7 +307,7 @@ struct FormFieldLook {
 }
 
 #if os(macOS)
-private typealias PlatformFont = NSFont
+typealias PlatformFont = NSFont
 #else
-private typealias PlatformFont = UIFont
+typealias PlatformFont = UIFont
 #endif

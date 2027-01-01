@@ -15,6 +15,9 @@ final class FormFieldLookTests: XCTestCase {
         var text = ""
     }
 
+    /// As in the app, in which a page view may have been open before or not.
+    override func setUp() async throws { FormFieldTextFix.install() }
+
     private static let longText = "The quick brown fox jumps over the lazy dog"
 
     private static let samples: [Sample] = {
@@ -198,11 +201,53 @@ final class FormFieldLookTests: XCTestCase {
             // Courier is a font with Latin letters only, and its letters are written as they are.
             look.operators.matches(of: /\(([^)]*)\)/).flatMap(\.output.1).filter { $0 != " " }.count
         } }
-        let (now, before) = (try letters(data), try letters(old))
-        XCTAssertEqual(now, [8, 6, 9])
-        XCTAssertLessThan(before[0], now[0])
-        XCTAssertLessThan(before[1], now[1])
+        XCTAssertEqual(try letters(data), [8, 6, 9])
+        // PDFKit is helped to do so too (FormFieldTextFix.swift).
+        XCTAssertEqual(try letters(old), [8, 6, 9])
         try assertAlike(try pageWithLooksOfFields(in: data), try pageWithLooksOfFields(in: old), [shown.annotations[2]], "room for two")
+    }
+
+    /// The page view, thumbnails and a file PDFKit writes anew show the whole text where PDFKit by itself would not, as the
+    /// saved look has it (FormFieldTextFix.swift).
+    func testPDFKitDrawsTheWholeTextToo() throws {
+        let list = "/FT /Ch /Opt [(One) (Two) <FEFF65E5672C>]", font = "/DA (/F0 12 Tf 0 g)"
+        var samples = [
+            Sample(name: "wide", entries: "/FT /Tx /DA (/F2 16 Tf 0 g)", size: CGSize(width: 92, height: 24), text: "0123 4567"),
+            Sample(name: "upright", entries: "/FT /Tx \(font)", size: CGSize(width: 92, height: 24), text: "upright"),
+        ]
+        for turn in [90, 270] {
+            let tall = CGSize(width: 40, height: 110)
+            for (entries, text) in [("/FT /Tx", "Ag 山田 123"), ("/FT /Tx /Ff 4096", "first\nsecond 二"), ("\(list) /Ff 131072", "Two"), (list, "Two"),
+                                    ("/FT /Tx /AP << /N LOOK >>", "over")] {
+                samples.append(.init(name: "\(turn) \(samples.count)", entries: "\(entries) \(font) /MK << /R \(turn) >>", size: tall, text: text))
+            }
+        }
+        // The look comes after the fields.
+        samples = samples.map { .init(name: $0.name, entries: $0.entries.replacingOccurrences(of: "LOOK", with: "\(8 + samples.count) 0 R"), size: $0.size, text: $0.text) }
+        let content = "0.8 1 0.8 rg 0 0 200 200 re f BT /F0 12 Tf 2 5 Td (old) Tj ET"
+        let look = "<< /Type /XObject /Subtype /Form /BBox [0 0 40 110] /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream"
+        for (box, rotation) in [("0 0 400 600", 0), ("100 200 500 800", 90), ("-50 20 350 620", 180), ("0 0 400 600", 270)] {
+            let (_, _, file) = try Fixtures.open(Self.form(samples, box: box, rotation: rotation, further: [look])), shown = try XCTUnwrap(file.pdf.page(at: 0)), name = "\(rotation)"
+            fillIn(samples, on: shown)
+            let data = try file.savedData(keepingFile: false), looks = try pageWithLooksOfFields(in: data), reread = try page(of: data)
+            try assertAlike(shown, looks, shown.annotations, "\(name), before saving")
+            try assertAlike(reread, looks, shown.annotations, "\(name), opened again")
+            let anew = try writtenByPDFKitAlone(file.pdf)
+            try assertAlike(try pageWithLooksOfFields(in: anew), looks, shown.annotations, "\(name), written anew")
+            XCTAssertEqual(try savedLooks(in: anew).map { $0.letters.joined() }, try savedLooks(in: data).map { $0.letters.joined() }, name)
+            // Turned as the page is shown, which is another space than that of the page.
+            func thumbnail(_ page: PDFPage) throws -> [UInt8] {
+                XCTAssertEqual(page.rotation, rotation)
+                var image: NSImage?
+                try inLightMode { image = page.thumbnail(of: CGSize(width: 800, height: 800), for: .mediaBox) }
+                let bitmap = try XCTUnwrap(image?.tiffRepresentation.flatMap(NSBitmapImageRep.init(data:)))
+                return Array(UnsafeBufferPointer(start: try XCTUnwrap(bitmap.bitmapData), count: bitmap.bytesPerRow * bitmap.pixelsHigh))
+            }
+            let (a, b) = (try thumbnail(shown), try thumbnail(looks))
+            XCTAssertEqual(a.count, b.count, name)
+            XCTAssertLessThan(zip(a, b).filter { abs(Int($0) - Int($1)) > 60 }.count, a.count / 2000, "\(name), thumbnail")
+            XCTAssertGreaterThan(a.filter { $0 < 100 }.count, a.count / 500, name)
+        }
     }
 
     /// A button whose look is in the file keeps it, and a field that is as it was keeps all.
