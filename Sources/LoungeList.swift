@@ -114,7 +114,8 @@ extension LoungeView {
         } else if showsFolders {
             if !history.folders.isEmpty { folders }
             // The files of a chosen folder take the list's place, or they would be shown twice.
-            if shownFolder == nil {
+            // Nothing is left for it while the shelves have all files.
+            if shownFolder == nil, !filesBelowShelves(now: now).isEmpty {
                 Section("Recently Opened Files") { rows(now: now) }
             }
         }
@@ -206,13 +207,14 @@ extension LoungeView {
             .filter { textSearch.found[$0.id]?.hasWordToLeaveOut != true }
     }
 
-    /// The files listed. By the date opened they are parted by headings, as the dates on the rows are
+    /// The files listed, without those on the shelves. By the date opened they are parted by headings, as the dates on the rows are
     /// hard to go through; what a search found is short and goes without, and so do the files of one day,
     /// whose rows show when they were opened on it.
     @ViewBuilder
     func rows(now: Date) -> some View {
+        let files = filesBelowShelves(now: now)
         if isSearching {
-            ForEach(listedFiles) { file in
+            ForEach(files) { file in
                 // Found by its name, it opens where it was last read; these are the places in its text.
                 let places = textSearch.found[file.id]?.places ?? []
                 rowAlone(of: file, in: Self.listPlace)
@@ -222,7 +224,7 @@ extension LoungeView {
                 }
             }
         } else if listOrder == .lastOpened && listedDay == nil {
-            ForEach(OpenHistory.periods(of: listedFiles, now: now, calendar: weekStart.calendar), id: \.period) { period, files in
+            ForEach(OpenHistory.periods(of: files, now: now, calendar: weekStart.calendar), id: \.period) { period, files in
                 Text(period.name)
                     .font(.subheadline.bold())
                     .foregroundStyle(.secondary)
@@ -237,9 +239,9 @@ extension LoungeView {
                 }
             }
         } else if showsPictures {
-            pictures(of: listedFiles, namingFolders: OpenHistory.filesSharingAName(listedFiles))
+            pictures(of: files, namingFolders: OpenHistory.filesSharingAName(listedFiles))
         } else {
-            ForEach(listedFiles, id: \.[rowIn: Self.listPlace]) { file in
+            ForEach(files, id: \.[rowIn: Self.listPlace]) { file in
                 let timeThatDay = listedDay.flatMap { day in file.openedTimes.last { Calendar.current.isDate($0, inSameDayAs: day) } }
                 row(of: file, in: Self.listPlace, shownTime: timeThatDay)
             }

@@ -350,6 +350,8 @@ struct DocumentView: View {
         version.openFindField(as: place.find)
         // The file read again stays in the mode the person chose, if its permissions allow it.
         version.choose(model.documentMode)
+        // It is still the same document to the person, so its marks keep their size.
+        version.draggedMarkSizes = model.draggedMarkSizes
         model = version
     }
 

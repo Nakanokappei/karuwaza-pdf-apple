@@ -914,14 +914,15 @@ final class OpenHistory {
 
     /// The documents most often opened around this time of day, on any day: within an hour before
     /// or after the clock time of `now`, across midnight. Missing files are left out, as a shelf is
-    /// for opening; the list below still shows them.
-    func oftenOpenedAtThisTime(now: Date = .now, calendar: Calendar = .current) -> [OpenedFile] {
-        Self.oftenOpenedAtThisTime(files.filter { !missingFiles.contains($0.id) }, now: now, calendar: calendar)
+    /// for opening; the list below still shows them. Files in `shownAbove` are left out as well, and the next ones
+    /// take their places.
+    func oftenOpenedAtThisTime(now: Date = .now, calendar: Calendar = .current, shownAbove: Set<OpenedFile.ID> = []) -> [OpenedFile] {
+        Self.oftenOpenedAtThisTime(files.filter { !missingFiles.contains($0.id) && !shownAbove.contains($0.id) }, now: now, calendar: calendar)
     }
 
-    /// The documents most often opened in the last 30 days. Missing files are left out.
-    func oftenOpenedLately(now: Date = .now) -> [OpenedFile] {
-        Self.oftenOpenedLately(files.filter { !missingFiles.contains($0.id) }, now: now)
+    /// The documents most often opened in the last 30 days. Missing files are left out, and those in `shownAbove`.
+    func oftenOpenedLately(now: Date = .now, shownAbove: Set<OpenedFile.ID> = []) -> [OpenedFile] {
+        Self.oftenOpenedLately(files.filter { !missingFiles.contains($0.id) && !shownAbove.contains($0.id) }, now: now)
     }
 
     static func oftenOpenedAtThisTime(_ files: [OpenedFile], now: Date, calendar: Calendar) -> [OpenedFile] {
@@ -946,7 +947,7 @@ final class OpenHistory {
     /// The files whose name another file here has too, so that the name alone does not tell which
     /// one it is.
     static func filesSharingAName(_ files: [OpenedFile]) -> Set<OpenedFile.ID> {
-        // The same file can be here twice, as it can be on both shelves.
+        // The same file can be here twice.
         let sharing = Dictionary(grouping: files, by: \.name).values.map { Set($0.map(\.id)) }.filter { $0.count > 1 }
         return sharing.reduce(into: []) { $0.formUnion($1) }
     }

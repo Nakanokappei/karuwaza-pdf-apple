@@ -18,9 +18,9 @@ extension LoungeView {
         let groups = if picturesPlace != Self.listPlace {
             [listedFiles.filter { $0.folder.path == picturesPlace }, shownOtherPDFs]
         } else if listOrder == .lastOpened && listedDay == nil {
-            OpenHistory.periods(of: listedFiles, now: .now, calendar: weekStart.calendar).map(\.files)
+            OpenHistory.periods(of: filesBelowShelves(now: .now), now: .now, calendar: weekStart.calendar).map(\.files)
         } else {
-            [listedFiles]
+            [filesBelowShelves(now: .now)]
         }
         return groups.flatMap { PictureLine.lines(of: $0, columnCount: pictureColumnCount) }
     }

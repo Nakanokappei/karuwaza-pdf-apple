@@ -171,6 +171,9 @@ extension ViewerModel {
     func fillIn(on page: PDFPage, from start: CGPoint, to end: CGPoint) {
         guard let area = fillInArea(on: page, from: start, to: end) else { return }
         if let mark = annotationTool.mark {
+            if mark.keepsDraggedSize, !Self.isTap(from: start, to: end) {
+                draggedMarkSizes[mark] = PageRedraw.shownSize(of: area.size, turnedBy: page.rotation)
+            }
             placeMark(FillMark.Drawing(mark: mark, on: page, from: start, to: end), in: area, on: page)
         } else if annotationTool.asksForText {
             // The text is asked for first; the area waits for it.
@@ -184,8 +187,13 @@ extension ViewerModel {
         }
     }
 
+    /// A finger or pointer hardly ever stays on one point, so a tiny drag is a tap.
+    private static func isTap(from start: CGPoint, to end: CGPoint) -> Bool {
+        max(abs(end.x - start.x), abs(end.y - start.y)) < 4
+    }
+
     /// The part of the page a tap or drag with the current tool fills in, inside what is shown of the page: the
-    /// area dragged over, or around a tap the tool's usual size. Nil when there is nothing to
+    /// area dragged over, or around a tap the size last dragged (■ and ●) or the tool's usual one. Nil when there is nothing to
     /// place: a drag off the page, or a tap with Draw Strike Line, which needs a direction, or with
     /// a text tool, whose area sets the size of the text.
     func fillInArea(on page: PDFPage, from start: CGPoint, to end: CGPoint) -> CGRect? {
@@ -202,15 +210,14 @@ extension ViewerModel {
                   hypot(lineEnd.x - lineStart.x, lineEnd.y - lineStart.y) > 2 else { return nil }
             return CGRect(from: lineStart, to: lineEnd).insetBy(dx: -FillMark.strikeLineMargin, dy: -FillMark.strikeLineMargin)
         }
-        let dragged = CGRect(from: start, to: end)
-        // A finger or pointer hardly ever stays on one point, so a tiny drag is a tap.
-        if max(dragged.width, dragged.height) < 4 {
+        if Self.isTap(from: start, to: end) {
             guard !annotationTool.asksForText, box.contains(start) else { return nil }
-            // The usual size is meant as the page is shown.
-            guard let shown = annotationTool.mark?.tappedSize ?? pictureToPlace?.largestSize else { return nil }
+            // These sizes are meant as the page is shown.
+            let markSize = annotationTool.mark.map { draggedMarkSizes[$0] ?? $0.tappedSize }
+            guard let shown = markSize ?? pictureToPlace?.largestSize else { return nil }
             return self.area(ofShownSize: shown, on: page, around: start)
         }
-        let area = dragged.intersection(box)
+        let area = CGRect(from: start, to: end).intersection(box)
         guard !area.isNull, area.width > 2, area.height > 2 else { return nil }
         return area
     }
