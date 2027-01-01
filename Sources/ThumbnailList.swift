@@ -13,7 +13,6 @@ import UniformTypeIdentifiers
 /// dragging pages into another order, which a list brings along, are done here.
 struct ThumbnailList: View {
     let model: ViewerModel
-    let isColumnShown: Bool
     let onChoose: () -> Void
     /// Whether these are the pages of Organize & Combine Pages, which have more room than a sidebar.
     let isPageGrid: Bool
@@ -37,15 +36,13 @@ struct ThumbnailList: View {
     #else
     /// Whether the thumbnails have the keyboard: the arrow keys and Delete then act on pages.
     @State private var hasKeys = false
-    /// When the hidden column last came back or the window last left full screen: the list may
-    /// still change its height for a moment after that. Nil while the column is hidden.
+    /// When the window last left full screen: the list may still change its height for a moment after that.
     @State private var settlingSince: Date?
     #endif
 
-    init(model: ViewerModel, isColumnShown: Bool = true, isPageGrid: Bool = false,
+    init(model: ViewerModel, isPageGrid: Bool = false,
          dropFiles: (([AddedFile], Int) -> Void)? = nil, onChoose: @escaping () -> Void = {}) {
         self.model = model
-        self.isColumnShown = isColumnShown
         self.isPageGrid = isPageGrid
         self.dropFiles = dropFiles
         self.onChoose = onChoose
@@ -172,18 +169,12 @@ struct ThumbnailList: View {
             // back to the middle.
             .onChange(of: layout) { proxy.scrollTo(model.currentPageIndex, anchor: .center) }
             #if os(macOS)
-            // Leaving full screen while the column is hidden (Focus, or the Sidebar button) can put
-            // the list back at the first page, so a column that comes back goes to the page shown.
-            .onChange(of: isColumnShown) { _, isShown in
-                settlingSince = isShown ? .now : nil
-            }
-            // With the column shown, the list keeps its top as the window gets lower, which cuts
-            // the last pages off at the bottom.
+            // The list keeps its top as the window gets lower, which cuts the last pages off at the bottom.
             .onReceive(NotificationCenter.default.publisher(for: NSWindow.didExitFullScreenNotification)) { note in
-                guard isColumnShown, let window = note.object as? NSWindow, window === model.pdfView?.window else { return }
+                guard let window = note.object as? NSWindow, window === model.pdfView?.window else { return }
                 settlingSince = .now
             }
-            // The window may still be shrinking out of full screen in both cases, and nothing tells
+            // The window may still be shrinking out of full screen, and nothing tells
             // when the list has taken its last height (a change of size is told before it has), so
             // the list is put to the page shown again and again until the window has had time to
             // settle. Later the person may have scrolled the list elsewhere, and resizing leaves it.

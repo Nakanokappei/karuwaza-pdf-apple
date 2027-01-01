@@ -19,48 +19,53 @@ struct HorizontalToolbar: View {
     private var hasPages: Bool { !model.isLocked && model.pageCount > 0 }
 
     var body: some View {
-        HStack(spacing: 6) {
-            ToolbarGrip(toolbar: .horizontal)
-            Group {
-                Button("Sidebar", systemImage: "sidebar.left") { model.sidebarToggleRequests += 1 }
-                .help(Text("Sidebar"))
-                Spacer(minLength: 8)
-                FindStatus(model: model)
-                // Needed for whatever is being done, so they are always here rather than in a panel.
-                ForEach(AnnotationTool.selecting) { tool in
-                    AnnotationToolToggle(model: model, tool: tool, afterPress: model.returnKeysToPages)
-                        .help(Text(tool.title))
+        PanelHeading(model: model, name: ToolbarKind.horizontal.localizedName,
+                     close: { Toolbars.shared.setOpen(.horizontal, false) }) {
+            HStack(spacing: 6) {
+                ToolbarGrip(toolbar: .horizontal)
+                Group {
+                    Button("Sidebar", systemImage: "sidebar.left") { model.isSidebarOpen.toggle() }
+                    .help(Text("Sidebar"))
+                    Spacer(minLength: 8)
+                    FindStatus(model: model)
+                    // Needed for whatever is being done, so they are always here rather than in a panel.
+                    ForEach(AnnotationTool.selecting) { tool in
+                        AnnotationToolToggle(model: model, tool: tool, afterPress: model.returnKeysToPages)
+                            .help(Text(tool.title))
+                    }
+                    Toggle(isOn: Binding(get: { isDockOpen }, set: { isOpen in
+                        isDockOpen = isOpen
+                        model.returnKeysToPages()
+                    })) {
+                        ToolbarMenuLabel(title: "Annotation Panels", systemImage: toolPicked?.systemImage
+                                         ?? "pencil.tip.crop.circle")
+                    }
+                    .help(Text("Annotation Panels"))
+                    // The icon's own name ("Markup", "Draw") would replace the button's name for VoiceOver.
+                    .accessibilityLabel(Text("Annotation Panels"))
                 }
-                Toggle(isOn: Binding(get: { isDockOpen }, set: { isOpen in
-                    isDockOpen = isOpen
-                    model.returnKeysToPages()
-                })) {
-                    ToolbarMenuLabel(title: "Annotation Panels", systemImage: toolPicked?.systemImage
-                                     ?? "pencil.tip.crop.circle")
-                }
-                .help(Text("Annotation Panels"))
-                // The icon's own name ("Markup", "Draw") would replace the button's name for VoiceOver.
-                .accessibilityLabel(Text("Annotation Panels"))
-            }
-            .disabled(!hasPages)
-            // Each opens a window of its own, which also takes files: there without pages as well.
-            Divider().frame(height: 18)
-            OCRButton(model: model).help(Text("OCR"))
-            OrganizePagesButton(model: model).help(Text("Organize & Combine Pages"))
-            CompressPDFButton(model: model).help(Text("Compress PDF"))
-            Divider().frame(height: 18)
-            FindField(model: model, text: model.findText, isOpen: model.isFindFieldOpen,
-                      focusRequests: model.findFieldFocusRequests)
-                .frame(minWidth: 120, idealWidth: 200, maxWidth: 220)
                 .disabled(!hasPages)
+                // Each opens a window of its own, which also takes files: there without pages as well.
+                Divider().frame(height: 18)
+                OCRButton(model: model).help(Text("OCR"))
+                OrganizePagesButton(model: model).help(Text("Organize & Combine Pages"))
+                CompressPDFButton(model: model).help(Text("Compress PDF"))
+                Divider().frame(height: 18)
+                FindField(model: model, text: model.findText, isOpen: model.isFindFieldOpen,
+                          focusRequests: model.findFieldFocusRequests)
+                    .frame(minWidth: 120, idealWidth: 200, maxWidth: 220)
+                    .disabled(!hasPages)
+            }
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .toggleStyle(ToolbarToggleStyle())
+            .controlSize(.regular)
+        } options: {
+            ToolbarMoves(model: model, toolbar: .horizontal)
         }
-        .labelStyle(.iconOnly)
-        .buttonStyle(.borderless)
-        .toggleStyle(ToolbarToggleStyle())
-        .controlSize(.regular)
-        .padding(.trailing, 10)
-        .padding(.leading, 4)
+        .padding(.horizontal, 6)
         .frame(height: 38)
+        .coordinateSpace(.named(ToolbarGrip.space))
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
@@ -119,7 +124,12 @@ private struct FindField: NSViewRepresentable {
     let isOpen: Bool
     let focusRequests: Int
 
-    func makeCoordinator() -> Coordinator { Coordinator(model: model, isOpen: isOpen, focusRequests: focusRequests) }
+    func makeCoordinator() -> Coordinator {
+        // Find opened the toolbar for this field: to it that is the same as being opened now.
+        let isOpenedWithToolbar = model.isToolbarOpenedForFind
+        model.isToolbarOpenedForFind = false
+        return Coordinator(model: model, isOpen: isOpen && !isOpenedWithToolbar, focusRequests: focusRequests)
+    }
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
@@ -148,17 +158,20 @@ private struct FindField: NSViewRepresentable {
         coordinator.focusRequests = focusRequests
         if isNewlyOpened || isFocusAsked {
             // The text is selected, so typing replaces the search.
-            DispatchQueue.main.async {
-                if let editor = field.currentEditor() {
-                    editor.selectAll(nil)
-                } else {
-                    // The toolbar may float in a window of its own.
-                    if field.window is FloatingPanel { field.window?.makeKey() }
-                    // A text field that takes the cursor selects its text.
-                    field.window?.makeFirstResponder(field)
-                }
-            }
+            DispatchQueue.main.async { Self.takeCursor(field) }
         }
+    }
+
+    private static func takeCursor(_ field: NSSearchField) {
+        if let editor = field.currentEditor() {
+            editor.selectAll(nil)
+        } else {
+            // A text field that takes the cursor selects its text.
+            field.window?.makeFirstResponder(field)
+        }
+        // The toolbar may float in a window of its own. That takes the keys only once there is a text field
+        // in it that needs them.
+        if let panel = field.window as? FloatingPanel { panel.makeKeyAndOrderFront(nil) }
     }
 
     @MainActor

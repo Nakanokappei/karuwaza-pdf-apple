@@ -32,6 +32,12 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
 
     var id: Self { self }
     var title: LocalizedStringKey { self == .signatureAndSeal ? "Signature & Stamp" : LocalizedStringKey(rawValue) }
+    #if os(macOS)
+    /// The same name as `title`, for a window's title and for VoiceOver.
+    var localizedName: String {
+        self == .signatureAndSeal ? String(localized: "Signature & Stamp") : String(localized: String.LocalizationValue(rawValue))
+    }
+    #endif
 
     var systemImage: String {
         switch self {

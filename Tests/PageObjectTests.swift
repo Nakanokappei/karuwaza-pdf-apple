@@ -309,5 +309,15 @@ final class PageObjectTests: XCTestCase {
         toolbars.dragMoved(to: CGPoint(x: 300, y: 400))
         toolbars.endDragging()
         XCTAssertEqual(Toolbars(defaults: defaults, keyDocument: KeyDocumentWindow()).places[.vertical], .floating(CGPoint(x: 290, y: 405)))
+
+        // Closed, it keeps its place.
+        XCTAssertNotNil(toolbars.windows[.vertical])
+        toolbars.setOpen(.vertical, false)
+        toolbars.updateWindows()
+        XCTAssertNil(toolbars.windows[.vertical])
+        let read = Toolbars(defaults: defaults, keyDocument: KeyDocumentWindow())
+        XCTAssertFalse(read.isOpen(.vertical))
+        XCTAssertTrue(read.isOpen(.horizontal))
+        XCTAssertEqual(read.places[.vertical], .floating(CGPoint(x: 290, y: 405)))
     }
 }
