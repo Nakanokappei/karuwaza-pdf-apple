@@ -148,12 +148,12 @@ final class SidebarPanels {
                 window.show(content)
                 window.title = title
             } else {
-                let window = SidebarPanelWindow(content, title: title)
+                let window = SidebarPanelWindow(content, title: title, model: model)
                 window.resized = { [weak self] in self?.arrangement.setFrame($0, ofFloatingGroup: floating.id) }
                 windows[floating.id] = window
             }
             guard let window = windows[floating.id] else { continue }
-            window.documentUndoManager = model.undoManager
+            window.model = model
             guard window !== draggedWindow, !window.inLiveResize else { continue }
             // The place kept stays the person's: when the display is back, so is the panel.
             let topLeft = AnnotationPanels.placeOnScreen(CGPoint(x: floating.frame.minX, y: floating.frame.maxY),
@@ -161,7 +161,12 @@ final class SidebarPanels {
                                                          visibleFrames: NSScreen.screens.map(\.visibleFrame))
             window.setFrame(CGRect(x: topLeft.x, y: topLeft.y - floating.frame.height,
                                    width: floating.frame.width, height: floating.frame.height), display: true)
-            if !window.isVisible { window.orderFront(nil) }
+            if !window.isVisible {
+                window.orderFront(nil)
+                // AppKit gives a new window's keys to the first view that takes them. The thumbnails would be
+                // marked as if Delete acted on them, while the document's window has the keys.
+                window.makeFirstResponder(nil)
+            }
         }
     }
 
@@ -294,16 +299,22 @@ extension ViewerModel {
 final class SidebarPanelWindow: FloatingPanel, NSWindowDelegate {
     /// Told of the frame the person has dragged the window's edges to.
     var resized: (CGRect) -> Void = { _ in }
-    /// ⌘Z with the keys here undoes in the document.
-    weak var documentUndoManager: UndoManager?
-    override var undoManager: UndoManager? { documentUndoManager }
+    /// The document shown.
+    weak var model: ViewerModel?
 
-    override init<Content: View>(_ content: Content, title: String) {
+    init<Content: View>(_ content: Content, title: String, model: ViewerModel) {
+        self.model = model
         super.init(content, title: title)
         styleMask.insert(.resizable)
         becomesKeyOnlyIfNeeded = false
         minSize = CGSize(width: SidebarWidth.minimum, height: 160)
-        delegate = self
+    }
+
+    /// The first click takes the keys and acts as well. Left to AppKit, SwiftUI lost the click that made the
+    /// window key, and a thumbnail was chosen only by the second one.
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .leftMouseDown, !isKeyWindow { makeKey() }
+        super.sendEvent(event)
     }
 
     /// The highlight in a list says that Delete acts there, so it goes with the keys.
@@ -311,6 +322,10 @@ final class SidebarPanelWindow: FloatingPanel, NSWindowDelegate {
         super.resignKey()
         if attachedSheet == nil { makeFirstResponder(nil) }
     }
+
+    /// ⌘Z with the keys here undoes in the document. Edit > Undo goes by the delegate only, not by an
+    /// `undoManager` of the window's own.
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { model?.undoManager }
 
     func windowDidEndLiveResize(_ notification: Notification) { resized(frame) }
 }
