@@ -103,7 +103,7 @@ private extension Seal.Material {
         switch self {
         case .stone: "Stone"
         case .boxwood: "Boxwood"
-        case .resin: "Resin"
+        case .buffaloHorn: "Buffalo Horn"
         case .rubber: "Rubber"
         }
     }

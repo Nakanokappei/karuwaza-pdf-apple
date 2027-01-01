@@ -114,8 +114,8 @@ struct InkTransfer: Sendable {
     static let boxwood = InkTransfer(
         ink: 1.18, kept: 0.25, lowPlaces: 0.53, lowPlaceSize: 2.15, breaks: 0.2, grainSize: 0.126, softness: 0.55, ownGrain: 0.22,
         rim: 0.21, outline: 0.55, outlineKept: 0.54, pits: 0, specks: 0.03, frame: 0, ragged: 0.03, depth: 2.6)
-    /// Takes up no ink, so it lasts longer, and its low places are missing each time.
-    static let resin = InkTransfer(
+    /// Hard, and takes up hardly any ink, so it lasts longer, and its low places are missing each time.
+    static let buffaloHorn = InkTransfer(
         ink: 1.34, kept: 0.47, lowPlaces: 0.78, lowPlaceSize: 2.8, breaks: 0.525, grainSize: 0.128, softness: 0.5, ownGrain: 0.7,
         rim: 0.9, outline: 0.67, outlineKept: 0.64, pits: 0, specks: 0.01, frame: 0, ragged: 0.03, depth: 3.5)
     /// Its grain shows from the first pressing on, in lines that are cut less smoothly.
@@ -144,7 +144,7 @@ struct SealInk {
         let darkness = switch material {
         case .stone: dabbed(face, .stone)
         case .boxwood: dabbed(face, .boxwood)
-        case .resin: dabbed(face, .resin)
+        case .buffaloHorn: dabbed(face, .buffaloHorn)
         case .rubber: soaked(face)
         }
         let color = (0..<3).map { UInt8(ink.components[$0]) }
@@ -259,15 +259,15 @@ struct SealInk {
         }
     }
 
-    /// How high a character of the date stands, 1 being as high as the rest: most are a little low, now and then
-    /// one is high and prints dark. It goes with the character and its place, so a date looks the same each time.
+    /// How high a character of the date stands, 1 being as high as the rest: most are about as high, now and then
+    /// one is a little higher and prints darker. It goes with the character and its place, so a date looks the same each time.
     private func height(of character: Character, at position: Int) -> Float {
         let code = character.unicodeScalars.first?.value ?? 0
         var noise = SealNoise(seed: faceSeed &* 31 &+ UInt32(position) &* 1009 &+ code &* 7919)
         // The first number hardly differs for seeds near each other.
         _ = noise.next()
         let chance = noise.next()
-        return 0.8 + 0.15 * noise.next() + chance * chance * chance
+        return 0.9 + 0.075 * noise.next() + 0.45 * chance * chance * chance
     }
 
     // MARK: Distances and means
