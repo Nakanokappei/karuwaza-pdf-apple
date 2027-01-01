@@ -21,6 +21,31 @@ struct PageAnnotationChanges {
     /// tell: it links notes and pop-ups to copies of each other that are on no page, and such a copy would
     /// keep the text when that is changed.
     let popups: [Int?]
+    /// The look each annotation the page has now gets in the file.
+    let looks: [Look]
+
+    enum Look {
+        /// The one it has in the file, or none if it has none there.
+        case asInFile
+        case drawn(AnnotationLook)
+        /// As PDFKit writes it: for the kinds `AnnotationLook` does not draw, and for a look that an added
+        /// annotation brought along.
+        case fromPDFKit
+
+        /// The look of `annotation`. `before` is the annotation as it was read, if the file has it.
+        init(of annotation: PDFAnnotation, before: PDFAnnotation?) {
+            guard let look = AnnotationLook(of: annotation) else { self = .fromPDFKit; return }
+            // PDFKit drops the look that came with the file once the color or the size is changed, and shows
+            // the annotation as it draws it itself.
+            if annotation.hasAppearanceStream {
+                self = before == nil ? .fromPDFKit : .asInFile
+            } else if let before, !before.hasAppearanceStream, AnnotationLook(of: before)?.isAlike(look) == true {
+                self = .asInFile
+            } else {
+                self = .drawn(look)
+            }
+        }
+    }
 
     var isEmpty: Bool { changed.isEmpty && removed.isEmpty && !now.contains(nil) && savedPlaces == places }
 
@@ -60,9 +85,9 @@ struct PageAnnotationChanges {
     }
 }
 
-/// Takes added and changed annotations out of a PDF that PDFKit wrote and adds them to the file. PDFKit
-/// draws the look of an annotation as it writes it, so an annotation added this way looks as it did when
-/// PDFKit still wrote the whole file.
+/// Takes added and changed annotations out of a PDF that PDFKit wrote and adds them to the file. The looks of
+/// those without text are written here (AnnotationLook.swift); the others get the look PDFKit draws as it
+/// writes them.
 ///
 /// A changed annotation keeps its object in the file, with every entry PDFKit does not know (who it
 /// answers, its name). Only the entries are taken over that PDFKit writes differently for the annotation
@@ -138,8 +163,12 @@ enum AppendedAnnotations {
                           kind != "Widget" else { return false }
                     var result = PDFRawDictionary()
                     for (key, writtenKey, value) in annotation.entries where !links.contains(key) {
+                        if key == "AP", case .drawn = change.looks[place] { continue }
                         guard let value = entry(key, value) else { return false }
                         result.append(key: key, writtenKey: writtenKey, value: value)
+                    }
+                    if case let .drawn(look) = change.looks[place] {
+                        guard add(look, to: &result, in: &save) else { return false }
                     }
                     result.set("P", to: pages[index].written)
                     if let popup = change.popups[place].flatMap({ references[$0] }) { result.set("Popup", to: popup.written) }
@@ -155,15 +184,26 @@ enum AppendedAnnotations {
                     guard let old = beforeAnnotations[placeInFile],
                           let kind = result.name("Subtype"), kind == change.kinds[place], kind == annotation.name("Subtype"),
                           kind == old.name("Subtype") else { return false }
-                    var keys: Set<String> = []
-                    for key in Set((annotation.entries + old.entries).map(\.key)).subtracting(links) {
+                    var keys: Set<String> = [], compared = Set((annotation.entries + old.entries).map(\.key)).subtracting(links)
+                    var newLook: AnnotationLook?
+                    switch change.looks[place] {
+                    case .asInFile: compared.remove("AP")
+                    case let .drawn(look):
+                        compared.remove("AP")
+                        if !has(look, result, in: save.file) { newLook = look }
+                    case .fromPDFKit: break
+                    }
+                    for key in compared {
                         // What cannot be compared must not pass for unchanged.
                         guard let isAlike = nowSpelling.isAlike(annotation[key], beforeSpelling, old[key]) else { return false }
                         if !isAlike { keys.insert(key) }
                     }
                     // Changed and changed back, only the time differs.
-                    if !keys.subtracting(["M"]).isEmpty {
+                    if !keys.subtracting(["M"]).isEmpty || newLook != nil {
                         isChanged = true
+                        if let newLook {
+                            guard add(newLook, to: &result, in: &save) else { return false }
+                        }
                         for key in keys {
                             guard let new = annotation.entries.last(where: { $0.key == key }) else { result.remove([key]); continue }
                             guard let value = entry(key, new.value) else { return false }
@@ -210,6 +250,24 @@ enum AppendedAnnotations {
         return true
     }
 
+    /// Gives an annotation this look and no other, such as one for the moment it is clicked.
+    private static func add(_ look: AnnotationLook, to annotation: inout PDFRawDictionary, in save: inout AppendedSave) -> Bool {
+        let reference = save.newReference(), form = look.form
+        var looks = PDFRawDictionary()
+        looks.set("N", to: reference.written)
+        annotation.set("AP", to: looks.written)
+        return save.set(reference, to: form.dictionary.written, stream: form.content)
+    }
+
+    /// Whether an annotation in the file has this look already, as after a change that was taken back.
+    private static func has(_ look: AnnotationLook, _ annotation: PDFRawDictionary, in file: PDFStructure) -> Bool {
+        guard let looks = file.resolved(annotation["AP"]).flatMap(PDFRawDictionary.init), looks.entries.count == 1,
+              let form = looks.reference("N").flatMap(file.object), var dictionary = PDFRawDictionary(form.value) else { return false }
+        dictionary.remove(["Length"])
+        let new = look.form
+        return dictionary.written == new.dictionary.written && form.stream == new.content
+    }
+
     /// The annotations of a page, each a reference or, seldom, the dictionary itself.
     private static func annotations(of page: PDFRawDictionary, in structure: PDFStructure) -> [Data]? {
         guard let list = page["Annots"] else { return [] }
@@ -226,6 +284,77 @@ enum AppendedAnnotations {
             PDFScanner.number(number! + (index.isMultiple(of: 2) ? offset.x : offset.y))
         }
         return Data("[\(moved.joined(separator: " "))]".utf8)
+    }
+}
+
+extension AnnotationLook {
+    /// The look an annotation has on its page, or nil for a kind that is not drawn here.
+    fileprivate init?(of annotation: PDFAnnotation) {
+        /// The places of a markup's text, measured from its bounds.
+        func textPlaces() -> [TextPlace] {
+            let bounds = annotation.bounds
+            // Not `quadrilateralPoints`, which answers for the page view (MarkupLineFix.swift).
+            let points = (annotation.value(forAnnotationKey: .quadPoints) as? [NSValue])?.map(\.quadPoint) ?? ViewerModel.quadPoints(of: bounds)
+            return TextPlace.places(points.map { CGPoint(x: $0.x - bounds.minX, y: $0.y - bounds.minY) })
+        }
+        let shape: Shape
+        switch annotation.type {
+        case "Highlight": shape = .highlight(textPlaces())
+        case "Underline": shape = .underline(textPlaces())
+        case "StrikeOut": shape = .strikeOut(textPlaces())
+        case "Ink": shape = .ink((annotation.paths ?? []).map(\.cgPath))
+        case "Square": shape = .square
+        case "Circle": shape = .circle
+        case "Line": shape = .line(from: annotation.startPoint, to: annotation.endPoint,
+                                   startStyle: .init(annotation.startLineStyle), endStyle: .init(annotation.endLineStyle))
+        case "Text": shape = .note(.init(annotation.iconType))
+        default: return nil
+        }
+        self.init(size: annotation.bounds.size, shape: shape)
+        // An annotation in a file may have no color, which the property does not allow for.
+        color = (annotation.value(forAnnotationKey: .color) as? PlatformColor).flatMap(Paint.init)
+        interiorColor = annotation.interiorColor.flatMap(Paint.init)
+        if let border = annotation.border {
+            // PDFKit draws a line also where the file asks for none, and so it is on the page.
+            if border.lineWidth > 0 { lineWidth = border.lineWidth }
+            if border.style == .dashed { dashes = (border.dashPattern ?? []).compactMap { ($0 as? NSNumber).map { CGFloat($0.doubleValue) } } }
+        }
+    }
+}
+
+extension AnnotationLook.LineEnd {
+    fileprivate init(_ style: PDFLineStyle) {
+        self = switch style {
+        case .square: .square
+        case .circle: .circle
+        case .diamond: .diamond
+        case .openArrow: .openArrow
+        case .closedArrow: .closedArrow
+        default: .none
+        }
+    }
+}
+
+extension AnnotationLook.Icon {
+    fileprivate init(_ type: PDFTextAnnotationIconType) {
+        self = switch type {
+        case .comment: .comment
+        case .key: .key
+        case .help: .help
+        case .newParagraph: .newParagraph
+        case .paragraph: .paragraph
+        case .insert: .insert
+        default: .note
+        }
+    }
+}
+
+extension AnnotationLook.Paint {
+    /// The numbers PDFKit writes in `/C`, whatever color space they are of.
+    fileprivate init?(_ color: PlatformColor) {
+        // The last one is the opacity. A pattern has no others.
+        guard let numbers = color.cgColor.components, numbers.count > 1 else { return nil }
+        self.init(components: Array(numbers.dropLast()), opacity: numbers[numbers.count - 1])
     }
 }
 
