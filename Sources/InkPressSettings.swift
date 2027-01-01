@@ -1,26 +1,20 @@
 import SwiftUI
 
-// Setting by hand how a stamp is inked and pressed, and on what paper (InkPress and StampPaper in
-// SealInk.swift), in the sheet a stamp is made in. Whoever leaves this alone gets what is usual for the
-// texture.
+// Setting by hand how a stamp is pressed (InkPress in SealInk.swift), in the sheet a stamp is made in. Whoever
+// leaves this alone gets it pressed as usual, a little differently each time.
 
-/// The sliders for the ink, the pressure and the paper, and where it is pressed harder.
+/// How hard it is pressed, and where harder.
 struct InkPressSettings: View {
     @Binding var seal: Seal
 
-    /// Shows what the texture uses until something is changed; from then on the stamp keeps its own.
+    /// Shows what is left to chance until something is changed; from then on the stamp keeps its own.
     private var press: Binding<InkPress> {
         Binding(get: { seal.usedInkPress }, set: { seal.inkPress = $0 })
     }
 
-    private var paper: Binding<StampPaper> {
-        Binding(get: { seal.usedPaper }, set: { seal.paper = $0 })
-    }
-
     var body: some View {
-        DisclosureGroup("Ink, Pressure and Paper") {
+        DisclosureGroup("Pressure and Lean") {
             VStack(alignment: .leading, spacing: 12) {
-                slider("Ink Amount", value: press.inkAmount, in: InkPress.inkAmounts)
                 slider("Pressure", value: press.pressure, in: InkPress.pressures)
                 HStack(spacing: 16) {
                     LeanControl(press: press)
@@ -33,11 +27,8 @@ struct InkPressSettings: View {
                             .disabled(press.wrappedValue.leanStrength == 0)
                     }
                 }
-                slider("Ink at the Edges", value: press.edgeInk, in: InkPress.edgeInks)
-                slider("Paper Roughness", value: paper.roughness, in: StampPaper.roughnesses)
-                slider("Bleeding", value: paper.bleeding, in: StampPaper.bleedings)
-                Button("Use the Texture’s Settings") { (seal.inkPress, seal.paper) = (nil, nil) }
-                    .disabled(seal.inkPress == nil && seal.paper == nil)
+                Button("Press as Usual") { seal.inkPress = nil }
+                    .disabled(seal.inkPress == nil)
             }
             .padding(.top, 8)
         }

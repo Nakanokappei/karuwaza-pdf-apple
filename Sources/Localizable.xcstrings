@@ -6620,36 +6620,6 @@
         }
       }
     },
-    "Ink at the Edges" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "縁の朱肉だまり"
-          }
-        }
-      }
-    },
-    "Ink, Pressure and Paper" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "朱肉・押し方・紙"
-          }
-        }
-      }
-    },
-    "Ink Amount" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "朱肉の量"
-          }
-        }
-      }
-    },
     "Pressure" : {
       "localizations" : {
         "ja" : {
@@ -6680,42 +6650,12 @@
         }
       }
     },
-    "Use the Texture’s Settings" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "質感の設定に戻す"
-          }
-        }
-      }
-    },
     "Drag toward the side that is pressed harder." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "強く押す側へドラッグします。"
-          }
-        }
-      }
-    },
-    "Paper Roughness" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "紙の粗さ"
-          }
-        }
-      }
-    },
-    "Bleeding" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "にじみ"
           }
         }
       }
@@ -6866,46 +6806,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "橙"
-          }
-        }
-      }
-    },
-    "Even" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "均一"
-          }
-        }
-      }
-    },
-    "Natural" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自然"
-          }
-        }
-      }
-    },
-    "Faint" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "かすれ"
-          }
-        }
-      }
-    },
-    "Texture" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "質感"
           }
         }
       }
@@ -9334,6 +9234,136 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "垂直ツールバー"
+          }
+        }
+      }
+    },
+    "Stone" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "石"
+          }
+        }
+      }
+    },
+    "Boxwood" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "つげ"
+          }
+        }
+      }
+    },
+    "Resin" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樹脂"
+          }
+        }
+      }
+    },
+    "Rubber" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ゴム"
+          }
+        }
+      }
+    },
+    "Material" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "材質"
+          }
+        }
+      }
+    },
+    "Pressing Since It Was Inked" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "朱肉をつけてから何回目"
+          }
+        }
+      }
+    },
+    "1st" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1回目"
+          }
+        }
+      }
+    },
+    "2nd" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2回目"
+          }
+        }
+      }
+    },
+    "3rd" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "3回目"
+          }
+        }
+      }
+    },
+    "4th" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4回目"
+          }
+        }
+      }
+    },
+    "There is less ink left each time." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押すたびに、残る朱肉が減ります。"
+          }
+        }
+      }
+    },
+    "Pressure and Lean" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "押し方"
+          }
+        }
+      }
+    },
+    "Press as Usual" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いつもの押し方に戻す"
           }
         }
       }

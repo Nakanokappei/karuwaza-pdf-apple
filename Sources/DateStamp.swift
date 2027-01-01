@@ -79,10 +79,14 @@ extension Seal {
                                                             height: height * 0.9), font: Self.gothic)
             }
         }
+        return band(organization, isUpper: true) + datePlaces(on: date) + band(wording, isUpper: false)
+    }
+
+    /// The characters of the date in the middle band.
+    func datePlaces(on date: Date) -> [Place] {
         let half = halfWidth(at: middleBand * 0.6) * 0.93, height = middleBand * 1.75
-        let middle = Self.places(ofLine: Array(dateStyle.text(for: date)),
-                                 in: CGRect(x: 0.5 - half, y: 0.5 - height / 2, width: half * 2, height: height), font: Self.gothic)
-        return band(organization, isUpper: true) + middle + band(wording, isUpper: false)
+        return Self.places(ofLine: Array(dateStyle.text(for: date)),
+                           in: CGRect(x: 0.5 - half, y: 0.5 - height / 2, width: half * 2, height: height), font: Self.gothic)
     }
 
     /// Characters side by side in the middle of an area, as large as fits: narrowed a little before

@@ -1,18 +1,16 @@
 import XCTest
 @testable import KaruwazaPDF
 
-/// How much ink a stamp has and how it is pressed (InkPress and SealInk in SealInk.swift).
+/// How a stamp is pressed (InkPress and SealInk in SealInk.swift).
 @MainActor
 final class InkPressTests: XCTestCase {
     private static let side = 128
     /// A face that is covered all over.
     private static let full = [UInt8](repeating: 255, count: side * side)
-    /// Bars with gaps between them, for ink to run into.
-    private static let bars: [UInt8] = (0..<side * side).map { ($0 % side) % 16 < 8 ? 255 : 0 }
 
-    private func ink(_ press: InkPress?, on face: [UInt8] = full, texture: Seal.Texture = .natural, seed: UInt32 = 3) -> [Double] {
-        let ink = SealInk(ink: .black, texture: texture, pressing: seed, isRound: false, press: press, width: 18)
-        let pixels = face.withUnsafeBufferPointer { ink.press($0, side: Self.side) }
+    private func ink(_ press: InkPress, material: Seal.Material = .boxwood, nthPressing: Int = 2) -> [Double] {
+        let ink = SealInk(ink: .black, material: material, nthPressing: nthPressing, press: press, faceSeed: 5, pressing: 3, width: 9)
+        let pixels = ink.press(SealFace(side: Self.side, covered: Self.full))
         return stride(from: 3, to: pixels.count, by: 4).map { Double(pixels[$0]) / 255 }
     }
 
@@ -20,51 +18,28 @@ final class InkPressTests: XCTestCase {
         ink.indices.reduce(0) { $0 + (isCounted($1 % Self.side, $1 / Self.side) ? ink[$1] : 0) }
     }
 
-    func testNothingIsPrintedWithoutInkOrPressure() {
-        for texture in Seal.Texture.allCases {
-            XCTAssertEqual(total(ink(InkPress(inkAmount: 0), texture: texture)), 0, "\(texture)")
-            XCTAssertEqual(total(ink(InkPress(pressure: 0), texture: texture)), 0, "\(texture)")
+    /// Nothing without pressure, and never less with more of it.
+    func testMorePressurePrintsMore() {
+        for material in Seal.Material.allCases {
+            let printed = stride(from: 0.0, through: 2, by: 0.25).map { total(ink(InkPress(pressure: $0), material: material)) }
+            XCTAssertEqual(printed[0], 0, "\(material)")
+            XCTAssertTrue(zip(printed, printed.dropFirst()).allSatisfy(<=), "\(material): \(printed)")
+            XCTAssertGreaterThan(printed[8], printed[2] * 1.3, "\(material)")
         }
     }
 
-    /// More ink and more pressure never print less, with the same spots.
-    func testMoreInkAndPressurePrintMore() {
-        for texture in Seal.Texture.allCases {
-            let amounts = stride(from: 0.0, through: 2, by: 0.25)
-            let byInk = amounts.map { total(ink(InkPress(inkAmount: $0), on: Self.bars, texture: texture)) }
-            let byPressure = amounts.map { total(ink(InkPress(pressure: $0), on: Self.bars, texture: texture)) }
-            for printed in [byInk, byPressure] {
-                XCTAssertTrue(zip(printed, printed.dropFirst()).allSatisfy(<=), "\(texture): \(printed)")
-                XCTAssertGreaterThan(printed[8], printed[1] * 1.5, "\(texture)")
-            }
-        }
-    }
-
-    /// Usual ink stays on the face; too much of it runs into the gaps.
-    func testTooMuchInkRunsOutOfTheEdges() {
-        func inGaps(_ press: InkPress) -> Double { total(ink(press, on: Self.bars, texture: .even)) { x, _ in x % 16 >= 8 } }
-        XCTAssertEqual(inGaps(InkPress()), 0)
-        XCTAssertGreaterThan(inGaps(InkPress(inkAmount: 2, pressure: 1.5)), 100)
-    }
-
-    /// Without a lean every side is as dark; with one, the side it points to is darker, up being up.
+    /// The side it leans to is darker, up being up.
     func testItIsDarkerWhereItIsPressedHarder() {
         let middle = Self.side / 2
-        func halves(_ press: InkPress) -> (right: Double, left: Double, top: Double, bottom: Double) {
-            let ink = ink(press, texture: .even)
-            return (total(ink) { x, _ in x >= middle }, total(ink) { x, _ in x < middle },
-                    total(ink) { _, y in y < middle }, total(ink) { _, y in y >= middle })
+        for material in Seal.Material.allCases {
+            var press = InkPress(pressure: 0.8)
+            press.setLean(strength: 0.5, direction: 0)
+            let right = ink(press, material: material)
+            XCTAssertGreaterThan(total(right) { x, _ in x >= middle }, total(right) { x, _ in x < middle } * 1.2, "\(material)")
+            press.setLean(strength: 0.5, direction: 90)
+            let up = ink(press, material: material)
+            XCTAssertGreaterThan(total(up) { _, y in y < middle }, total(up) { _, y in y >= middle } * 1.2, "\(material)")
         }
-        let even = halves(InkPress())
-        XCTAssertEqual(even.right, even.left, accuracy: 0.001)
-        XCTAssertEqual(even.top, even.bottom, accuracy: 0.001)
-        var press = InkPress(pressure: 0.6)
-        press.setLean(strength: 0.5, direction: 0)
-        XCTAssertGreaterThan(halves(press).right, halves(press).left * 1.2)
-        press.setLean(strength: 0.5, direction: 90)
-        XCTAssertGreaterThan(halves(press).top, halves(press).bottom * 1.2)
-        press.setLean(strength: 0.5, direction: 180)
-        XCTAssertGreaterThan(halves(press).left, halves(press).right * 1.2)
     }
 
     func testLeanAsStrengthAndDirection() {
@@ -80,21 +55,29 @@ final class InkPressTests: XCTestCase {
         XCTAssertEqual(press.leanStrength, 1, accuracy: 0.0001)
         // Never less than no pressure, however far it leans.
         XCTAssertEqual(InkPress(pressure: 0.2, lean: SIMD2(1, 0)).pressure(at: SIMD2(-1, 0)), 0)
-        let limited = InkPress(inkAmount: 50, pressure: -3, lean: SIMD2(9, 0)).limited
-        XCTAssertEqual(limited, InkPress(inkAmount: 2, pressure: 0, lean: SIMD2(1, 0)))
+        XCTAssertEqual(InkPress(pressure: -3, lean: SIMD2(9, 0)).limited, InkPress(pressure: 0, lean: SIMD2(1, 0)))
     }
 
-    /// What was set by hand is kept with the stamp; one kept before has none and looks as its texture does.
-    func testInkAndPressureAreKept() throws {
+    /// Left alone it is pressed close to the usual, a little differently each time; set by hand it stays.
+    func testUsualPressIsLeftToChance() {
+        let presses = (1...200).map { InkPress.usual(pressing: $0 &* 7_919) }
+        XCTAssertTrue(presses.allSatisfy { (0.95...1.05).contains($0.pressure) && (0.03...0.15).contains($0.leanStrength) })
+        XCTAssertNotEqual(presses[0], presses[1])
+        XCTAssertEqual(InkPress.usual(pressing: 9), InkPress.usual(pressing: 9))
+    }
+
+    /// What was set by hand is kept with the stamp, in a form earlier versions read too.
+    func testPressIsKept() throws {
         var seal = Seal()
         let before = try JSONEncoder().encode(seal)
         XCTAssertFalse(String(decoding: before, as: UTF8.self).contains("inkPress"))
         XCTAssertNil(try JSONDecoder().decode(Seal.self, from: before).inkPress)
-        XCTAssertEqual(seal.usedInkPress, .usual(for: .natural, pressing: 1))
-        seal.inkPress = InkPress(inkAmount: 1.4, pressure: 0.7, lean: SIMD2(0.1, -0.2))
-        XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
-        // The usual settings set by hand print the same.
-        let usual = InkPress.usual(for: .faint, pressing: 3)
-        XCTAssertEqual(ink(usual, texture: .faint), ink(nil, texture: .faint))
+        seal.inkPress = InkPress(pressure: 0.7, lean: SIMD2(0.1, -0.2))
+        let kept = try JSONEncoder().encode(seal)
+        XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: kept), seal)
+        XCTAssertTrue(String(decoding: kept, as: UTF8.self).contains(#""inkAmount":1"#))
+        // One with more set by hand than there is now keeps how it was pressed.
+        let earlier = Data(#"{"inkAmount":1.2,"pressure":0.9,"lean":[0.1,0],"edgeInk":1}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(InkPress.self, from: earlier), InkPress(pressure: 0.9, lean: SIMD2(0.1, 0)))
     }
 }

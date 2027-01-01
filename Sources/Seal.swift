@@ -71,12 +71,19 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         }
     }
 
-    /// How the ink lies on the paper. One choice instead of a slider for each thing that wears an
-    /// impression: they come together on paper, and most settings of their own look wrong.
-    enum Texture: String, Codable, CaseIterable, Identifiable, Sendable {
-        case even, natural, faint
+    /// What it is cut from, which decides how its ink lies on the paper (InkTransfer).
+    enum Material: String, Codable, CaseIterable, Identifiable, Sendable {
+        case stone, boxwood, resin
+        /// Soaked with its own ink, unlike the others, which are dabbed with it.
+        case rubber
         var id: Self { self }
+
+        /// Whether its ink gets less from one pressing to the next.
+        var runsOutOfInk: Bool { self != .rubber }
     }
+
+    /// How many pressings there are from one inking to the next.
+    static let nthPressings = 1...4
 
     var id = UUID()
     /// When it was made, which orders the kept seals.
@@ -87,11 +94,12 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// The text around the middle of a round seal. A square seal keeps it unused.
     var ringText = ""
     var ink = Ink.vermilion
-    var texture = Texture.natural
-    /// How it is inked and pressed, when that was set by hand; nil is as usual for its texture.
+    /// What was chosen for it; a date stamp keeps it unused (usedMaterial).
+    var material = Material.boxwood
+    /// Which pressing it shows since the face was inked, the first being 1. Rubber keeps it unused.
+    var nthPressing = 1
+    /// How it is pressed, when that was set by hand; nil leaves it to chance, close to the usual.
     var inkPress: InkPress?
-    /// The paper it is made for, when that was set by hand; nil is as usual for its texture.
-    var paper: StampPaper?
     /// The name in the upper band of a date stamp.
     var organization = ""
     /// The word in the lower band of a date stamp, such as 受領 or RECEIVED.
@@ -108,14 +116,16 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// The length of its side, its width or its diameter on paper, in millimeters.
     var size = Shape.square.usualSize
 
-    /// How it is inked and pressed: as set by hand, or as usual for its texture.
-    var usedInkPress: InkPress { inkPress ?? .usual(for: texture, pressing: pressing) }
+    /// Date stamps are always rubber.
+    var usedMaterial: Material { shape.isDateStamp ? .rubber : material }
 
-    /// The paper it is pressed on: as set by hand, or as usual for its texture.
-    var usedPaper: StampPaper { paper ?? .usual(for: texture) }
-    /// Whether it looks a little different each time it is pressed.
-    var isLeftToChance: Bool {
-        shape == .waxSeal || texture != .even || usedPaper != .usual(for: .even)
+    /// How it is pressed: as set by hand, or close to the usual.
+    var usedInkPress: InkPress { inkPress ?? .usual(pressing: pressing) }
+
+    /// Picks what is uneven about its face, such as the grain of its stone. It goes with the stamp, so that
+    /// the same places are thin each time it is pressed. Not a hash value, which is another at every launch.
+    var faceSeed: UInt32 {
+        withUnsafeBytes(of: id.uuid) { $0.reduce(2_166_136_261) { ($0 ^ UInt32($1)) &* 16_777_619 } }
     }
 
     /// The size in points, 72 to an inch.
@@ -196,7 +206,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     /// The part of the picture's side that is the seal: a little paper is left around it, so that
     /// no edge is cut.
     static let extent: CGFloat = 0.98
-    private static let frameWidth: CGFloat = 0.036
+    static let frameWidth: CGFloat = 0.036
     /// The radius of the round seal's inner circle.
     private static let innerRadius: CGFloat = 0.245
     /// How far around the text goes; the gap is at the bottom.
@@ -276,7 +286,12 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         shapes.setStrokeColor(gray: 1, alpha: 1)
         draw(in: shapes, on: date)
         guard let data = shapes.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
-        return SealFace(side: side, covered: Array(UnsafeBufferPointer(start: data, count: side * side)))
+        let characters = shape.isDateStamp ? datePlaces(on: date).map { place in
+            SealFace.DateCharacter(character: place.character, area: CGRect(
+                x: (place.center.x - place.size.width / 2) * CGFloat(side), y: (1 - place.center.y - place.size.height / 2) * CGFloat(side),
+                width: place.size.width * CGFloat(side), height: place.size.height * CGFloat(side)))
+        } : []
+        return SealFace(side: side, covered: Array(UnsafeBufferPointer(start: data, count: side * side)), dateCharacters: characters)
     }
 
     /// Draws the frame and the characters, evenly, into a square of side 1. Of a wax seal, what
@@ -388,6 +403,53 @@ struct SealGlyph {
 }
 
 extension Seal {
+    private enum CodingKeys: String, CodingKey {
+        case id, madeAt, shape, text, ringText, ink, material, nthPressing, inkPress, organization, wording, dateStyle
+        case initials, waxDesign, waxColor, pressing, size
+        /// What earlier versions have instead of the material and the pressing.
+        case texture
+    }
+
+    /// How the ink looked in versions before there were materials. Files still say it, as those versions do
+    /// not read a stamp without it.
+    private enum Texture: String, Codable {
+        case even, natural, faint
+
+        /// The pressing that looks most like it, with boxwood.
+        var nthPressing: Int {
+            switch self {
+            case .even: 1
+            case .natural: 2
+            case .faint: 3
+            }
+        }
+
+        init(nthPressing: Int) { self = nthPressing <= 1 ? .even : nthPressing == 2 ? .natural : .faint }
+    }
+
+    /// Writes all it is made from.
+    func encode(to encoder: any Encoder) throws {
+        var kept = encoder.container(keyedBy: CodingKeys.self)
+        try kept.encode(id, forKey: .id)
+        try kept.encode(madeAt, forKey: .madeAt)
+        try kept.encode(shape, forKey: .shape)
+        try kept.encode(text, forKey: .text)
+        try kept.encode(ringText, forKey: .ringText)
+        try kept.encode(ink, forKey: .ink)
+        try kept.encode(material, forKey: .material)
+        try kept.encode(nthPressing, forKey: .nthPressing)
+        try kept.encode(Texture(nthPressing: usedMaterial.runsOutOfInk ? nthPressing : 1), forKey: .texture)
+        try kept.encodeIfPresent(inkPress, forKey: .inkPress)
+        try kept.encode(organization, forKey: .organization)
+        try kept.encode(wording, forKey: .wording)
+        try kept.encode(dateStyle, forKey: .dateStyle)
+        try kept.encode(initials, forKey: .initials)
+        try kept.encode(waxDesign, forKey: .waxDesign)
+        try kept.encode(waxColor, forKey: .waxColor)
+        try kept.encode(pressing, forKey: .pressing)
+        try kept.encode(size, forKey: .size)
+    }
+
     /// Reads a kept seal. What later versions added is missing in one kept before, and then has the
     /// value a new seal has; the first properties must all be there, or the file is something else.
     init(from decoder: any Decoder) throws {
@@ -399,7 +461,11 @@ extension Seal {
         text = try kept.decode(String.self, forKey: .text)
         ringText = try kept.decode(String.self, forKey: .ringText)
         ink = try kept.decode(Ink.self, forKey: .ink)
-        texture = try kept.decode(Texture.self, forKey: .texture)
+        let texture = try kept.decode(Texture.self, forKey: .texture)
+        // One kept before there were materials becomes boxwood, at the pressing that looks most like it did.
+        material = try kept.decodeIfPresent(Material.self, forKey: .material) ?? .boxwood
+        nthPressing = try kept.decodeIfPresent(Int.self, forKey: .nthPressing) ?? texture.nthPressing
+        nthPressing = min(max(nthPressing, Self.nthPressings.lowerBound), Self.nthPressings.upperBound)
         pressing = try kept.decode(UInt32.self, forKey: .pressing)
         size = try kept.decode(Double.self, forKey: .size)
         organization = try kept.decodeIfPresent(String.self, forKey: .organization) ?? organization
@@ -409,6 +475,5 @@ extension Seal {
         waxDesign = try kept.decodeIfPresent(WaxDesign.self, forKey: .waxDesign) ?? waxDesign
         waxColor = try kept.decodeIfPresent(WaxColor.self, forKey: .waxColor) ?? waxColor
         inkPress = try kept.decodeIfPresent(InkPress.self, forKey: .inkPress)
-        paper = try kept.decodeIfPresent(StampPaper.self, forKey: .paper)
     }
 }

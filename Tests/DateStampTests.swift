@@ -14,7 +14,6 @@ final class DateStampTests: XCTestCase {
         seal.organization = organization
         seal.wording = wording
         seal.dateStyle = style
-        seal.texture = .even
         seal.ink = .black
         return seal
     }
@@ -162,7 +161,7 @@ final class DateStampTests: XCTestCase {
         expected.text = "代表者印"
         expected.ringText = "株式会社アルファ"
         expected.ink = .darkVermilion
-        expected.texture = .faint
+        expected.nthPressing = 3
         expected.pressing = 77
         expected.size = 19
         XCTAssertEqual(store.load(), [expected])
@@ -271,6 +270,9 @@ final class DateStampTests: XCTestCase {
         XCTAssertEqual(picture.image.height, 328)
         XCTAssertEqual(picture.largestSize.width, 40 / 25.4 * 72, accuracy: 0.001)
         XCTAssertEqual(picture.largestSize.height, 40 / 25.4 * 72 * 0.64, accuracy: 0.001, "the outline while it is dragged")
+        // The frame reaches as far as it should; on the page its outermost pixels are too pale to be counted.
+        let data = try XCTUnwrap(picture.image.dataProvider?.data as Data?), columns = (0..<512).filter { data[(164 * 512 + $0) * 4 + 3] > 0 }
+        XCTAssertEqual(CGFloat(columns.last! - columns.first! + 1), 512 * 0.98, accuracy: 2)
         let width = 40 / 25.4 * 72 * 0.98, height = 40 / 25.4 * 72 * 0.62
         let plain = try XCTUnwrap(Fixtures.document(pages: [{ _ in }], mediaBox: CGRect(x: -12, y: 12, width: 300, height: 240))
             .dataRepresentation())
@@ -293,8 +295,8 @@ final class DateStampTests: XCTestCase {
                     let shownPage = try XCTUnwrap(document.page(at: 0))
                     XCTAssertEqual(shownPage.annotations.count, placement == .annotation ? 1 : 0, message)
                     let drawn = try Picture(of: shownPage), ink = drawn.inkBox
-                    XCTAssertEqual(ink.width, width, accuracy: 1, message)
-                    XCTAssertEqual(ink.height, height, accuracy: 1, message)
+                    XCTAssertEqual(ink.width, width, accuracy: 1.5, message)
+                    XCTAssertEqual(ink.height, height, accuracy: 1.5, message)
                     let shown = center.applying(PageRedraw.shownSpace(of: shownPage).inverted())
                     XCTAssertEqual(ink.midX, shown.x, accuracy: 1, message)
                     XCTAssertEqual(ink.midY, shown.y, accuracy: 1, message)
