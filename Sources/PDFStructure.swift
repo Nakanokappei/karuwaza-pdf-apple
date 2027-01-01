@@ -192,6 +192,15 @@ struct PDFStructure {
         return PDFRawDictionary(value)
     }
 
+    /// Whether the file says that it has the object. What refers to one it does not have stands for nothing.
+    func has(_ reference: Reference) -> Bool {
+        switch places[reference.number] {
+        case let .inFile(_, generation): generation == reference.generation
+        case .inStream: reference.generation == 0
+        case .free, nil: false
+        }
+    }
+
     /// Where an object starts in the file. Nil for one that is packed into another.
     func offset(of reference: Reference) -> Int? {
         guard case let .inFile(offset, _) = places[reference.number], scanner(at: reference) != nil else { return nil }
@@ -218,6 +227,20 @@ struct PDFStructure {
     func resolved(_ value: Data?) -> Data? {
         guard let value else { return nil }
         return Reference(value).map { object($0)?.value } ?? value
+    }
+
+    /// How far up a page's entries are looked for, against a tree that leads back to itself.
+    private static let deepestPage = 64
+
+    /// An entry of a page, or of the nearest group of pages above it that has one.
+    func entry(_ key: String, of page: PDFRawDictionary) -> Data? {
+        var node = page
+        for _ in 0..<Self.deepestPage {
+            if let value = node[key], resolved(value) != nil { return value }
+            guard let parent = node.reference("Parent").flatMap(dictionary) else { return nil }
+            node = parent
+        }
+        return nil
     }
 
     /// The pages in their order, or nil when the page tree does not hold together.

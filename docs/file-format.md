@@ -291,6 +291,17 @@ The bytes of the file stay as they are, and what was changed is added after them
 
 Added this way are: annotations that were added, changed, named, unlocked, deleted or put in another order; bookmarks; pages that were turned, moved, inserted or drawn again; what was filled into form fields; Document Info; page objects.
 
+**An inserted page** is copied out of the file it comes from, object by object: what it draws, with its fonts and pictures as they are there, its boxes, its `/Rotate`, `/UserUnit` and `/Group`, what it takes from the page tree, and its annotations with every entry, also those the app does not know. What belongs to the other document stays there:
+
+- of the page: scripts (`/AA`), `/Metadata`, `/PieceInfo`, `/StructParents` and every entry not named above; page objects are plain content from then on
+- of an annotation: `/AA`, `/PA`, `/OC`, `/StructParent`, `/AF`, and attached files, sounds, films and models. Of the actions only those of a link stay that lead somewhere (`GoTo`, `GoToR`, `URI`, `Named`), without `/Next`.
+- the names of places, which are written as the places they stand for. A link to a page that was not inserted leads nowhere.
+- layers. A page that draws with layers, or that leads to another part of its document, is drawn again first, so that only what is seen of it is in the file. So is one whose file does not hold together.
+
+**A page drawn again** gets the content, the resources and the group of the PDF made for the drawing. Its other entries stay but for `/Thumb` and `/StructParents`.
+
+**The entries of an annotation** that was added here are written by the app itself, and of a changed one only those that are different. `/Rect` is the rectangle the look is made for.
+
 A page keeps its object when it is moved or drawn again, so links, bookmarks and named places go on leading to it. Page labels move with their pages.
 
 ### Writing the file anew

@@ -48,6 +48,8 @@ final class FileAsRead {
     private var pagesAsRead: [PDFPage]?
     /// The place in the file of those pages, and of each page drawn again for one of them.
     private var pagePlaces: [ObjectIdentifier: (page: PDFPage, place: Int)] = [:]
+    /// The pages drawn again for inserted ones, each with the page that was inserted.
+    private var insertedPages: [ObjectIdentifier: (page: PDFPage, inserted: PDFPage)] = [:]
 
     init(contents: Data, original: Data? = nil) {
         self.contents = contents
@@ -87,9 +89,14 @@ final class FileAsRead {
             for (place, page) in pages.enumerated() { pagePlaces[ObjectIdentifier(page)] = (page, place) }
         }
         // Taking a step back, the new page is one that is known.
-        for replacement in replaced where pagePlaces[ObjectIdentifier(replacement.new)] == nil {
-            guard let place = pagePlaces[ObjectIdentifier(replacement.old)]?.place else { continue }
-            pagePlaces[ObjectIdentifier(replacement.new)] = (replacement.new, place)
+        for replacement in replaced {
+            let (old, new) = (ObjectIdentifier(replacement.old), ObjectIdentifier(replacement.new))
+            guard pagePlaces[new] == nil, insertedPages[new] == nil, !insertedPages.values.contains(where: { $0.inserted === replacement.new }) else { continue }
+            if let place = pagePlaces[old]?.place {
+                pagePlaces[new] = (replacement.new, place)
+            } else {
+                insertedPages[new] = (replacement.new, insertedPages[old]?.inserted ?? replacement.old)
+            }
             annotationsAreCopied(from: replacement.old, to: replacement.new)
         }
     }
@@ -114,16 +121,17 @@ final class FileAsRead {
         changedAnnotations.formUnion(copies.filter { changedAnnotations.contains($0.key) }.values.map(ObjectIdentifier.init))
     }
 
-    /// The pages of the document with their places in the file, or nil when that is not known.
-    private func pages(of document: PDFDocument) -> [AppendedPages.Page]? {
-        guard let pagesAsRead else {
-            return (0..<document.pageCount).compactMap { index in
-                document.page(at: index).map { .init(page: $0, placeInFile: index, isDrawnAgain: false) }
-            }
-        }
-        return (0..<document.pageCount).compactMap(document.page).map { page in
-            let place = pagePlaces[ObjectIdentifier(page)]?.place
-            return .init(page: page, placeInFile: place, isDrawnAgain: place.map { pagesAsRead[$0] !== page } ?? false)
+    /// The pages of the document with their places in the file.
+    private func pages(of document: PDFDocument) -> [AppendedPages.Page] {
+        (0..<document.pageCount).compactMap(document.page).enumerated().map { index, page in
+            guard let pagesAsRead else { return .init(page: page, placeInFile: index, original: page) }
+            if let place = pagePlaces[ObjectIdentifier(page)]?.place { return .init(page: page, placeInFile: place, original: pagesAsRead[place]) }
+            let inserted = insertedPages[ObjectIdentifier(page)]?.inserted ?? page
+            var result = AppendedPages.Page(page: page, placeInFile: nil, original: inserted)
+            // Only those that are known again on the page now can be copied.
+            let asRead = annotationsAsRead[ObjectIdentifier(page)]?.annotations ?? (page === inserted ? page.annotations : nil)
+            if let asRead, let brought = inserted.source.flatMap(InsertedPage.annotations), brought.map(\.read.type) == asRead.map(\.type) { result.annotationsBrought = brought }
+            return result
         }
     }
 
@@ -193,7 +201,8 @@ final class FileAsRead {
     }
 
     private func keptData(of document: PDFDocument) -> Data? {
-        guard !hasOtherChanges, let info, let original = opened(contents), let pages = pages(of: document),
+        let pages = pages(of: document)
+        guard !hasOtherChanges, let info, let original = opened(contents),
               Set(pages.compactMap(\.placeInFile)) == Set(0..<original.pageCount), let fields = fieldChanges(on: pages), !fields.contains(where: \.isEmptied),
               let changes = annotationChanges(on: pages, since: original) else { return nil }
         let new = DocumentInfo(attributes: document.documentAttributes ?? [:])
@@ -234,77 +243,34 @@ final class FileAsRead {
 
     private func add(_ changes: Changes, to save: inout AppendedSave) -> Bool {
         let document = changes.document
-        // PDFKit writes the annotations and the pages, as they are now and as they were read, and what differs is
-        // taken over, but for the looks made here (AnnotationLook.swift, QuartzLook.swift). That takes the time of writing the whole
-        // document, so it is done only for these.
-        var now: (structure: PDFStructure, document: PDFDocument)?
-        if !changes.annotations.isEmpty || changes.pages.contains(where: { $0.placeInFile == nil || $0.isDrawnAgain }) {
-            now = Self.writtenByPDFKit(document)
-            guard now != nil else { return false }
+        guard let pages = AppendedPages.add(changes.pages, original: changes.original, to: &save) else { return false }
+        func leading(_ destination: PDFDestination) -> Data? {
+            guard let page = destination.page, page.document === document else { return nil }
+            return destination.written(to: pages[document.index(for: page)])
         }
-        var copier = now.map { ObjectCopier(source: $0.structure) }
-        guard let pages = AppendedPages.add(changes.pages, original: changes.original, from: now?.document, with: &copier, to: &save) else { return false }
-
-        // The bookmarks before the annotations, as comparing those takes pages out of `original`.
         if let bookmarksAsRead {
             let paths = Dictionary(uniqueKeysWithValues: bookmarksAsRead.map { (ObjectIdentifier($1), $0) })
-            func leading(_ destination: PDFDestination) -> Data? {
-                guard let page = destination.page, page.document === document else { return nil }
-                let index = document.index(for: page)
-                // PDFKit puts the corner of an inserted page at zero.
-                let corner = changes.pages[index].placeInFile == nil ? page.bounds(for: .mediaBox).origin : .zero
-                return destination.written(to: pages[index], corner: corner)
-            }
             guard AppendedBookmarks.add(document, asRead: paths, original: changes.original, leading: leading, to: &save) else { return false }
         }
-        if let now, var source = copier {
-            if !changes.annotations.isEmpty {
-                guard let before = Self.pagesBefore(changes.annotations, in: changes.original),
-                      AppendedAnnotations.add(changes.annotations, from: now, before: before, pages: pages, with: &source, to: &save) else { return false }
-            }
-            guard source.finish(&save) else { return false }
-        }
+        guard AppendedAnnotations.add(changes.annotations, pages: pages, leading: leading, to: &save) else { return false }
         return changes.fields.isEmpty || AppendedForms.add(changes.fields, to: &save)
-    }
-
-    /// The pages with annotations changed in place, as they were read, each as PDFKit writes it. The other pages
-    /// are taken out of `original` first, which spares writing them, unless its permissions keep them in.
-    private static func pagesBefore(_ changes: [PageAnnotationChanges], in original: PDFDocument) -> [Int: AppendedAnnotations.WrittenPage]? {
-        let changed = changes.filter { !$0.changed.isEmpty }
-        if changed.isEmpty { return [:] }
-        let pages = changed.compactMap { original.page(at: $0.placeInFile) }
-        let needed = Set(changed.map(\.placeInFile))
-        for index in (0..<original.pageCount).reversed() where !needed.contains(index) { original.removePage(at: index) }
-        guard let written = writtenByPDFKit(original), let references = written.structure.pages(),
-              references.count == original.pageCount, pages.count == changed.count else { return nil }
-        return Dictionary(uniqueKeysWithValues: zip(changed, pages).map { change, page in
-            (change.pageIndex, AppendedAnnotations.WrittenPage(structure: written.structure, page: references[original.index(for: page)]))
-        })
-    }
-
-    /// The whole document as PDFKit writes it, to be read here and never saved. An encrypted one gets a password
-    /// for this alone: PDFKit cannot write each kind of encryption with the password the document was opened with.
-    private static func writtenByPDFKit(_ document: PDFDocument) -> (structure: PDFStructure, document: PDFDocument)? {
-        var password = ""
-        var options: [PDFDocumentWriteOption: Any] = [:]
-        if document.isEncrypted {
-            password = UUID().uuidString
-            options = [.ownerPasswordOption: password, .userPasswordOption: password]
-        }
-        guard let data = document.writtenInOwnColors(options: options), let structure = PDFStructure(data, password: password),
-              let written = PDFDocument(data: data), !written.isLocked || written.unlock(withPassword: password) else { return nil }
-        return (structure, written)
     }
 
     /// What was done to the annotations of each page, or nil when it is not known.
     private func annotationChanges(on pages: [AppendedPages.Page], since original: PDFDocument) -> [PageAnnotationChanges]? {
         var changes: [PageAnnotationChanges] = []
-        // An inserted page is added with all that is on it.
-        for (index, (page, place)) in pages.map({ ($0.page, $0.placeInFile) }).enumerated() {
-            guard let place else { continue }
-            guard let originalPage = original.page(at: place) else { return nil }
-            let now = page.annotations, before = originalPage.annotations
-            let asRead = annotationsAsRead[ObjectIdentifier(page)]?.annotations ?? now
+        for (index, entry) in pages.enumerated() {
+            let page = entry.page, now = page.annotations
+            var asRead = annotationsAsRead[ObjectIdentifier(page)]?.annotations ?? now
+            let before: [PDFAnnotation]
+            if let place = entry.placeInFile {
+                guard let originalPage = original.page(at: place) else { return nil }
+                before = originalPage.annotations
+            } else {
+                // An inserted page is added with its annotations as they were in its file, and then these are changed.
+                before = entry.annotationsBrought?.map(\.read) ?? []
+                if entry.annotationsBrought == nil { asRead = [] }
+            }
             // Every annotation as read has its place in the file.
             guard asRead.count == before.count, zip(asRead, before).allSatisfy({ $0.type == $1.type }) else { return nil }
             let places = Dictionary(uniqueKeysWithValues: asRead.enumerated().map { (ObjectIdentifier($1), $0) })
@@ -319,8 +285,8 @@ final class FileAsRead {
             }
             let placesNow = Dictionary(uniqueKeysWithValues: now.enumerated().map { (ObjectIdentifier($1), $0) })
             let change = PageAnnotationChanges(
-                pageIndex: index, placeInFile: place, corner: originalPage.bounds(for: .mediaBox).origin, now: now.map { places[ObjectIdentifier($0)] }, changed: Set(changed.map(\.offset)),
-                removed: Set(asRead.indices.filter { !kept.contains(ObjectIdentifier(asRead[$0])) }),
+                pageIndex: index, annotations: now, now: now.map { places[ObjectIdentifier($0)] }, changed: Set(changed.map(\.offset)),
+                removed: Set(asRead.indices.filter { !kept.contains(ObjectIdentifier(asRead[$0])) }), before: before,
                 kinds: now.map { $0.type ?? "" }, contents: now.map { $0.contents ?? "" },
                 popups: now.map { $0.popup.flatMap { placesNow[ObjectIdentifier($0)] } },
                 looks: now.map { annotation in
@@ -342,12 +308,10 @@ final class FileAsRead {
 }
 
 extension PDFDestination {
-    /// The place as it is written in a file where its page is `page`, which counts from this corner.
-    fileprivate func written(to page: PDFStructure.Reference, corner: CGPoint) -> Data {
-        func number(_ value: CGFloat, from corner: CGFloat) -> String {
-            value == kPDFDestinationUnspecifiedValue ? "null" : PDFScanner.number(value - corner)
-        }
-        return Data("[".utf8) + page.written + Data(" /XYZ \(number(point.x, from: corner.x)) \(number(point.y, from: corner.y)) null]".utf8)
+    /// The place as it is written in a file where its page is `page`.
+    fileprivate func written(to page: PDFStructure.Reference) -> Data {
+        func number(_ value: CGFloat) -> String { value == kPDFDestinationUnspecifiedValue ? "null" : PDFScanner.number(value) }
+        return Data("[".utf8) + page.written + Data(" /XYZ \(number(point.x)) \(number(point.y)) null]".utf8)
     }
 }
 

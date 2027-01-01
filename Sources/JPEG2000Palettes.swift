@@ -15,6 +15,7 @@ extension PDFDocument {
     /// password is known.
     convenience init?(contents: Data) {
         self.init(data: JPEG2000Palettes.removed(from: contents) ?? contents)
+        contentsAsRead = contents
     }
 }
 

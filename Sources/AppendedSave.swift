@@ -46,6 +46,12 @@ struct AppendedSave {
         dictionaries[reference] ?? file.dictionary(of: reference)
     }
 
+    /// A value, or what it refers to, as it will be in the file. Of what was added, only dictionaries are found.
+    func resolved(_ value: Data?) -> Data? {
+        guard let value, let added = PDFStructure.Reference(value).flatMap({ dictionaries[$0] }) else { return file.resolved(value) }
+        return added.written
+    }
+
     /// A reference for an object the file does not have yet.
     mutating func newReference() -> PDFStructure.Reference {
         defer { nextNumber += 1 }
