@@ -340,7 +340,11 @@ extension PDFPage {
         // One pixel for a quarter of a point around it, so that thin lines keep their color.
         context.scaleBy(x: 4, y: 4)
         context.translateBy(x: 0.125 - shown.x, y: 0.125 - shown.y)
+        #if os(macOS)
+        PDFLayers.drawingAnnotations { draw(with: .cropBox, to: context) }
+        #else
         draw(with: .cropBox, to: context)
+        #endif
         guard let data = context.data else { return nil }
         let pixel = data.assumingMemoryBound(to: UInt8.self)
         return PageObjectColor(red: Double(pixel[0]) / 255, green: Double(pixel[1]) / 255, blue: Double(pixel[2]) / 255)

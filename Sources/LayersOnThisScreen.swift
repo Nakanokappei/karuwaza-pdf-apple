@@ -37,7 +37,7 @@ enum LayersHiddenHere {
     private static let allShown = ThreadFlag(key: "KaruwazaPDF.LayersShown")
 
     /// Whether everything is to be drawn: for a file made from the page, or for paper.
-    fileprivate static var areAllShown: Bool {
+    static var areAllShown: Bool {
         #if os(macOS)
         allShown.isSet || NSPrintOperation.current != nil
         #else

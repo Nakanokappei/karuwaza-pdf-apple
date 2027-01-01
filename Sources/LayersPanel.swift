@@ -9,6 +9,8 @@ enum LayerListing: String, CaseIterable, Identifiable {
     /// The topmost first: the annotations, under them the objects drawn with the vertical toolbar, and under
     /// all of that the page's own content. That is their order in the saved file, and only here it can be changed.
     case stackingOrder = "Stacking Order"
+    /// The layers of the PDF itself, in the whole document. Only offered for a file that has some.
+    case pdfLayers = "PDF Layers"
 
     static let key = "layerListing"
 
@@ -20,7 +22,7 @@ enum LayerListing: String, CaseIterable, Identifiable {
 struct LayerList: View {
     let model: ViewerModel
     let afterPress: @MainActor () -> Void
-    @AppStorage(LayerListing.key) private var listing = LayerListing.kinds
+    @AppStorage(LayerListing.key) private var chosenListing = LayerListing.kinds
     /// The headings whose layers are out of the way; a form can have hundreds of fields.
     @State private var foldedHeadings: Set<String> = []
     /// The layer being dragged to another place in the stacking order, and the place it would get there.
@@ -28,6 +30,9 @@ struct LayerList: View {
     /// More rows than this scroll, so that a floating panel stays on the screen.
     private static let mostRows = 12
     private static let rowHeight: CGFloat = 24
+
+    /// The choice stays for the next file with layers of its own when this one has none.
+    private var listing: LayerListing { chosenListing == .pdfLayers && model.pdfLayers == nil ? .kinds : chosenListing }
 
     /// A heading with the layers under it, the topmost first.
     private struct Section: Identifiable {
@@ -41,20 +46,31 @@ struct LayerList: View {
         // The place of a layer in the list, and the list itself, change with every edit.
         let _ = model.revision
         let _ = model.layerStateCount
-        let index = model.currentPageIndex
-        let layers = model.layers(onPage: index)
-        let hidden = layers.filter(\.annotation.isHiddenHere)
-        let sections = sections(of: layers.reversed())
+        let pdfLayers = model.pdfLayers
         VStack(alignment: .leading, spacing: 0) {
-            Picker("Show By", selection: $listing) {
-                ForEach(LayerListing.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
+            Picker("Show By", selection: Binding { listing } set: { chosenListing = $0 }) {
+                ForEach(LayerListing.allCases.filter { $0 != .pdfLayers || pdfLayers != nil }) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .controlSize(.small)
             .padding(.trailing, 6)
             .padding(.bottom, 4)
-            .onChange(of: listing) { afterPress() }
+            .onChange(of: chosenListing) { afterPress() }
+            if listing == .pdfLayers, let pdfLayers {
+                PDFLayerList(layers: pdfLayers, model: model, mostRows: Self.mostRows, rowHeight: Self.rowHeight, afterPress: afterPress)
+            } else {
+                layersOfPage
+            }
+        }
+    }
+
+    private var layersOfPage: some View {
+        let index = model.currentPageIndex
+        let layers = model.layers(onPage: index)
+        let hidden = layers.filter(\.annotation.isHiddenHere)
+        let sections = sections(of: layers.reversed())
+        return VStack(alignment: .leading, spacing: 0) {
             Text("Page \(index + 1)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -77,23 +93,16 @@ struct LayerList: View {
 
     /// Says that something is missing on the screen only, and brings it back.
     private func hiddenNotice(_ hidden: [Layer]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label("Hidden on this screen only. The file and prints still have it.", systemImage: "eye.slash")
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Show All") {
-                model.setHidden(false, hidden)
-                afterPress()
-            }
-            .controlSize(.small)
+        ThisScreenNotice(text: "Hidden on this screen only. The file and prints still have it.", button: "Show All") {
+            model.setHidden(false, hidden)
+            afterPress()
         }
-        .font(.caption)
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
     }
 
     private func sections(of layers: [Layer]) -> [Section] {
         switch listing {
-        case .kinds:
+        // The layers of the PDF itself are listed by `PDFLayerList`.
+        case .kinds, .pdfLayers:
             Layer.Group.allCases.compactMap { group in
                 let layers = layers.filter { $0.group == group }
                 return layers.isEmpty ? nil : Section(heading: group.rawValue, systemImage: group.systemImage, layers: layers)
@@ -214,6 +223,112 @@ struct LayerList: View {
             .frame(minHeight: 24)
             .accessibilityAddTraits(.isHeader)
     }
+}
+
+/// Says that the screen shows something else than the file, with a button that ends it.
+private struct ThisScreenNotice: View {
+    let text: LocalizedStringKey
+    let button: LocalizedStringKey
+    let action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(text, systemImage: "eye.slash").fixedSize(horizontal: false, vertical: true)
+            Button(button, action: action).controlSize(.small)
+        }
+        .font(.caption)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+    }
+}
+
+/// The layers of the PDF itself, as the file lists them, each with an eye that shows or hides it on this screen.
+private struct PDFLayerList: View {
+    let layers: PDFLayers
+    let model: ViewerModel
+    let mostRows: Int
+    let rowHeight: CGFloat
+    let afterPress: @MainActor () -> Void
+
+    var body: some View {
+        let _ = model.layerStateCount
+        VStack(alignment: .leading, spacing: 0) {
+            Text("All Pages")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
+                .padding(.bottom, 2)
+            if layers.rows.count > mostRows {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 0) { rows }
+                }
+                .frame(height: CGFloat(mostRows) * rowHeight)
+            } else {
+                rows
+            }
+            if !layers.isAsInFile {
+                ThisScreenNotice(text: "Switched on this screen only. The file and prints stay as they are.", button: "Show as in the File") {
+                    model.showPDFLayersAsInFile()
+                    afterPress()
+                }
+            }
+        }
+    }
+
+    private var rows: some View {
+        ForEach(layers.rows) { PDFLayerRow(row: $0, layers: layers, model: model, height: rowHeight, afterPress: afterPress) }
+    }
+}
+
+/// A layer of the PDF, or a heading among them.
+private struct PDFLayerRow: View {
+    let row: PDFLayers.Row
+    let layers: PDFLayers
+    let model: ViewerModel
+    let height: CGFloat
+    let afterPress: @MainActor () -> Void
+
+    var body: some View {
+        // The row stays the same one when its layer is switched, so nothing else tells of it.
+        let _ = model.layerStateCount
+        Group {
+            if let layer = row.layer {
+                let isShown = layers.isShown(layer), isLocked = layers.isLockedInFile(layer)
+                Button {
+                    model.setShown(!isShown, layer)
+                    afterPress()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: isShown ? "eye" : "eye.slash")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20)
+                        title.foregroundStyle(isShown ? .primary : .secondary)
+                        Spacer(minLength: 0)
+                        if isLocked {
+                            Image(systemName: "lock.fill")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.trailing, 6)
+                                .accessibilityLabel(Text("Locked in the File"))
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(isLocked || !layers.canBeSwitched)
+                .accessibilityValue(isShown ? Text("Shown") : Text("Hidden"))
+            } else {
+                title.fontWeight(.medium).padding(.leading, 6).accessibilityAddTraits(.isHeader)
+            }
+        }
+        .font(.callout)
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+        .padding(.leading, CGFloat(min(row.depth, 6)) * 12)
+        .help(Text(verbatim: row.title))
+        .lineLimit(1)
+    }
+
+    private var title: Text { Text(verbatim: row.title) }
 }
 
 private struct DropLine: View {

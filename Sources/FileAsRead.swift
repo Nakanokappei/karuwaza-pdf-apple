@@ -22,6 +22,16 @@ final class FileAsRead {
     /// was saved under another name. Any other file is left as it was (`PDFFileDocument.isOnlyWrittenAnew`).
     var mayBeWrittenAnew = false
 
+    #if os(macOS)
+    /// Whether the file was found to have no layers that can be listed, so that it is not read for them again.
+    var hasNoPDFLayers = false
+
+    /// The layers of the PDF itself (PDFLayers.swift).
+    func pdfLayers() -> PDFLayers? {
+        PDFStructure(contents, password: password).flatMap { PDFLayers(file: $0, password: password) }
+    }
+    #endif
+
     /// The password the document was opened with, to read the file again and to encrypt what is added to
     /// it. Empty when it opened without one. It stays in memory only.
     private(set) var password = ""

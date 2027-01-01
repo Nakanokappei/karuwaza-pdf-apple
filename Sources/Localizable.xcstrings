@@ -61,6 +61,57 @@
         }
       }
     },
+    "PDF Layers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF レイヤー"
+          }
+        }
+      }
+    },
+    "Switched on this screen only. The file and prints stay as they are." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面でだけ切り替えています。ファイルと印刷は元のままです。"
+          }
+        }
+      }
+    },
+    "Show as in the File" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルのとおりに表示"
+          }
+        }
+      }
+    },
+    "Shown" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "表示"
+          }
+        }
+      }
+    },
+    "Hidden" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示"
+          }
+        }
+      }
+    },
     "Kinds" : {
       "extractionState" : "manual",
       "localizations" : {

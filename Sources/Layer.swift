@@ -8,7 +8,7 @@ import PDFKit
 @MainActor
 struct Layer: Identifiable {
     /// The kinds the panel divides the layers into, in the order it lists them. They say nothing about which
-    /// lies over which, and are no layers (optional content) of the PDF.
+    /// lies over which, and are no layers of the PDF itself (PDFLayers.swift).
     enum Group: String, CaseIterable, Identifiable {
         /// Signature fields that have been signed. A drawn signature is a picture, and with the stamps.
         case digitalSignatures = "Digital Signatures"
