@@ -61,6 +61,37 @@ private extension Seal.WaxDesign {
         case .heart: "Heart"
         case .flower: "Flower"
         case .leaf: "Leaf"
+        case .crown: "Crown"
+        case .shield: "Shield"
+        case .fleurDeLis: "Fleur-de-lis"
+        case .key: "Key"
+        case .anchor: "Anchor"
+        case .crossedSwords: "Crossed Swords"
+        case .sun: "Sun"
+        case .moonAndStar: "Moon and Star"
+        case .laurelWreath: "Laurel Wreath"
+        case .rose: "Rose"
+        case .tree: "Tree"
+        case .fourLeafClover: "Four-Leaf Clover"
+        case .bee: "Bee"
+        case .feather: "Feather"
+        case .horseshoe: "Horseshoe"
+        case .snowflake: "Snowflake"
+        case .compassRose: "Compass Rose"
+        case .cherryBlossom: "Cherry Blossom"
+        case .dove: "Dove"
+        case .pawPrint: "Paw Print"
+        }
+    }
+}
+
+private extension Seal.WaxTypeface {
+    var title: LocalizedStringKey {
+        switch self {
+        case .roman: "Roman"
+        case .script: "Script"
+        case .copperplate: "Copperplate"
+        case .blackletter: "Blackletter"
         }
     }
 }
@@ -162,6 +193,65 @@ private struct SealPicture: View {
         let seal: Seal
         let date: String
         let seed: UInt32?
+    }
+}
+
+/// The designs of a wax seal to choose one from, as pictures, with the name of the chosen one above.
+private struct WaxDesignPicker: View {
+    @Binding var selection: Seal.WaxDesign
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("Design")
+                Spacer()
+                Text(selection.title).foregroundStyle(.secondary)
+            }
+            .accessibilityHidden(true)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 4)], spacing: 4) {
+                ForEach(Seal.WaxDesign.allCases) { design in
+                    Button { selection = design } label: { cell(for: design) }
+                        .buttonStyle(.plain)
+                        .help(Text(design.title))
+                        .accessibilityLabel(Text(design.title))
+                        .accessibilityAddTraits(design == selection ? .isSelected : [])
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(Text("Design"))
+        }
+    }
+
+    private func cell(for design: Seal.WaxDesign) -> some View {
+        let isChosen = design == selection
+        return Group {
+            if design == .initials {
+                Text(verbatim: "A").font(.custom(Seal.WaxTypeface.roman.fontName, fixedSize: 24))
+            } else {
+                Rectangle().mask { silhouette(of: design) }
+            }
+        }
+        .foregroundStyle(isChosen ? Color.accentColor : .primary)
+        .frame(width: 44, height: 44)
+        .background(isChosen ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(isChosen ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary.opacity(0.3))))
+        .contentShape(Rectangle())
+    }
+
+    /// The design as it is drawn for the wax, white and with what is cut in it black, made into a mask.
+    private func silhouette(of design: Seal.WaxDesign) -> some View {
+        Canvas { canvas, size in
+            canvas.withCGContext { context in
+                // Only the middle of the seal has the design, 0.46 of it wide at most.
+                let side = size.width / 0.5
+                context.translateBy(x: size.width / 2 - side / 2, y: size.height / 2 + side / 2)
+                context.scaleBy(x: side, y: -side)
+                context.setFillColor(gray: 1, alpha: 1)
+                context.setStrokeColor(gray: 1, alpha: 1)
+                design.draw(in: context)
+            }
+        }
+        .luminanceToAlpha()
     }
 }
 
@@ -437,10 +527,15 @@ struct SealSheet: View {
 
     @ViewBuilder
     private func waxSettings(of seal: Binding<Seal>) -> some View {
-        choice("Design", selection: seal.waxDesign) {
-            ForEach(Seal.WaxDesign.allCases) { Text($0.title).tag($0) }
+        WaxDesignPicker(selection: seal.waxDesign)
+        if seal.wrappedValue.waxDesign == .initials {
+            field("Initials", text: seal.initials, prompt: "One to three letters")
+            if seal.wrappedValue.hasLatinInitials {
+                choice("Typeface", selection: seal.waxTypeface) {
+                    ForEach(Seal.WaxTypeface.allCases) { Text($0.title).tag($0) }
+                }
+            }
         }
-        if seal.wrappedValue.waxDesign == .initials { field("Initials", text: seal.initials, prompt: "One to three letters") }
         choice("Wax Color", selection: seal.waxColor) {
             ForEach(Seal.WaxColor.allCases) { Text($0.title).tag($0) }
         }

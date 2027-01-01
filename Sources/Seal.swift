@@ -165,6 +165,7 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
     var dateStyle = DateStyle.yearMonthDay
     /// The letters in a wax seal whose design is initials.
     var initials = ""
+    var waxTypeface = WaxTypeface.roman
     var waxDesign = WaxDesign.initials
     var waxColor = WaxColor.red
     /// Picks where the ink is thin, or how the wax ran; another number is another pressing of the same seal.
@@ -402,11 +403,32 @@ struct Seal: Codable, Identifiable, Equatable, Sendable {
         case .roundDateStamp, .rectangularDateStamp:
             drawDateStampFrame(in: context)
         case .waxSeal:
-            drawWaxDesign(in: context)
+            if waxDesign == .initials { drawWaxInitials(in: context) } else { waxDesign.draw(in: context) }
         }
         for place in places(on: date) {
             SealGlyph(of: place.character, isVertical: place.isVertical, font: place.font).draw(at: place, in: context)
         }
+    }
+}
+
+/// A font that comes with the app, in Sources/Fonts with its own terms. It is read from its file and not
+/// registered, so it is in no list of fonts.
+struct BundledFont: Sendable {
+    /// Aoyagi Reisho Shimo, written by Aoyagi Kozan and made into a font by SIMO. Whoever passes it on may not
+    /// charge for it, and has to pass on the two documents beside it as well.
+    static let clerical = BundledFont(name: "aoyagireisyosimo2", file: "aoyagireisyosimo_ttf_2_01")
+    /// UnifrakturCook by j. 'mach' wust and Peter Wiegel, under the SIL Open Font License beside it.
+    static let blackletter = BundledFont(name: "UnifrakturCook-Bold", file: "UnifrakturCook-Bold")
+
+    /// Its PostScript name.
+    let name: String
+    let file: String
+
+    /// Nil if the file is not there.
+    func font(size: CGFloat) -> CTFont? {
+        Bundle.main.url(forResource: file, withExtension: "ttf")
+            .flatMap { CTFontManagerCreateFontDescriptorsFromURL($0 as CFURL) as? [CTFontDescriptor] }?.first
+            .map { CTFontCreateWithFontDescriptor($0, size, nil) }
     }
 }
 
@@ -416,18 +438,12 @@ struct SealGlyph {
     static let mincho = "HiraMinProN-W6"
     /// The only weight there is of it.
     static let roundGothic = "HiraMaruProN-W4"
-    /// Aoyagi Reisho Shimo, written by Aoyagi Kozan and made into a font by SIMO. It comes with the app, in
-    /// Sources/Fonts with its own terms: whoever passes it on may not charge for it, and has to pass on the
-    /// two documents beside it as well.
-    static let clerical = "aoyagireisyosimo2"
-    private static let clericalFile = "aoyagireisyosimo_ttf_2_01"
+    static let clerical = BundledFont.clerical.name
     private static let fontSize: CGFloat = 100
 
-    /// Clerical in the size characters are laid out in, read from its file. It is not registered, so it is in
-    /// no list of fonts. Nil if the file is not there. Never changed, so any thread may use it.
-    nonisolated(unsafe) private static let clericalFont: CTFont? = Bundle.main.url(forResource: clericalFile, withExtension: "ttf")
-        .flatMap { CTFontManagerCreateFontDescriptorsFromURL($0 as CFURL) as? [CTFontDescriptor] }?.first
-        .map { CTFontCreateWithFontDescriptor($0, fontSize, nil) }
+    /// Clerical in the size characters are laid out in, kept as it is asked for each character. Never changed,
+    /// so any thread may use it.
+    nonisolated(unsafe) private static let clericalFont = BundledFont.clerical.font(size: fontSize)
 
     /// Whether Clerical cannot draw a character. For thousands it says it can, but has an empty outline.
     static func isMissingInClerical(_ character: Character) -> Bool {
@@ -536,7 +552,7 @@ struct SealGlyph {
 extension Seal {
     private enum CodingKeys: String, CodingKey {
         case id, madeAt, shape, text, ringText, hasOuterRing, middleCircle, typeface, ink, material, nthPressing, inkPress, organization, wording, dateStyle
-        case initials, waxDesign, waxColor, pressing, size
+        case initials, waxTypeface, waxDesign, waxColor, pressing, size
         /// What earlier versions have instead of the material and the pressing.
         case texture
     }
@@ -578,6 +594,7 @@ extension Seal {
         try kept.encode(wording, forKey: .wording)
         try kept.encode(dateStyle, forKey: .dateStyle)
         try kept.encode(initials, forKey: .initials)
+        try kept.encode(waxTypeface, forKey: .waxTypeface)
         try kept.encode(waxDesign, forKey: .waxDesign)
         try kept.encode(waxColor, forKey: .waxColor)
         try kept.encode(pressing, forKey: .pressing)
@@ -609,6 +626,7 @@ extension Seal {
         wording = try kept.decodeIfPresent(String.self, forKey: .wording) ?? wording
         dateStyle = try kept.decodeIfPresent(DateStyle.self, forKey: .dateStyle) ?? dateStyle
         initials = try kept.decodeIfPresent(String.self, forKey: .initials) ?? initials
+        waxTypeface = try kept.decodeIfPresent(WaxTypeface.self, forKey: .waxTypeface) ?? waxTypeface
         waxDesign = try kept.decodeIfPresent(WaxDesign.self, forKey: .waxDesign) ?? waxDesign
         waxColor = try kept.decodeIfPresent(WaxColor.self, forKey: .waxColor) ?? waxColor
         inkPress = try kept.decodeIfPresent(InkPress.self, forKey: .inkPress)

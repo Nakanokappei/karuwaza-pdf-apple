@@ -351,4 +351,55 @@ final class DateStampTests: XCTestCase {
             XCTAssertEqual(page.annotations.first?.bounds, old)
         }
     }
+
+    // MARK: - Designs and typefaces of wax seals
+
+    /// Every design has a picture of its own, which stays inside the line near the metal's edge.
+    func testEveryWaxDesignIsDrawnInsideTheLine() throws {
+        var seen: Set<[UInt8]> = []
+        for design in Seal.WaxDesign.allCases where design != .initials {
+            let face = try XCTUnwrap(wax(design).face())
+            var farthest = 0.0
+            for (index, covered) in face.covered.enumerated() where covered > 127 {
+                farthest = max(farthest, hypot(Double(index % face.side) + 0.5 - Double(face.side) / 2, Double(index / face.side) + 0.5 - Double(face.side) / 2))
+            }
+            XCTAssertGreaterThan(farthest / Double(face.side), 0.12, "\(design)")
+            XCTAssertLessThan(farthest / Double(face.side), 0.27, "\(design)")
+            XCTAssertTrue(seen.insert(face.covered).inserted, "\(design) looks like another")
+        }
+        XCTAssertEqual(seen.count, 24)
+    }
+
+    /// Letters are in the chosen typeface, Japanese characters in Mincho whichever it is.
+    func testInitialsInEachTypeface() throws {
+        var seal = wax(.initials)
+        for initials in ["A", "B&H", "Wq"] {
+            seal.initials = initials
+            var seen: Set<[UInt8]> = []
+            for typeface in Seal.WaxTypeface.allCases {
+                seal.waxTypeface = typeface
+                let face = try XCTUnwrap(seal.face())
+                XCTAssertTrue(seen.insert(face.covered).inserted, "\(initials) in \(typeface)")
+                XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONEncoder().encode(seal)), seal)
+            }
+        }
+        seal.initials = "山"
+        XCTAssertFalse(seal.hasLatinInitials)
+        let mincho = try XCTUnwrap(seal.face()).covered
+        seal.waxTypeface = .roman
+        XCTAssertEqual(try XCTUnwrap(seal.face()).covered, mincho)
+    }
+
+    /// The fonts are there, Blackletter with its license, and one kept before there was the choice is in Roman.
+    func testFontsOfWaxTypefaces() throws {
+        XCTAssertEqual(BundledFont.blackletter.font(size: 20).map { CTFontCopyPostScriptName($0) as String }, BundledFont.blackletter.name)
+        XCTAssertNotNil(Bundle.main.url(forResource: "OFL", withExtension: "txt"))
+        for typeface in Seal.WaxTypeface.allCases where typeface != .blackletter {
+            XCTAssertEqual(CTFontCopyPostScriptName(CTFontCreateWithName(typeface.fontName as CFString, 20, nil)) as String, typeface.fontName)
+        }
+        XCTAssertEqual(Seal.WaxTypeface.allCases.map(\.rawValue), ["roman", "script", "copperplate", "blackletter"], "written into the kept files")
+        var kept = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(wax(.initials))) as? [String: Any])
+        kept["waxTypeface"] = nil
+        XCTAssertEqual(try JSONDecoder().decode(Seal.self, from: JSONSerialization.data(withJSONObject: kept)).waxTypeface, .roman)
+    }
 }

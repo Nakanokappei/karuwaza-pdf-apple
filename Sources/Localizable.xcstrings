@@ -6830,6 +6830,246 @@
         }
       }
     },
+    "Crown" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "王冠"
+          }
+        }
+      }
+    },
+    "Shield" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "盾"
+          }
+        }
+      }
+    },
+    "Fleur-de-lis" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フルール・ド・リス"
+          }
+        }
+      }
+    },
+    "Key" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鍵"
+          }
+        }
+      }
+    },
+    "Anchor" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錨"
+          }
+        }
+      }
+    },
+    "Crossed Swords" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "交差した剣"
+          }
+        }
+      }
+    },
+    "Sun" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "太陽"
+          }
+        }
+      }
+    },
+    "Moon and Star" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月と星"
+          }
+        }
+      }
+    },
+    "Laurel Wreath" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "月桂樹の輪"
+          }
+        }
+      }
+    },
+    "Rose" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "薔薇"
+          }
+        }
+      }
+    },
+    "Tree" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "木"
+          }
+        }
+      }
+    },
+    "Four-Leaf Clover" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "四つ葉"
+          }
+        }
+      }
+    },
+    "Bee" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蜂"
+          }
+        }
+      }
+    },
+    "Feather" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "羽根"
+          }
+        }
+      }
+    },
+    "Horseshoe" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蹄鉄"
+          }
+        }
+      }
+    },
+    "Snowflake" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雪の結晶"
+          }
+        }
+      }
+    },
+    "Compass Rose" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "羅針盤"
+          }
+        }
+      }
+    },
+    "Cherry Blossom" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "桜"
+          }
+        }
+      }
+    },
+    "Dove" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鳩"
+          }
+        }
+      }
+    },
+    "Paw Print" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "足あと"
+          }
+        }
+      }
+    },
+    "Roman" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローマン体"
+          }
+        }
+      }
+    },
+    "Script" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "筆記体"
+          }
+        }
+      }
+    },
+    "Copperplate" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カッパープレート"
+          }
+        }
+      }
+    },
+    "Blackletter" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ブラックレター"
+          }
+        }
+      }
+    },
     "Vermilion" : {
       "localizations" : {
         "ja" : {
