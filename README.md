@@ -34,7 +34,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - What is drawn becomes part of the page, not an annotation, and can still be selected and changed when the file is opened again
 - The vertical toolbar docks at the left or right edge of the window and the horizontal toolbar at the top or bottom; dragged by its grip, either one floats
 - Every panel and toolbar has a button at its left that closes it and a menu at its right with its options; View > Panels opens a closed one where it was
-- Layers, among the panels on the right: what lies on the current page, by kind or the topmost first, form fields, links and signed signature fields included, with what the file says of each: what it is saved as, and whether it is locked, hidden or printed
+- Layers, among the panels on the right: what lies on the current page, by kind or the topmost first, form fields, links and signed signature fields included, with what the file says of each: what it is saved as, and whether it is locked, hidden or printed. In Stacking Order, annotations and objects are dragged to another place, or moved with the context menu
 
 **Marking up and filling in**
 
@@ -67,6 +67,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Only shapes and text drawn with the vertical toolbar can be selected and changed as objects, on the Mac only; iPhone and iPad show them. In a file with an open password they are plain page content once it is opened again, as they are after another app has rewritten the page, or when the page is inserted into another document. Find does not find their text while they are objects. What one was before it was changed or deleted stays in the saved file, as for annotations.
 - Layers does not list the layers (optional content) of the PDF itself, nor the parts of the page's own content.
 - An annotation that the file says is locked or read-only cannot be changed or deleted here, and there is no command to unlock it.
+- An object always lies under the annotations, as it becomes part of the page. Form fields and links keep their place in the stacking order, and so does an annotation that lies under a form field.
 - On the Mac, PDFKit shows annotations and form fields that the file says are hidden, except in thumbnails. Layers marks them.
 - Links open only places in the document, web pages and email addresses.
 
@@ -112,6 +113,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `PanelHeading`, `PanelDragging`, `FloatingAnnotationPanels` | What all panels and toolbars of the Mac share: closing, options, dragging and floating |
 | `PageObject*`, `VerticalToolbar` | The shapes and texts drawn into pages, and their tools |
 | `LayersPanel`, `Layer`, `AnnotationFlags` | The Layers panel, and what a file says of an annotation: locked, hidden, printed |
+| `StackingOrder` | What lies over what on a page |
 | `HorizontalToolbar`, `ToolbarDocking` | The horizontal toolbar, and docking and floating both toolbars |
 | `StickyNote`, `PaperStickyNote`, `ArrowStickyNote`, `FilmStickyNote`, `Callout`, `Proofreading` | The kinds of notes and marks |
 | `FillIn*`, `FillMark`, `OneLineText`, `TextInBoxes`, `Signature`, `Seal*`, `InstalledFonts`, `InkPressSettings`, `StampImpression`, `StampInHand`, `DateStamp`, `WaxSeal`, `WaxFigure`, `FacePicture`, `DarkParts`, `PictureChoice` | Filling in, signatures and stamps |

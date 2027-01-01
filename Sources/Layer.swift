@@ -128,5 +128,72 @@ extension ViewerModel {
         }
         if let rect = viewRect(of: annotation.bounds, on: page), !isInView(rect) { go(to: layer.item) }
     }
+
+    // MARK: Stacking order
+
+    /// The layers one can be moved among: the objects, or everything that lies over them. The lowest first.
+    private func layersAround(_ layer: Layer) -> [Layer] {
+        layers(onPage: layer.item.pageIndex).filter { ($0.group == .objects) == (layer.group == .objects) }
+    }
+
+    /// The places a layer can be moved to among the other layers around it, counted from the lowest, and the
+    /// one it has. Nil when it stays where it is: what the mode or the file does not let be changed, form
+    /// fields and links, and an annotation that lies under a form field (`StackingOrder`).
+    func placesForLayer(_ layer: Layer) -> (now: Int, allowed: ClosedRange<Int>)? {
+        guard canAnnotate, canChange(layer.annotation), !["Widget", "Link"].contains(layer.annotation.type) else { return nil }
+        let around = layersAround(layer)
+        guard let now = around.firstIndex(where: { $0.id == layer.id }) else { return nil }
+        let lowest = (around.lastIndex { $0.annotation.type == "Widget" } ?? -1) + 1
+        return now >= lowest && around.count - 1 > lowest ? (now, lowest...(around.count - 1)) : nil
+    }
+
+    /// Moves a layer to a place among those around it, with all the parts it has.
+    func moveLayer(_ layer: Layer, toPlace place: Int) {
+        guard let places = placesForLayer(layer), places.allowed.contains(place), place != places.now,
+              let page = layer.annotation.page else { return }
+        let parts = Set(parts(of: layer.annotation).map(ObjectIdentifier.init))
+        let order = orderWithPopups(of: page)
+        let moved = order.filter { parts.contains(ObjectIdentifier($0)) }
+        var rest = order.filter { !parts.contains(ObjectIdentifier($0)) }
+        let others = layersAround(layer).filter { $0.id != layer.id }
+        /// Where the parts of a layer are among the rest.
+        func partPlaces(of other: Layer) -> [Int] {
+            let parts = self.parts(of: other.annotation)
+            return rest.indices.filter { index in parts.contains { $0 === rest[index] } }
+        }
+        // Right over the one below it. Where that is a form field, which is not in the order, or there is
+        // none, right under the one above it.
+        let over = place > 0 ? partPlaces(of: others[place - 1]).max().map { $0 + 1 } : nil
+        let under = place < others.count ? partPlaces(of: others[place]).min() : nil
+        guard let gap = over ?? under else { return }
+        rest.insert(contentsOf: moved, at: gap)
+        apply(.arrange(layer.annotation, on: page, order: rest), actionName: String(localized: "Change Stacking Order"))
+    }
+
+    /// What is listed as one layer: an arrow sticky note with its tab, a replacement with the text struck
+    /// out, and a comment with its pop-up.
+    private func parts(of annotation: PDFAnnotation) -> [PDFAnnotation] {
+        guard let page = annotation.page, !annotation.isPageObject else { return [annotation] }
+        return [annotation, ArrowStickyNote.partner(of: annotation), Self.popup(of: annotation, on: page)].compactMap { $0 }
+            + InsertionMark.struckText(of: annotation)
+    }
+
+    /// The order of the page with each pop-up right after its comment. Where no link leads to a pop-up, its
+    /// place is what tells whose it is (`popup(of:on:)`), and moving a comment alone would change that.
+    private func orderWithPopups(of page: PDFPage) -> [PDFAnnotation] {
+        let order = StackingOrder.order(of: page)
+        guard order.contains(where: { $0.type == "Popup" }) else { return order }
+        var popups: [ObjectIdentifier: PDFAnnotation] = [:]
+        let onPage = Set(order.map(ObjectIdentifier.init))
+        for annotation in order where annotation.type != "Popup" && !annotation.isPageObject {
+            // A link that works is quicker to follow.
+            let linked = annotation.popup.flatMap { onPage.contains(ObjectIdentifier($0)) ? $0 : nil }
+            popups[ObjectIdentifier(annotation)] = linked ?? Self.popup(of: annotation, on: page)
+        }
+        let paired = Set(popups.values.map(ObjectIdentifier.init))
+        return order.filter { !paired.contains(ObjectIdentifier($0)) }.flatMap { annotation in
+            [annotation] + (popups[ObjectIdentifier(annotation)].map { [$0] } ?? [])
+        }
+    }
 }
 #endif
