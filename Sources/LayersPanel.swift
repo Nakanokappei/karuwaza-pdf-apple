@@ -100,6 +100,10 @@ struct LayerList: View {
         }
         // An edit that changes the content puts another page in the place of this one.
         .task(id: listing == .stackingOrder && isContentOpen ? page : nil) { await readContent(of: page) }
+        // The frame belongs to a row: without that it could not be taken away.
+        .onChange(of: listing == .stackingOrder && isContentOpen ? page : nil) { model.framedContentPart = nil }
+        .onChange(of: model.selectedAnnotation?.annotation) { _, selected in if selected != nil { model.framedContentPart = nil } }
+        .onDisappear { model.framedContentPart = nil }
     }
 
     private func readContent(of page: PDFPage?) async {
@@ -210,10 +214,8 @@ struct LayerList: View {
             .buttonStyle(.plain)
             .accessibilityValue(isContentOpen ? Text("Expanded") : Text("Collapsed"))
             ForEach(contentRows) { row in
-                PageContentRow(content: row, isOpen: openParts.contains(row.id), height: Self.rowHeight) {
-                    openParts.formSymmetricDifference([row.id])
-                    afterPress()
-                }
+                PageContentRow(content: row, page: content?.page, model: model, isOpen: openParts.contains(row.id), height: Self.rowHeight,
+                               afterPress: afterPress) { openParts.formSymmetricDifference([row.id]) }
             }
         } else {
             heading("Page Content", systemImage: "doc.text")
@@ -294,8 +296,9 @@ private struct FoldingMark: View {
     }
 }
 
-/// A part of the page's content. It can only be looked at, so it is paler than a layer and has neither eye nor lock;
-/// a container or drawing with something in it opens.
+/// A part of the page's content. It can only be looked at, so it is paler than a layer and has neither eye nor lock.
+/// A click frames it on the page where its place is known. A container or drawing with something in it opens with the
+/// mark at its end, and with a click anywhere when it has no place.
 private struct PageContentRow: View {
     enum Content: Identifiable {
         case part(PageContentPart, depth: Int)
@@ -306,8 +309,11 @@ private struct PageContentRow: View {
     }
 
     let content: Content
+    let page: PDFPage?
+    let model: ViewerModel
     let isOpen: Bool
     let height: CGFloat
+    let afterPress: @MainActor () -> Void
     let toggle: () -> Void
 
     var body: some View {
@@ -317,19 +323,26 @@ private struct PageContentRow: View {
                 Text(text).font(.caption).foregroundStyle(.tertiary).padding(.leading, 44)
             case let .part(part, depth):
                 let title = Self.title(of: part.kind)
-                Group {
-                    if part.parts.isEmpty {
-                        label(title, part.kind)
+                let framedPage = page.flatMap { ViewerModel.place(of: part, on: $0) == nil ? nil : $0 }
+                HStack(spacing: 0) {
+                    if framedPage != nil || !part.parts.isEmpty {
+                        Button {
+                            if let framedPage { model.frame(part, on: framedPage) } else { toggle() }
+                            afterPress()
+                        } label: { label(title, part.kind) }
+                            .buttonStyle(PanelRowStyle(isOn: framedPage != nil && model.framedContentPart?.part.id == part.id))
                     } else {
-                        Button(action: toggle) {
-                            HStack(spacing: 4) {
-                                label(title, part.kind)
-                                Spacer(minLength: 0)
-                                FoldingMark(isOpen: isOpen)
-                            }
-                            .contentShape(Rectangle())
+                        label(title, part.kind).padding(.horizontal, 6)
+                    }
+                    if !part.parts.isEmpty {
+                        Button {
+                            toggle()
+                            afterPress()
+                        } label: {
+                            FoldingMark(isOpen: isOpen).padding(.leading, 8).frame(height: height).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: title))
                         .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
                     }
                 }
@@ -345,7 +358,6 @@ private struct PageContentRow: View {
             .labelStyle(PanelLabelStyle())
             .font(.callout)
             .foregroundStyle(.secondary)
-            .padding(.leading, 6)
     }
 
     private static func title(of kind: PageContentPart.Kind) -> String {

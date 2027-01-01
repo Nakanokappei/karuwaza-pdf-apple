@@ -6,6 +6,9 @@ import XCTest
 /// Page Content in the Layers panel: what the content of a page is made of.
 @MainActor
 final class PageContentTreeTests: XCTestCase {
+    /// The document of the page, which does not keep it.
+    private var file: PDFFileDocument?
+
     /// A page with this content. /X is a drawing that holds /Y, which has no resources of its own, draws a picture of
     /// the page's and itself; /I is a picture; /L names a layer, and /M what depends on one.
     private func page(_ content: String) throws -> PDFPage {
@@ -25,7 +28,8 @@ final class PageContentTreeTests: XCTestCase {
             "<< /Type /OCG /Name <FEFF914D7BA1> >>",
             "<< /Type /OCMD /OCGs [9 0 R] >>",
         ])
-        return try XCTUnwrap(Fixtures.open(data).2.pdf.page(at: 0))
+        file = try Fixtures.open(data).2
+        return try XCTUnwrap(file?.pdf.page(at: 0))
     }
 
     /// The tree in one line, such as "P(text) paths 2".
@@ -74,6 +78,47 @@ final class PageContentTreeTests: XCTestCase {
     func testMarksThatDoNotMatch() throws {
         XCTAssertEqual(try tree("EMC /A BMC /B BMC 0 0 5 5 re f EMC"), "A(B(paths 1))")
         XCTAssertEqual(try tree(""), "")
+    }
+
+    // MARK: The place
+
+    /// The areas of the parts on the top level, the topmost first.
+    private func areas(_ content: String) throws -> [CGRect?] {
+        try PageContentTree(of: XCTUnwrap(page(content).pageRef)).parts.map(\.area)
+    }
+
+    func testThePlacesOfPathsAndPictures() throws {
+        XCTAssertEqual(try areas("10 20 30 40 re f /I Do 5 5 m 50 5 l S q 2 0 0 2 10 0 cm 20 0 0 30 5 5 cm /I Do Q 90 90 m 80 80 70 60 50 50 c f"),
+                       [CGRect(x: 50, y: 50, width: 40, height: 40), CGRect(x: 20, y: 10, width: 40, height: 60),
+                        CGRect(x: 5, y: 5, width: 45, height: 0), CGRect(x: 0, y: 0, width: 1, height: 1), CGRect(x: 10, y: 20, width: 30, height: 40)])
+        XCTAssertEqual(try areas("0 0 10 10 re f 50 60 10 10 re f"), [CGRect(x: 0, y: 0, width: 60, height: 70)], "one row, one frame")
+    }
+
+    func testWhatIsClippedAwayDoesNotCount() throws {
+        XCTAssertEqual(try areas("q 10 10 20 20 re W n 100 0 0 100 0 0 cm /I Do Q 100 0 0 100 0 0 cm /I Do 0 0 1 1 re f"),
+                       [CGRect(x: 0, y: 0, width: 100, height: 100), CGRect(x: 0, y: 0, width: 100, height: 100), CGRect(x: 10, y: 10, width: 20, height: 20)])
+        XCTAssertEqual(try areas("10 10 20 20 re W n 50 50 5 5 re f"), [.null])
+        let page = try page("10 10 20 20 re W n 50 50 5 5 re f"), part = try XCTUnwrap(PageContentTree(of: XCTUnwrap(page.pageRef)).parts.first)
+        XCTAssertNil(ViewerModel.place(of: part, on: page))
+    }
+
+    func testThePlacesOfDrawingsAndContainers() throws {
+        // /X draws a square of 5, and a P with a picture in a corner of it. Its clip and space end with it.
+        XCTAssertEqual(try areas("q 2 0 0 2 100 100 cm /X Do Q 0 0 3 3 re f"), [CGRect(x: 0, y: 0, width: 3, height: 3), CGRect(x: 100, y: 100, width: 100, height: 100)])
+        XCTAssertEqual(try areas("/A BMC 0 0 3 3 re f /B BMC 10 10 3 3 re f EMC EMC"), [CGRect(x: 0, y: 0, width: 13, height: 13)])
+        XCTAssertEqual(try areas("/A BMC 0 0 3 3 re f BT /F 9 Tf (a) Tj ET EMC"), [nil], "the place of text is not known")
+    }
+
+    func testFramingAndNotFraming() throws {
+        let page = try page("0 0 5 5 re f /I Do"), parts = PageContentTree(of: try XCTUnwrap(page.pageRef)).parts
+        let (model, undoManager) = Fixtures.model(for: try XCTUnwrap(page.document), mode: .viewing)
+        model.frame(parts[0], on: page)
+        XCTAssertEqual(model.framedContentPart?.part.id, parts[0].id)
+        model.frame(parts[1], on: page)
+        XCTAssertEqual(model.framedContentPart?.part.id, parts[1].id)
+        model.frame(parts[1], on: page)
+        XCTAssertNil(model.framedContentPart)
+        XCTAssertFalse(undoManager.canUndo, "it is no edit")
     }
 
     func testALongContentIsCutOffAndSaysSo() throws {

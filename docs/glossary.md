@@ -52,7 +52,7 @@ A stamp another app put on a page is listed as "Stamp" too. A signature, mark or
 | Layers | レイヤー | `AnnotationCategory.layers`, `LayerList`, `Layer` |
 | Kinds, Stacking Order, PDF Layers | 種類, 重なり順, PDF レイヤー | `LayerListing` |
 | PDF Layers | PDF レイヤー | `PDFLayers`: the layers of the PDF itself, which the standard calls optional content. Not `Layer`, which is an annotation or an object |
-| Page Content | ページの内容 | `PageContentTree`, `PageContentPart`: what the page itself is made of, to look at only |
+| Page Content | ページの内容 | `PageContentTree`, `PageContentPart`: what the page itself is made of, to look at only. The one clicked is framed on the page: `framedContentPart` |
 | Container | コンテナー | `PageContentPart.Kind.container`: marked content |
 | Drawing | 図 | `PageContentPart.Kind.drawing`: a form XObject. Not "form", which is what one fills in |
 | Show as in the File | ファイルのとおりに表示 | `showPDFLayersAsInFile()` |
