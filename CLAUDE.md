@@ -68,7 +68,7 @@ To raise the version, follow `docs/versioning.md`; `VersionNumberTests` checks t
 ## PDFKit behavior to know
 
 - In a file of PDF version 1.3, which is what PDFKit itself writes unless it sets a password, PDFKit does not show the saved look of a highlight, underline or strike-out, but draws a highlight from `/C` in full color. So write a document that is saved with `writtenAnew`, not `dataRepresentation`; adding a text markup's look to an old file raises the version in the catalog (`PDFVersion.swift`).
-- A color read from a file is opaque: the opacity is in the look only. `color` is nil for an annotation without `/C`, although it is not declared optional.
+- A color read from a file is opaque: the opacity is in the look only. `PDFView` lays a highlight over the page in its `color` and not in its look, so for a highlight `color` answers with the opacity of the look (`HighlightOpacityFix.swift`); what the file says is `value(forAnnotationKey: .color)`. `color` is nil for an annotation without `/C`, although it is not declared optional.
 - When PDFKit saves, it rewrites the whole file, with a new Producer and new dates, flattens the names of nested form fields, and drops what it does not know: attached files, scripts, layers, page labels, tags, output intents, named destinations and more (`InformationFixture` in the tests lists them).
 - Given back an entry of `documentAttributes` it does not know, PDFKit saves none of them, the title included.
 - iOS PDFKit mixes its own OCR of scans into `PDFPage.string`.
