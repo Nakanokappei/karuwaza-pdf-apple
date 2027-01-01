@@ -6639,6 +6639,16 @@
         }
       }
     },
+    "Ink at the Edges" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縁の朱肉だまり"
+          }
+        }
+      }
+    },
     "Ink, Pressure and Paper" : {
       "localizations" : {
         "ja" : {

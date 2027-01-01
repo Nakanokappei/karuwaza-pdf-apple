@@ -33,6 +33,7 @@ struct InkPressSettings: View {
                             .disabled(press.wrappedValue.leanStrength == 0)
                     }
                 }
+                slider("Ink at the Edges", value: press.edgeInk, in: InkPress.edgeInks)
                 slider("Paper Roughness", value: paper.roughness, in: StampPaper.roughnesses)
                 slider("Bleeding", value: paper.bleeding, in: StampPaper.bleedings)
                 Button("Use the Texture’s Settings") { (seal.inkPress, seal.paper) = (nil, nil) }

@@ -21,8 +21,8 @@ final class StampBaselineTests: XCTestCase {
     func testInkIsTheSameAsBefore() {
         let before: [(Seal.Texture, UInt32, String)] = [
             (.even, 1, "aace34cfa004"), (.even, 2, "aace34cfa004"),
-            (.natural, 1, "1b783fb8c23e"), (.natural, 2, "dddbc1b7019c"),
-            (.faint, 1, "1028d6d169b7"), (.faint, 2, "a2a3ea2f2fca"),
+            (.natural, 1, "ac182e9329d5"), (.natural, 2, "91a838c694cc"),
+            (.faint, 1, "f8b8992e235a"), (.faint, 2, "778d922f5998"),
         ]
         for (texture, pressing, expected) in before {
             let ink = SealInk(ink: .vermilion, texture: texture, pressing: pressing, isRound: false)

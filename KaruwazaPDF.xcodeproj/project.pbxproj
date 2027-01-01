@@ -191,6 +191,7 @@
 		C945864AE4B93673EF019722 /* AppendedPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDB9260C6A49F4BAC8A5D0CD /* AppendedPages.swift */; };
 		CF5D4A94F35E5738384EACD9 /* Signature.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7A6B1A705754E10E4DE3F10 /* Signature.swift */; };
 		D1A2CD12A746F1CD4DA6FDD6 /* DocumentTextSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD9369113B213DC166CD440B /* DocumentTextSearch.swift */; };
+		D21518D67D81FAC0648BF7B4 /* EdgeInkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7479FF0A61393D7562644E1B /* EdgeInkTests.swift */; };
 		D2D91CD677D89315B46F5137 /* ShortcutsActionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34AE2C136A686140760152A8 /* ShortcutsActionsTests.swift */; };
 		D46FBDDA72E411DBFE181702 /* PageDestinations.swift in Sources */ = {isa = PBXBuildFile; fileRef = B20EE371433F229215678539 /* PageDestinations.swift */; };
 		D5C8C6DEA05E303B54BE398A /* ThumbnailTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1150DED2B8833C6445D236E1 /* ThumbnailTools.swift */; };
@@ -354,6 +355,7 @@
 		7270324FB6CC5F3785FC5EAA /* CalloutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalloutTests.swift; sourceTree = "<group>"; };
 		730DD5FFEDC27DB855B22D2D /* DiscardableImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiscardableImages.swift; sourceTree = "<group>"; };
 		732EF37748127B4F3C0917D0 /* LoungeNews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeNews.swift; sourceTree = "<group>"; };
+		7479FF0A61393D7562644E1B /* EdgeInkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeInkTests.swift; sourceTree = "<group>"; };
 		7512CCF77EBA31C74A62A44B /* BookmarkEditing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkEditing.swift; sourceTree = "<group>"; };
 		7608753DE954051B9AF89DFF /* LoungeFolderKeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeFolderKeys.swift; sourceTree = "<group>"; };
 		78A107137999E7456E4A3285 /* LoungeDragScrollTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoungeDragScrollTests.swift; sourceTree = "<group>"; };
@@ -516,6 +518,7 @@
 				3F2272E9FE5E9C10E3D289BA /* DocumentModeTests.swift */,
 				A6AC900525280581CB0C105B /* DocumentReloadingTests.swift */,
 				E2CFDC0D625FEB413554C912 /* DocumentTextSearchTests.swift */,
+				7479FF0A61393D7562644E1B /* EdgeInkTests.swift */,
 				30A05A647C97C01B1E6CFF43 /* EmptyDocumentTests.swift */,
 				09D1BC243D6AC73F646234D1 /* EncryptedFixture.swift */,
 				D75C31E89A38BBD2B6BE0809 /* FakeGitHub.swift */,
@@ -1026,6 +1029,7 @@
 				5C07D6E180A01F014DA56E6E /* DocumentModeTests.swift in Sources */,
 				BBAC86A9ADE8CEAC10936715 /* DocumentReloadingTests.swift in Sources */,
 				DF68697AF99F6F5E3D2033E5 /* DocumentTextSearchTests.swift in Sources */,
+				D21518D67D81FAC0648BF7B4 /* EdgeInkTests.swift in Sources */,
 				FB566AC60C022F8162800388 /* EmptyDocumentTests.swift in Sources */,
 				35C02F99583F1BCC7DA73613 /* EncryptedFixture.swift in Sources */,
 				5EB97D964B1FB5B55EB60BA5 /* FakeGitHub.swift in Sources */,
