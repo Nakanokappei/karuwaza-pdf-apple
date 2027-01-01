@@ -63,7 +63,7 @@ enum PageRedraw {
     /// Nil when the bytes cannot be opened without a password; pageRef is used then.
     @MainActor
     static func fileDrawings(of document: PDFDocument) -> CGPDFDocument? {
-        fileDrawings(from: document.dataRepresentation())
+        fileDrawings(from: document.writtenInOwnColors())
     }
 
     /// The drawings in the document's bytes, unlocked when only an owner password guards them.
@@ -101,7 +101,7 @@ enum PageRedraw {
         // progress covers the pages), so it is handed over unchecked.
         let unchecked = UncheckedDocument(document: document)
         let waiting = BytesWait()
-        let writing = Task.detached(priority: .userInitiated) { unchecked.document.dataRepresentation() }
+        let writing = Task.detached(priority: .userInitiated) { unchecked.document.writtenInOwnColors() }
         // Writing cannot be stopped part way, so a cancel stops the wait instead: the window
         // gets its sheet back at once and the bytes, when done, are dropped.
         return await withTaskCancellationHandler {
@@ -219,8 +219,7 @@ enum PageRedraw {
     @MainActor
     private static func finish(_ copy: NewPDF, copying sources: [Source], keepingAnnotations: Bool,
                                leavingOut: Set<ObjectIdentifier> = []) -> Result? {
-        // Annotations drawn into a page are often see-through.
-        guard let made = copy.finish(blendingInRGB: !leavingOut.isEmpty) else { return nil }
+        guard let made = copy.finish() else { return nil }
         for (redrawn, source) in zip(made.pages, sources) {
             redrawn.setBounds(source.page.bounds(for: .cropBox), for: .cropBox)
             redrawn.rotation = source.page.rotation
