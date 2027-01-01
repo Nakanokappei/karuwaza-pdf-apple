@@ -258,6 +258,14 @@ struct LoungeView: View {
             listAndActivityHistory
             Divider()
             HStack {
+                // At the bottom left, where the person can read off which version they have. Selectable, to
+                // be copied into a report.
+                if let appVersion = Bundle.main.appVersion {
+                    Text("Version \(appVersion)")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
                 Spacer()
                 Button("Open…") { NSDocumentController.shared.openDocument(nil) }
             }
