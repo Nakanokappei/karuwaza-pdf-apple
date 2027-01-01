@@ -513,7 +513,13 @@ struct SealSheet: View {
             if shape != .custom {
                 // The usual one of the shape until another is chosen.
                 segments("Typeface", selection: Binding(get: { seal.wrappedValue.usedFontName == seal.wrappedValue.fontOnThisMac ? nil : seal.wrappedValue.usedTypeface },
-                                                        set: { seal.wrappedValue.typeface = $0; seal.wrappedValue.fontOnThisMac = nil })) {
+                                                        set: { typeface in
+                    // Written at once: a second change would start from the seal as it was before the first.
+                    var changed = seal.wrappedValue
+                    changed.typeface = typeface
+                    changed.fontOnThisMac = nil
+                    seal.wrappedValue = changed
+                })) {
                     ForEach(Seal.Typeface.choices(for: shape)) { Text($0.title).tag(Optional($0)) }
                 }
                 #if os(macOS)

@@ -50,16 +50,15 @@ struct InstalledFontMenu: View {
     @State private var all: [InstalledFontFamily] = []
 
     var body: some View {
-        HStack {
-            Text("Font on This Mac").accessibilityHidden(true)
-            Spacer()
+        // Below its title, which a long name would squeeze beside it.
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Font on This Mac").font(.subheadline).accessibilityHidden(true)
             Menu {
                 Section("Fonts with Kanji") { families(all.filter(\.hasKanji)) }
                 Menu("Other Fonts") { families(all.filter { !$0.hasKanji }) }
             } label: {
                 if let font { Text(verbatim: NSFont(name: font, size: 12)?.displayName ?? font) } else { Text("None") }
             }
-            .fixedSize()
             .accessibilityLabel(Text("Font on This Mac"))
         }
         .task { all = await InstalledFontFamily.all() }
