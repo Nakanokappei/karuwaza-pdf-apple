@@ -126,6 +126,38 @@ On each StrikeOut that belongs to a replacement: `struck` *name*, such as `struc
 
 The text to put in is the Caret's `/Contents`. The *turn* is how far the line of text is turned from left to right in the page's own space, counterclockwise: 0, 90, 180 or 270, which for upright text is the page's rotation. The *name* is eight hexadecimal digits, and its parts are looked for on the same page only. A StrikeOut without this entry is text to delete.
 
+## Looks of the standard annotations
+
+Highlights, underlines, struck out text, notes, shapes, lines and freehand drawings get a look written from their own entries. It is a Form with the `/BBox` `[0 0 width height]` of the annotation's rectangle and no `/Matrix`, in the space whose corner is the lower left of the rectangle. So the look stays the same when the annotation is moved, and when the page is turned or its `/MediaBox` starts elsewhere than at zero. What reaches over the rectangle is cut off.
+
+The color is that of `/C`, written with `g`, `rg` or `k` and their capitals. An opacity below 1 is in the look only, as `/ca` or `/CA` of a graphics state. The width of a line is that of `/BS` or `/Border`, and 1 where there is none or it is 0. Dashes are drawn where `/BS` has `/S` `/D`.
+
+| `/Subtype` | How it is drawn |
+|---|---|
+| Highlight | For each four points of `/QuadPoints`, a strip filled with the blend mode `Multiply`, so that the text under it can be read; see below. New ones have an opacity of 0.5. |
+| Underline | A line along the lower edge of each four points, 0.08 times as thick as the letters are high. It is moved up the page by its thickness, whichever way the text runs. The rectangle of turned text has room for that. |
+| StrikeOut | The same line through the middle of the letters, without being moved. |
+| Ink | Each stroke by itself, with round joins, and round ends unless it has dashes |
+| Square, Circle | The inside in the color of `/IC`, then the line, both along the rectangle made smaller by half the width of the line on each side |
+| Line | From one point of `/L` to the other, then its ends |
+| Text | The icon of `/Name`; see below |
+
+The four points are the upper left, upper right, lower left and lower right corner of a line of text, as it is read. How high the letters are is the distance from the first point to the third.
+
+**The strip of a highlight** has round ends. With *h* for the height of the letters, measured along and across the text from the middle of its left end, the upper half of that end is a curve from (0, 0) to (0.2 *h*, 0.4 *h*) with the control points (0, 0.2 *h*) and (0.1 *h*, 0.4 *h*). The other three quarters mirror it, and straight lines join the two ends. So a tenth of the height is left out above and below.
+
+**The ends of a line**, for a line of the width *w*:
+
+- `OpenArrow` and `ClosedArrow`: the corners behind the tip are 3 *w* back along the line and 1.5 *w* to each side
+- `Square`, `Circle` and `Diamond`: 1.5 *w* from the end of the line to each side, along the axes of the page
+- All but `OpenArrow` are filled with `/IC`, if there is one. Ends with other names are not drawn.
+
+**The icon of a note** is drawn in the color of `/C` with a black line of 1 point and round joins, in the rectangle made smaller by half a point on each side. Where the sides of that count as 1, the sheet of `Note` has the corners (0.08, 0), (0.08, 1), (0.92, 1), (0.92, 0.25) and (0.71, 0), and its fold goes from (0.92, 0.25) over (0.71, 0.25) to (0.71, 0). New notes are 24 points wide and high and have no `/Name`, which means `Note`. The icons `Comment`, `Key`, `Help`, `NewParagraph`, `Paragraph` and `Insert` of other apps are in `Sources/AnnotationLook.swift`; any other name is drawn as `Note`.
+
+An annotation that has a look in the file keeps it, whoever wrote it, until its color or size is changed. Then the new look takes the place of the whole `/AP`. One that has none gets none when it is only moved or given another text.
+
+In a file that is written anew, PDFKit still writes these looks. They look the same, but have other operators.
+
 ## Page objects
 
 The shapes and texts of the vertical toolbar are part of the page's content in a file, and no annotations. To be changed again, they become Stamp annotations while a document is open.
