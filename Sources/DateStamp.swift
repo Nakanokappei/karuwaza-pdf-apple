@@ -74,7 +74,7 @@ extension Seal {
                 let top = isUpper ? far - fromTop : -near - fromTop
                 let half = halfWidth(at: max(abs(top), abs(top - height))) * 0.92
                 return Self.places(ofLine: line, in: CGRect(x: 0.5 - half, y: 0.5 + top - height * 0.95, width: half * 2,
-                                                            height: height * 0.9), font: usedTypeface.fontName)
+                                                            height: height * 0.9), font: usedFontName)
             }
         }
         return band(organization, isUpper: true) + datePlaces(on: date) + band(wording, isUpper: false)
@@ -84,7 +84,7 @@ extension Seal {
     func datePlaces(on date: Date) -> [Place] {
         let half = halfWidth(at: middleBand * 0.6) * 0.93, height = middleBand * 1.75
         return Self.places(ofLine: Array(dateStyle.text(for: date)),
-                           in: CGRect(x: 0.5 - half, y: 0.5 - height / 2, width: half * 2, height: height), font: usedTypeface.fontName)
+                           in: CGRect(x: 0.5 - half, y: 0.5 - height / 2, width: half * 2, height: height), font: usedFontName)
     }
 
     /// Characters side by side in the middle of an area, as large as fits: narrowed a little before

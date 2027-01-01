@@ -134,6 +134,7 @@ final class SealTests: XCTestCase {
         let seal = try JSONDecoder().decode(Seal.self, from: Data(kept.utf8))
         XCTAssertTrue(seal.hasOuterRing)
         XCTAssertEqual(seal.middleCircle, .medium)
+        XCTAssertFalse(seal.fitsTextToSeal)
     }
 
     // MARK: - Typeface

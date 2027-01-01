@@ -479,6 +479,7 @@ struct SealSheet: View {
         switch shape {
         case .square:
             columnsField(of: seal)
+            fittingToggles(of: seal)
         case .round:
             Toggle("Outer Ring", isOn: seal.hasOuterRing)
             if seal.wrappedValue.hasOuterRing {
@@ -488,6 +489,7 @@ struct SealSheet: View {
                 }
             }
             columnsField(of: seal)
+            fittingToggles(of: seal)
         case .roundDateStamp, .rectangularDateStamp:
             dateStampSettings(of: seal)
         case .waxSeal:
@@ -510,13 +512,23 @@ struct SealSheet: View {
         if shape != .waxSeal {
             if shape != .custom {
                 // The usual one of the shape until another is chosen.
-                segments("Typeface", selection: Binding(get: { seal.wrappedValue.usedTypeface }, set: { seal.wrappedValue.typeface = $0 })) {
-                    ForEach(Seal.Typeface.choices(for: shape)) { Text($0.title).tag($0) }
+                segments("Typeface", selection: Binding(get: { seal.wrappedValue.usedFontName == seal.wrappedValue.fontOnThisMac ? nil : seal.wrappedValue.usedTypeface },
+                                                        set: { seal.wrappedValue.typeface = $0; seal.wrappedValue.fontOnThisMac = nil })) {
+                    ForEach(Seal.Typeface.choices(for: shape)) { Text($0.title).tag(Optional($0)) }
+                }
+                #if os(macOS)
+                InstalledFontMenu(font: seal.fontOnThisMac)
+                #endif
+                if let font = seal.wrappedValue.fontOnThisMac, seal.wrappedValue.isFontMissing {
+                    Label("The font of this stamp is not here, so it has the typeface above: \(font)", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             let replaced = seal.wrappedValue.charactersInMinchoInstead
             if !replaced.isEmpty {
-                Label("Not in Clerical, so in Mincho: \(String(replaced))", systemImage: "exclamationmark.triangle.fill")
+                Label("Not in this typeface, so in Mincho: \(String(replaced))", systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
@@ -627,6 +639,14 @@ struct SealSheet: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    @ViewBuilder
+    private func fittingToggles(of seal: Binding<Seal>) -> some View {
+        Toggle("Fit Text to the Seal", isOn: seal.fitsTextToSeal)
+        if seal.wrappedValue.fitsTextToSeal {
+            Toggle("Join Ends of Strokes", isOn: seal.joinsStrokes)
         }
     }
 
