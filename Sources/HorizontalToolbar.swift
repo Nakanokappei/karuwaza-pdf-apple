@@ -3,9 +3,9 @@ import AppKit
 import SwiftUI
 
 /// The horizontal toolbar of a file tab, under the tab bar (as in a browser) unless it was dragged to the
-/// bottom of the window or out of it (ToolbarDocking.swift): the sidebar, the find
-/// results, the tools that select, the button of the annotation panels, the buttons that open OCR and
-/// Organize & Combine Pages, and the Find field. Page navigation, Page Display and zoom are in the status
+/// bottom of the window or out of it (ToolbarDocking.swift): the find
+/// results, the tools that select, the buttons that open OCR, Organize & Combine Pages and Compress PDF, and the
+/// Find field. The panels are opened in View > Panels. Page navigation, Page Display and zoom are in the status
 /// bar along the bottom (`StatusBar`), as in Word.
 ///
 /// The window has no `NSToolbar`: one window holds several documents, and a toolbar that SwiftUI
@@ -13,7 +13,6 @@ import SwiftUI
 /// drawn here, in the document's own view, and the Lounge's tab has none.
 struct HorizontalToolbar: View {
     let model: ViewerModel
-    @AppStorage(AnnotationDock.isOpenKey) private var isDockOpen = false
 
     /// The controls need pages: a locked document or one with none has nothing for them to act on.
     private var hasPages: Bool { !model.isLocked && model.pageCount > 0 }
@@ -24,8 +23,6 @@ struct HorizontalToolbar: View {
             HStack(spacing: 6) {
                 ToolbarGrip(toolbar: .horizontal)
                 Group {
-                    Button("Sidebar", systemImage: "sidebar.left") { model.isSidebarOpen.toggle() }
-                    .help(Text("Sidebar"))
                     Spacer(minLength: 8)
                     FindStatus(model: model)
                     // Needed for whatever is being done, so they are always here rather than in a panel.
@@ -33,16 +30,6 @@ struct HorizontalToolbar: View {
                         AnnotationToolToggle(model: model, tool: tool, afterPress: model.returnKeysToPages)
                             .help(Text(tool.title))
                     }
-                    Toggle(isOn: Binding(get: { isDockOpen }, set: { isOpen in
-                        isDockOpen = isOpen
-                        model.returnKeysToPages()
-                    })) {
-                        ToolbarMenuLabel(title: "Annotation Panels", systemImage: toolPicked?.systemImage
-                                         ?? "pencil.tip.crop.circle")
-                    }
-                    .help(Text("Annotation Panels"))
-                    // The icon's own name ("Markup", "Draw") would replace the button's name for VoiceOver.
-                    .accessibilityLabel(Text("Annotation Panels"))
                 }
                 .disabled(!hasPages)
                 // Each opens a window of its own, which also takes files: there without pages as well.
@@ -68,12 +55,6 @@ struct HorizontalToolbar: View {
         .coordinateSpace(.named(ToolbarGrip.space))
         .background(Color(nsColor: .windowBackgroundColor))
     }
-
-    /// The tool that draws or fills in, whose icon the panels' button takes: the panels may be
-    /// closed or folded while it is picked. The tools that select show it on their own buttons.
-    private var toolPicked: AnnotationTool? {
-        AnnotationTool.selecting.contains(model.annotationTool) ? nil : model.annotationTool
-    }
 }
 
 /// An icon of the toolbar that stays pressed while it is on.
@@ -91,7 +72,7 @@ struct ToolbarToggleStyle: ToggleStyle {
 }
 
 /// The label of a toolbar or status bar menu whose icon changes with what is chosen (the
-/// annotation tool on the panels' button, the page display, the mode). A symbol image with no description is read out by its symbol name
+/// page display, the mode). A symbol image with no description is read out by its symbol name
 /// ("rectangle.portrait"), so the icon here carries the menu's name as its description.
 struct ToolbarMenuLabel: View {
     let title: String.LocalizationValue

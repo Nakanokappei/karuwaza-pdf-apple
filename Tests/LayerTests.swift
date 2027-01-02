@@ -116,6 +116,16 @@ final class LayerTests: XCTestCase {
         XCTAssertEqual(layers.first?.id, ObjectIdentifier(object.annotation), "an object is under every annotation, as in the file")
         XCTAssertEqual(layers.first?.formInFile, String(localized: "Page Content"))
         XCTAssertEqual(layers.count, page.annotations.count, "each once")
+
+        // The Elements panel has each of them once too, by what it is.
+        func elements(_ kind: ElementKind) -> [Layer] { layers.filter { ElementKind(of: $0) == kind } }
+        XCTAssertEqual(elements(.annotations).map(\.annotation.type), Array(repeating: "Square", count: 6))
+        XCTAssertEqual(elements(.otherAnnotations).map(\.annotation.type), ["Link", "Polygon"])
+        XCTAssertEqual(elements(.formFields).map(\.annotation.fieldName), ["Name", "Empty"])
+        XCTAssertEqual(elements(.digitalSignatures).map(\.annotation.fieldName), ["Contract.Signed"])
+        XCTAssertEqual(elements(.fillIn).map(\.id), [ObjectIdentifier(mark.annotation)])
+        XCTAssertEqual(elements(.signatureAndStamp).map(\.id), [ObjectIdentifier(stamp)])
+        XCTAssertEqual(elements(.objects).map(\.id), [ObjectIdentifier(object.annotation)])
     }
 
     /// Fields that list themselves as their own kids are not followed for ever, and a signature among them is found.

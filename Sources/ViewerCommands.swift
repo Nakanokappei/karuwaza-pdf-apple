@@ -60,7 +60,7 @@ struct ViewerCommands: Commands {
                 FocusButton(model: model)
                 #if os(macOS)
                 Divider()
-                Toggle("Sidebar", isOn: Bindable(model).isSidebarOpen)
+                Toggle("Show Panels", isOn: Bindable(model).arePanelsOpen)
                     .keyboardShortcut("s", modifiers: [.command, .control])
                 ToolbarToggles()
                 PanelsMenu(model: model, hasToolbars: false)

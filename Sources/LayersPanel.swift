@@ -7,7 +7,7 @@ import SwiftUI
 /// can be put in another order here, and the content can be opened, but only looked at. Last come the layers of the PDF
 /// itself, in the whole document, for a file that has some.
 ///
-/// A click on a layer selects it on the page, or goes there. The panel of `AnnotationCategory.layers`.
+/// A click on a layer selects it on the page, or goes there. The panel `Panel.layers`.
 struct LayerList: View {
     let model: ViewerModel
     let afterPress: @MainActor () -> Void
@@ -22,8 +22,6 @@ struct LayerList: View {
     /// The containers and drawings in it that are open.
     @State private var openParts: Set<PageContentPart.ID> = []
     @State private var arePDFLayersOpen = false
-    /// More rows than this scroll, so that a floating panel stays on the screen.
-    private static let mostRows = 12
     private static let rowHeight: CGFloat = 24
 
     /// A heading with the layers under it, the topmost first.
@@ -44,7 +42,7 @@ struct LayerList: View {
                 foldingHeading("PDF Layers", systemImage: "square.3.layers.3d", isOpen: arePDFLayersOpen, hidesSomething: !pdfLayers.isAsInFile) {
                     arePDFLayersOpen.toggle()
                 }
-                PDFLayerList(layers: pdfLayers, model: model, isOpen: arePDFLayersOpen, mostRows: Self.mostRows, rowHeight: Self.rowHeight,
+                PDFLayerList(layers: pdfLayers, model: model, isOpen: arePDFLayersOpen, rowHeight: Self.rowHeight,
                              afterPress: afterPress)
             }
         }
@@ -58,23 +56,11 @@ struct LayerList: View {
         let page = model.document.page(at: index)
         let contentRows = contentRows(of: page)
         return VStack(alignment: .leading, spacing: 0) {
-            Text("Page \(index + 1)")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .monospacedDigit()
-                .padding(.horizontal, 6)
-                .padding(.bottom, 2)
+            PanelPageNumber(pageIndex: index)
             // The headings, the rows under those that are open, and the page's content.
-            if sections.reduce(1, { $0 + 1 + (foldedHeadings.contains($1.id) ? 0 : $1.layers.count) }) + contentRows.count > Self.mostRows {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) { rows(sections, contentRows) }
-                }
-                .frame(height: CGFloat(Self.mostRows) * Self.rowHeight)
-            } else {
-                rows(sections, contentRows)
-            }
+            LazyVStack(alignment: .leading, spacing: 0) { rows(sections, contentRows) }
             // Under the rows, which would otherwise move away from the pointer that has just hidden one.
-            if !hidden.isEmpty { hiddenNotice(hidden) }
+            if !hidden.isEmpty { HiddenHereNotice(hidden: hidden, model: model, afterPress: afterPress) }
         }
         // An edit that changes the content puts another page in the place of this one.
         .task(id: isContentOpen ? page : nil) { await readContent(of: page) }
@@ -107,14 +93,6 @@ struct LayerList: View {
         return rows.isEmpty ? [.note("None")] : rows
     }
 
-    /// Says that something is missing on the screen only, and brings it back.
-    private func hiddenNotice(_ hidden: [Layer]) -> some View {
-        ThisScreenNotice(text: "Hidden on this screen only. The file and prints still have it.", button: "Show All") {
-            model.setHidden(false, hidden)
-            afterPress()
-        }
-    }
-
     private func sections(of layers: [Layer]) -> [Section] {
         [Section(heading: "Annotations", systemImage: "text.bubble", layers: layers.filter { !$0.isObject }),
          Section(heading: "Objects", systemImage: "square.on.circle", layers: layers.filter(\.isObject))]
@@ -128,10 +106,7 @@ struct LayerList: View {
                            hidesSomething: section.layers.contains(where: \.annotation.isHiddenHere)) {
                 foldedHeadings.formSymmetricDifference([section.id])
             }
-            .contextMenu {
-                let layers = section.layers.filter(model.canFlatten)
-                Button("Flatten All into Page…") { model.layersToFlatten = layers }.disabled(layers.isEmpty)
-            }
+            .contextMenu { FlattenAllButton(layers: section.layers, model: model) }
             if !isFolded {
                 ForEach(section.layers) { layer in
                     Group {
@@ -209,15 +184,32 @@ struct LayerList: View {
         return to == from ? nil : to > from ? to + 1 : to
     }
 
-    /// A heading whose rows a click opens and closes. What is hidden under it is marked also while they are away.
     private func foldingHeading(_ title: LocalizedStringKey, systemImage: String, isOpen: Bool, hidesSomething: Bool = false,
                                 toggle: @escaping () -> Void) -> some View {
-        Button {
+        FoldingHeading(title: title, systemImage: systemImage, isOpen: isOpen, hidesSomething: hidesSomething) {
             toggle()
             afterPress()
-        } label: {
+        }
+    }
+}
+
+/// A heading whose rows a click opens and closes. What is hidden under it is marked also while they are away.
+struct FoldingHeading: View {
+    let title: LocalizedStringKey
+    let systemImage: String
+    let isOpen: Bool
+    let hidesSomething: Bool
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
             HStack(spacing: 4) {
-                heading(title, systemImage: systemImage)
+                Label(title, systemImage: systemImage)
+                    .labelStyle(PanelLabelStyle())
+                    .font(.callout.weight(.medium))
+                    .padding(.horizontal, 6)
+                    .frame(minHeight: 24)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if hidesSomething {
                     Image(systemName: "eye.slash")
@@ -232,14 +224,44 @@ struct LayerList: View {
         .buttonStyle(.plain)
         .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
     }
+}
 
-    private func heading(_ title: LocalizedStringKey, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .labelStyle(PanelLabelStyle())
-            .font(.callout.weight(.medium))
+/// The page whose things a panel lists.
+struct PanelPageNumber: View {
+    let pageIndex: Int
+
+    var body: some View {
+        Text("Page \(pageIndex + 1)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .monospacedDigit()
             .padding(.horizontal, 6)
-            .frame(minHeight: 24)
-            .accessibilityAddTraits(.isHeader)
+            .padding(.bottom, 2)
+    }
+}
+
+/// In the context menu of a heading: makes what is under it part of the page.
+struct FlattenAllButton: View {
+    let layers: [Layer]
+    let model: ViewerModel
+
+    var body: some View {
+        let layers = layers.filter(model.canFlatten)
+        Button("Flatten All into Page…") { model.layersToFlatten = layers }.disabled(layers.isEmpty)
+    }
+}
+
+/// Says that something is missing on the screen only, and brings it back.
+struct HiddenHereNotice: View {
+    let hidden: [Layer]
+    let model: ViewerModel
+    let afterPress: @MainActor () -> Void
+
+    var body: some View {
+        ThisScreenNotice(text: "Hidden on this screen only. The file and prints still have it.", button: "Show All") {
+            model.setHidden(false, hidden)
+            afterPress()
+        }
     }
 }
 
@@ -385,7 +407,6 @@ private struct PDFLayerList: View {
     let layers: PDFLayers
     let model: ViewerModel
     let isOpen: Bool
-    let mostRows: Int
     let rowHeight: CGFloat
     let afterPress: @MainActor () -> Void
 
@@ -399,14 +420,7 @@ private struct PDFLayerList: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)
                     .padding(.bottom, 2)
-                if layers.rows.count > mostRows {
-                    ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 0) { rows }
-                    }
-                    .frame(height: CGFloat(mostRows) * rowHeight)
-                } else {
-                    rows
-                }
+                LazyVStack(alignment: .leading, spacing: 0) { rows }
             }
             // Also while the list is closed, as it is the way back.
             if !layers.isAsInFile {
@@ -482,7 +496,7 @@ private struct DropLine: View {
 
 /// A layer: the eye that hides it on this screen, its title with marks for what the file says of it, the lock for
 /// this screen and the button that shows its details. The context menu has all of that, after `moves`.
-private struct LayerRow<Moves: View>: View {
+struct LayerRow<Moves: View>: View {
     let layer: Layer
     let model: ViewerModel
     let afterPress: @MainActor () -> Void

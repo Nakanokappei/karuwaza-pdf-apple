@@ -34,7 +34,7 @@ struct ToolCommands: Commands {
     }
 }
 
-/// The tools that select, then a submenu for each category: the iOS annotate menu. The Mac's panels (AnnotationDock.swift) list the same categories, and the iOS tool
+/// The tools that select, then a submenu for each category: the iOS annotate menu. The Mac's panels (ToolPanels.swift) list the same categories, and the iOS tool
 /// strip (AnnotationToolStrip.swift) the one of the picked tool.
 struct AnnotationActions: View {
     let model: ViewerModel

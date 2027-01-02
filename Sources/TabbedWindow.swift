@@ -1105,9 +1105,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        AnnotationPanels.shared.start()
         Toolbars.shared.start()
-        SidebarPanels.shared.start()
+        Panels.shared.start()
         // Files the app was started with are opened by now, or are on their way on the next turn.
         DispatchQueue.main.async {
             if NSApp.windows.allSatisfy({ !($0.windowController is TabbedWindowController) }) {

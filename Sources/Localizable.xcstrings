@@ -1,6 +1,76 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Combine With" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タブにまとめる"
+          }
+        }
+      }
+    },
+    "Digital Signatures" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電子署名"
+          }
+        }
+      }
+    },
+    "Drag to change the width of the panels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドラッグしてパネルの幅を変えます"
+          }
+        }
+      }
+    },
+    "Elements" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要素"
+          }
+        }
+      }
+    },
+    "Form Fields" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォームの欄"
+          }
+        }
+      }
+    },
+    "Other Annotations" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の注釈"
+          }
+        }
+      }
+    },
+    "Show Panels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルを表示"
+          }
+        }
+      }
+    },
     "Text “%@”" : {
       "localizations" : {
         "ja" : {
@@ -698,16 +768,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保存しない"
-          }
-        }
-      }
-    },
-    "Drag to change the width of the sidebar" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ドラッグしてサイドバーの幅を変えます"
           }
         }
       }
@@ -1620,6 +1680,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "こんばんは。"
+          }
+        }
+      }
+    },
+    "Width of the Panels" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パネルの幅"
           }
         }
       }
@@ -8601,16 +8671,6 @@
         }
       }
     },
-    "Annotation Panels" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "注釈パネル"
-          }
-        }
-      }
-    },
     "Annotation Tools" : {
       "localizations" : {
         "ja" : {
@@ -8631,16 +8691,6 @@
         }
       }
     },
-    "Drag panels here to put them back in the dock." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ここへパネルをドラッグすると、ドックに戻ります。"
-          }
-        }
-      }
-    },
     "Dock Panel on the Left" : {
       "localizations" : {
         "ja" : {
@@ -8657,16 +8707,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "パネルを右に置く"
-          }
-        }
-      }
-    },
-    "Combine with %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@とタブにまとめる"
           }
         }
       }
@@ -8697,16 +8737,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "パネルを切り離す"
-          }
-        }
-      }
-    },
-    "Return Panel to Dock" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パネルをドックに戻す"
           }
         }
       }

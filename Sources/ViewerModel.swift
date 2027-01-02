@@ -40,8 +40,8 @@ final class ViewerModel {
     #if os(macOS)
     /// Whether Find has just opened the closed horizontal toolbar, whose new Find field is to take the cursor.
     @ObservationIgnored var isToolbarOpenedForFind = false
-    /// Whether the sidebar's panels are shown with this document, docked and floating (SidebarPanels.swift).
-    var isSidebarShown = true
+    /// Whether the panels are shown with this document, docked and floating (Panels.swift).
+    var arePanelsShown = true
     /// The open panels of the document's window with input that is not in the document yet; floating panels
     /// tell of theirs here too.
     @ObservationIgnored weak var inputPanels: InputPanels?

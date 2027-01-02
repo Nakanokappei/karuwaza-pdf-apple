@@ -3,9 +3,9 @@ import SwiftUI
 import XCTest
 @testable import KaruwazaPDF
 
-/// What the tests of the annotation panels share, in the dock and floating.
+/// What the tests of the panels share.
 @MainActor
-class AnnotationPanelTestCase: XCTestCase {
+class PanelTestCase: XCTestCase {
     func model(mode: DocumentMode) -> ViewerModel {
         Fixtures.model(for: Fixtures.document(pages: [{ Fixtures.drawText("Text", in: $0) }]), mode: mode).0
     }
@@ -16,7 +16,7 @@ class AnnotationPanelTestCase: XCTestCase {
     /// file for each.
     func defaultsOfItsOwn() throws -> UserDefaults {
         let suite = FileManager.default.temporaryDirectory
-            .appendingPathComponent("AnnotationDockTests-\(UUID().uuidString)").path
+            .appendingPathComponent("PanelTests-\(UUID().uuidString)").path
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         addTeardownBlock {
             UserDefaults.standard.removePersistentDomain(forName: suite)
@@ -39,17 +39,18 @@ class AnnotationPanelTestCase: XCTestCase {
                       with: "AXEnhancedUserInterface")
     }
 
-    /// The buttons and toggles that can be pressed under an element, in order, with their names.
+    /// The buttons and toggles that can be pressed under an element, in order, with their names; with the dimmed
+    /// ones too if asked.
     /// SwiftUI's elements answer the accessibility methods without declaring the protocol, so they
     /// are asked by name.
-    static func buttons(in element: NSObject) -> [(id: String, name: String, element: NSObject)] {
+    static func buttons(in element: NSObject, withDimmed: Bool = false) -> [(id: String, name: String, element: NSObject)] {
         guard !(element is PDFView), element.responds(to: NSSelectorFromString("accessibilityRole")) else { return [] }
         let role = element.value(forKey: "accessibilityRole") as? String
         let children = element.value(forKey: "accessibilityChildren") as? [NSObject] ?? []
         guard let role, [NSAccessibility.Role.button, .checkBox].map(\.rawValue).contains(role) else {
-            return children.flatMap { buttons(in: $0) }
+            return children.flatMap { buttons(in: $0, withDimmed: withDimmed) }
         }
-        guard element.value(forKey: "accessibilityEnabled") as? Bool == true else { return [] }
+        guard withDimmed || element.value(forKey: "accessibilityEnabled") as? Bool == true else { return [] }
         let name = element.value(forKey: "accessibilityLabel") as? String ?? ""
         // A panel and a tool in it may have the same name (Note), but are of different kinds.
         return [("\(role) \(name)", name, element)]

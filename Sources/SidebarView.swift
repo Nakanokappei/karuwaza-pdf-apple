@@ -2,26 +2,14 @@ import PDFKit
 import SwiftUI
 
 /// The panels of the sidebar. On iOS they share one sidebar and a person switches between them; on the
-/// Mac each is a panel of its own (SidebarPanels.swift). The names are kept with where the panels are.
-enum SidebarPanel: String, CaseIterable, Identifiable, Codable {
+/// Mac each is a panel like any other, with the same name there (Panel.swift).
+enum SidebarPanel: String, CaseIterable, Identifiable {
     case thumbnails = "Thumbnails"
     case bookmarks = "Bookmarks"
     case comments = "Comments"
 
     var id: Self { self }
     var title: LocalizedStringKey { LocalizedStringKey(rawValue) }
-
-    #if os(macOS)
-    var localizedName: String { String(localized: String.LocalizationValue(rawValue)) }
-
-    var systemImage: String {
-        switch self {
-        case .thumbnails: "square.grid.2x2"
-        case .bookmarks: "bookmark"
-        case .comments: "text.bubble"
-        }
-    }
-    #endif
 }
 
 #if os(iOS)

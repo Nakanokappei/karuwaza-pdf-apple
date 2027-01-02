@@ -634,8 +634,8 @@ final class WindowTabsTests: XCTestCase {
         controllers.append(window)
         let tab = try open(makeFile("a.pdf"), in: window).tab
         try await Task.sleep(for: .seconds(1))
-        func groupArea(in view: NSView) -> SidebarGroupArea? {
-            view as? SidebarGroupArea ?? view.subviews.lazy.compactMap { groupArea(in: $0) }.first
+        func groupArea(in view: NSView) -> PanelGroupArea? {
+            view as? PanelGroupArea ?? view.subviews.lazy.compactMap { groupArea(in: $0) }.first
         }
         let tabView = try XCTUnwrap(tab.view)
         let sidebar = try XCTUnwrap(groupArea(in: tabView))

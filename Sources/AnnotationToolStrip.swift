@@ -2,7 +2,7 @@ import SwiftUI
 
 // The tool strip of iPhone and iPad: while a tool of the Annotate menu is picked, the other tools of
 // its category, its color and a ✕ that ends it stand in a row above the bar of page controls. The
-// Mac has the panels instead (AnnotationDock.swift).
+// Mac has the panels instead (ToolPanels.swift).
 
 extension ViewerModel {
     /// The category the tool strip lists, or nil while there is none to show: no tool is picked, or

@@ -14,7 +14,8 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 
 - Single page or two-up, continuous scrolling, zoom, Actual Size, rulers, and Hide Margins, which enlarges the content without changing the file
 - Find in the document, which ignores the difference between full-width and half-width characters and the spaces and line breaks beside Japanese text
-- Thumbnails, bookmarks and a list of comments in the sidebar
+- Thumbnails, bookmarks and a list of comments in the sidebar, which on the Mac are panels like those with tools
+- Panels on the Mac: any of them can be a tab beside any other, stand above or below others at the left or right of the pages, be folded to its heading, or float. They show the same in every mode, and what cannot be used in it is dimmed. View > Show Panels hides and shows them all at once. Where a window is narrow, those at the right are icons that open them
 - Tabs on the Mac: several PDFs in one window, dragged between windows, and back after Quit
 - The Lounge: the documents opened before, with stars, pins, notes, folders, an activity history, and search by name or by the text inside. This record stays on the device
 - Release Notes, under Developer Community, below the documents in the Lounge: what changed in each version, read from this repository's releases
@@ -34,7 +35,8 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - What is drawn becomes part of the page, not an annotation, and can still be selected and changed when the file is opened again
 - The vertical toolbar docks at the left or right edge of the window and the horizontal toolbar at the top or bottom; dragged by its grip, either one floats
 - Every panel and toolbar has a button at its left that closes it and a menu at its right with its options; View > Panels opens a closed one where it was
-- Layers, among the panels on the right: what lies on the current page, the topmost first, form fields, links and signed signature fields included, with what the file says of each: what it is saved as, and whether it is locked, hidden or printed. Annotations and objects are dragged to another place, or moved with the context menu, and Page Content opens to show what the page itself is made of: containers, drawings, text, pictures and paths, to look at only. Text is listed with its first words, and a click on a part frames it on the page. A layer can be hidden or locked on this screen only, which changes neither the file nor what is printed, and given a name, which is saved with it. The context menu also takes off a lock that the file has, and Flatten into Page makes annotations part of the page, one or all under a heading. For a PDF with layers of its own (optional content), PDF Layers at its end lists them as the file does, and shows or hides them on this screen only
+- Elements, a panel that lists what is on the current page by what it is: digital signatures, signatures and stamps, what was filled in, annotations, form fields and objects
+- Layers, a panel beside it: what lies on the current page, the topmost first, form fields, links and signed signature fields included, with what the file says of each: what it is saved as, and whether it is locked, hidden or printed. Annotations and objects are dragged to another place, or moved with the context menu, and Page Content opens to show what the page itself is made of: containers, drawings, text, pictures and paths, to look at only. Text is listed with its first words, and a click on a part frames it on the page. A layer can be hidden or locked on this screen only, which changes neither the file nor what is printed, and given a name, which is saved with it. The context menu also takes off a lock that the file has, and Flatten into Page makes annotations part of the page, one or all under a heading. For a PDF with layers of its own (optional content), PDF Layers at its end lists them as the file does, and shows or hides them on this screen only
 
 **Marking up and filling in**
 
@@ -117,8 +119,10 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AnnotationEntries`, `AnnotationLook`, `QuartzLook`, `AppendedBookmarks`, `AppendedPages`, `InsertedPage`, `PageSource`, `AppendedForms`, `FormFieldLook`, `FormFieldBackground`, `PDFStructure`, `PDFVersion`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
 | `WrittenAnew`, `ContentRemoval` | Writing the whole file anew, without what was removed, and pages as files of their own |
 | `JPEG2000Palettes` | Showing pictures PDFKit leaves out |
-| `Annotations`, `AnnotationViews`, `AnnotationDock`, `AnnotationToolStrip` | Annotation tools and their panels |
-| `PanelHeading`, `PanelDragging`, `FloatingAnnotationPanels` | What all panels and toolbars of the Mac share: closing, options, dragging and floating |
+| `Annotations`, `AnnotationViews`, `ToolPanels`, `AnnotationToolStrip` | Annotation tools and their panels |
+| `Panel`, `Panels`, `PanelArrangement`, `PanelDocks` | The panels of the Mac: which there are, where each is, and the columns and tabs they are in |
+| `PanelHeading`, `PanelDragging`, `FloatingPanel` | What all panels and toolbars of the Mac share: closing, options, dragging and floating |
+| `ElementsPanel` | The Elements panel |
 | `PageObject*`, `VerticalToolbar` | The shapes and texts drawn into pages, and their tools |
 | `LayersPanel`, `Layer`, `PageContentTree`, `PageContentFont`, `LayersOnThisScreen`, `PDFLayers`, `AnnotationFlags` | The Layers panel, what the content of a page is made of, the layers of the PDF itself, what is hidden or locked on this screen only, and what a file says of an annotation: locked, hidden, printed, its name |
 | `StackingOrder` | What lies over what on a page |

@@ -4,8 +4,8 @@ import SwiftUI
 
 // Where the two toolbars are. Each lies along an edge of the document's window: the horizontal toolbar
 // (HorizontalToolbar.swift) at the top or the bottom, the vertical toolbar (VerticalToolbar.swift) at the
-// left or the right. Dragged by its grip it comes off and floats over the windows, as an annotation panel
-// does (FloatingAnnotationPanels.swift); let go near one of its edges, it docks there. It has the close
+// left or the right. Dragged by its grip it comes off and floats over the windows, as a panel
+// does (Panels.swift); let go near one of its edges, it docks there. It has the close
 // button and the options of every panel (PanelHeading.swift). The places are the
 // same for every window and kept for the next time.
 
@@ -126,7 +126,7 @@ final class Toolbars {
     // MARK: Windows
 
     /// Shows the floating toolbars from now on, whenever there is a document for them. It follows the same
-    /// changes as `AnnotationPanels.start`.
+    /// changes as `Panels.start`.
     func start() {
         updates = FloatingWindowUpdates { [weak self] in self?.updateWindows() }
     }
@@ -148,7 +148,7 @@ final class Toolbars {
                 windows[toolbar] = FloatingPanel(content, title: toolbar.localizedName)
             }
             guard toolbar != dragged, let window = windows[toolbar] else { continue }
-            window.setFrameTopLeftPoint(AnnotationPanels.placeOnScreen(corner, size: window.frame.size,
+            window.setFrameTopLeftPoint(Panels.placeOnScreen(corner, size: window.frame.size,
                                                                        visibleFrames: NSScreen.screens.map(\.visibleFrame)))
             if !window.isVisible { window.orderFront(nil) }
         }

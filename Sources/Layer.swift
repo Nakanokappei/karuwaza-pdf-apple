@@ -1,10 +1,10 @@
 #if os(macOS)
 import PDFKit
 
-// What the Layers panel (LayersPanel.swift) lists of a page. A layer is read from its annotation each time the
+// What the Layers panel (LayersPanel.swift) and the Elements panel (ElementsPanel.swift) list of a page. A layer is read from its annotation each time the
 // list is built and is never written: the annotation and the file stay the only ones to say what it is.
 
-/// One row of the Layers panel: an annotation, a form field or a page object.
+/// One row of these panels: an annotation, a form field or a page object.
 @MainActor
 struct Layer: Identifiable {
     let item: CommentItem
