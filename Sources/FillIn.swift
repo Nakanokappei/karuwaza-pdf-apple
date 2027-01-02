@@ -1,7 +1,7 @@
 import PDFKit
 import SwiftUI
 
-// Filling in a document in Viewing: marks (FillMark.swift), text on one line (OneLineText.swift)
+// Filling in a document: marks (FillMark.swift), text on one line (OneLineText.swift)
 // or in boxes (TextInBoxes.swift), and the signature (Signature.swift) and seals (Seal.swift) put on
 // forms without fields and on scans. The document's
 // permissions decide how they are put there; all of them
@@ -126,29 +126,14 @@ final class FillInStamp: PDFAnnotation {
     static func redrawable(_ annotation: PDFAnnotation) -> (any FillInDrawing)? {
         PageObject(of: annotation) ?? stickyNote(of: annotation) ?? drawing(of: annotation)
     }
-
-    /// Whether an annotation is a mark, text, signature or seal this app placed, now or before the file
-    /// was saved: the only annotations Viewing lets be changed.
-    static func isFillIn(_ annotation: PDFAnnotation) -> Bool {
-        FillInPicture.Kind(of: annotation) != nil || drawing(of: annotation) != nil
-    }
 }
 
 extension ViewerModel {
     /// How marks and signatures are placed in this document now, or nil when they cannot be: only
-    /// Viewing fills in, and only what the file's permissions allow. The permissions password,
+    /// what the file's permissions allow. The permissions password,
     /// given in Password Protection, lifts those.
     var fillInPlacement: FillInPlacement? {
-        guard !isLocked, pageCount > 0, documentMode.allowsFillingIn else { return nil }
-        return permittedFillInPlacement
-    }
-
-    /// True in Viewing when only the file's permissions keep it from being filled in.
-    var isFillingInForbidden: Bool {
-        !isLocked && pageCount > 0 && documentMode.allowsFillingIn && permittedFillInPlacement == nil
-    }
-
-    private var permittedFillInPlacement: FillInPlacement? {
+        guard !isLocked, pageCount > 0 else { return nil }
         // Giving the permissions password changes the document without SwiftUI seeing it.
         _ = revision
         // PDFKit silently refuses to add an annotation to a document that forbids them.
@@ -158,6 +143,9 @@ extension ViewerModel {
         let allowsContentChanges = passwordProtectionSetting.allowsContentChanges || document.permissionsStatus == .owner
         return document.allowsDocumentAssembly && allowsContentChanges ? .page : nil
     }
+
+    /// True when only the file's permissions keep it from being filled in.
+    var isFillingInForbidden: Bool { !isLocked && pageCount > 0 && fillInPlacement == nil }
 
     /// Says why the marks and Add Signature are dimmed, and what lifts it.
     func explainForbiddenFillingIn() {

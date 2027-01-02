@@ -69,7 +69,7 @@ private struct ToolGroupButton: View {
             Toggle(isOn: Binding(get: { model.pageObjectTool == shown }, set: { _ in pick(shown) })) {
                 Label(shown.title, systemImage: shown.systemImage).labelStyle(.iconOnly)
             }
-            .help(Text(shown.title).sayingItNeedsEditing(!isUsable && shown.needsEditing))
+            .help(Text(shown.title).sayingItIsForbidden(shown.needsEditing && model.isEditingForbidden))
             .contextMenu { if hasMenu { items } }
             if hasMenu {
                 Menu { items } label: {
@@ -161,7 +161,7 @@ private struct PaintWell: View {
         .buttonStyle(.plain)
         .opacity(model.canEditDocument ? 1 : 0.4)
         .disabled(!model.canUse(.rectangle))
-        .help(Text(title).sayingItNeedsEditing(!model.canEditDocument))
+        .help(Text(title).sayingItIsForbidden(model.isEditingForbidden))
         .accessibilityLabel(Text(title))
         .accessibilityValue(color.map { Text(verbatim: $0.hexadecimal) } ?? Text("No Color"))
         .popover(isPresented: $isOpen, arrowEdge: .trailing) { PaintChoice(model: model, paint: paint, title: title) }
@@ -251,9 +251,9 @@ private struct PaintChoice: View {
 }
 
 private extension Text {
-    /// The help of a tool, which says why it cannot be used when that is for the mode.
-    func sayingItNeedsEditing(_ needsEditing: Bool) -> Text {
-        needsEditing ? self + Text(verbatim: " — ") + Text("Available in Editing") : self
+    /// The help of a tool, which says why it cannot be used when that is for the file's permissions.
+    func sayingItIsForbidden(_ isForbidden: Bool) -> Text {
+        isForbidden ? self + Text(verbatim: " — ") + Text("Not allowed by this document's permissions") : self
     }
 }
 #endif

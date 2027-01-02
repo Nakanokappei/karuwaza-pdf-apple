@@ -58,7 +58,6 @@ final class HighlightOpacityTests: XCTestCase {
         for version in ["1.3", "1.7"] {
             let contents = page(version: version)
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .reviewing
             let onPage = try XCTUnwrap(file.pdf.page(at: 0))
             let highlight = ViewerModel.markup(.highlight, covering: Self.quad, turn: 0, color: TextMarkup.highlight.color(in: .standard))
             Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: highlight, page: onPage)]), actionName: "Add") }
@@ -79,7 +78,6 @@ final class HighlightOpacityTests: XCTestCase {
     /// Undo gives back the color that was seen, and it is saved like that.
     func testAnotherColorAndBack() throws {
         let (model, undoManager, file) = try Fixtures.open(page(highlights: ["/ExtGState << /G << /ca 0.5 >> >>"]))
-        model.documentMode = .reviewing
         let highlight = try XCTUnwrap(file.pdf.page(at: 0)?.annotations.first)
         Fixtures.asOneStep(undoManager) { model.setColor(.red, of: highlight) }
         XCTAssertEqual(try shownOpacities(file.pdf, count: 1), [0.5])

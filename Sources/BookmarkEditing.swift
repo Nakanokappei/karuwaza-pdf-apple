@@ -183,41 +183,14 @@ extension ViewerModel {
         path != bookmarksHeadingPath
     }
 
-    /// Outdent needs a parent bookmark to come out of; top-level bookmarks have none. Out of the
-    /// Bookmarks heading a page's bookmark would join the table of contents, which is Editing's.
+    /// Outdent needs a parent bookmark to come out of; top-level bookmarks have none.
     func canOutdentBookmark(at path: [Int]) -> Bool {
-        path.count >= 2 && canChangeBookmarks(under: Array(path.dropLast(2)))
+        path.count >= 2
     }
 
-    /// Whether the pages' own bookmarks can be added, renamed, moved and deleted: in every mode,
-    /// as a reader marks the pages while reading, unless
-    /// the file's permissions forbid changing the document.
-    var canChangePageBookmarks: Bool { hasPageBookmarks && permits(.editing) }
-
-    /// Whether the bookmark at this path can be changed now: any bookmark in Editing, and in the
-    /// other modes those under the Bookmarks heading and the heading itself, but not the table
-    /// of contents, which belongs to the document.
-    func canChangeBookmark(at path: [Int]) -> Bool {
-        canEditDocument || canChangePageBookmarks && bookmarksHeadingPath.map { path.starts(with: $0) } == true
-    }
-
-    /// Whether bookmarks can be put under, moved among and taken from this parent now.
-    func canChangeBookmarks(under parentPath: [Int]) -> Bool { canChangeBookmark(at: parentPath) }
-
-    /// Whether the mode lets this edit through, by the bookmarks it touches.
-    private func modePermits(_ edit: BookmarkEdit) -> Bool {
-        if modePermitsEditingDocument() { return true }
-        switch edit {
-        case let .insert(bookmark, parentPath, _):
-            // The heading itself comes with the first bookmark added to a page.
-            return canChangeBookmarks(under: parentPath)
-                || canChangePageBookmarks && parentPath.isEmpty && bookmark.isBookmarksHeading
-        case let .remove(parentPath, index): return canChangeBookmark(at: parentPath + [index])
-        case let .rename(path, _): return canChangeBookmark(at: path)
-        case let .move(path, parentPath, _):
-            return canChangeBookmarks(under: Array(path.dropLast())) && canChangeBookmarks(under: parentPath)
-        }
-    }
+    /// Whether pages can be given bookmarks of their own, and lose them: unless the file's permissions
+    /// forbid changing the document.
+    var canChangePageBookmarks: Bool { hasPageBookmarks && canEditDocument }
 
     /// The path of the bookmark just above under the same parent, or nil for the first one.
     private func previousSiblingPath(of path: [Int]) -> [Int]? {
@@ -254,7 +227,7 @@ extension ViewerModel {
     /// Applies a bookmark edit and registers its inverse, so Undo and Redo walk back and forth,
     /// then reads the bookmarks again for the list.
     func applyBookmarkEdit(_ edit: BookmarkEdit, actionName: String) {
-        guard modePermits(edit) else { return }
+        guard permitsEditingDocument else { return }
         document.fileAsRead?.bookmarksWillChange(in: document)
         guard let inverse = edit.apply(to: self) else { return }
         registerUndo(actionName: actionName, isAddedToFile: true) { $0.applyBookmarkEdit(inverse, actionName: actionName) }

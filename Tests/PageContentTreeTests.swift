@@ -184,7 +184,7 @@ final class PageContentTreeTests: XCTestCase {
 
     func testFramingAndNotFraming() throws {
         let page = try page("0 0 5 5 re f /I Do"), parts = PageContentTree(of: try XCTUnwrap(page.pageRef)).parts
-        let (model, undoManager) = Fixtures.model(for: try XCTUnwrap(page.document), mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: try XCTUnwrap(page.document))
         model.frame(parts[0], on: page)
         XCTAssertEqual(model.framedContentPart?.part.id, parts[0].id)
         model.frame(parts[1], on: page)
@@ -208,7 +208,6 @@ final class PageContentTreeTests: XCTestCase {
     /// An object drawn here is part of the page's content in the file, but is listed under Objects.
     func testObjectsAreNotListedTwice() async throws {
         let (model, undoManager, file) = try Fixtures.open(Fixtures.document(pages: [{ Fixtures.drawPicture(in: $0) }]).dataRepresentation()!)
-        model.documentMode = .editing
         model.pick(PageObjectTool.rectangle)
         let before = await PageContentTree.read(try XCTUnwrap(file.pdf.page(at: 0)))
         XCTAssertFalse(before.parts.isEmpty)

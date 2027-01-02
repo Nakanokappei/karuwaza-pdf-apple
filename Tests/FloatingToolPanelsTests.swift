@@ -61,10 +61,10 @@ final class FloatingToolPanelsTests: PanelTestCase {
         let (panels, keyDocument) = try makePanels()
         setScreenReader(true)
         defer { setScreenReader(false) }
-        var first: ViewerModel? = model(mode: .editing)
+        var first: ViewerModel? = model()
         weak var closed: ViewerModel?
         closed = first
-        let second = model(mode: .viewing)
+        let second = model()
         keyDocument.model = first
         panels.float(.shapes)
         wait { floatingWindow(of: .shapes, panels)?.isVisible == true }
@@ -92,7 +92,6 @@ final class FloatingToolPanelsTests: PanelTestCase {
         keyDocument.model = second
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
         XCTAssertTrue(floatingWindow(of: .shapes, panels) === floating)
-        second.documentMode = .editing
         first?.annotationTool = .selectText
         try pressRectangle()
         XCTAssertEqual(second.annotationTool, .rectangle)
@@ -122,7 +121,7 @@ final class FloatingToolPanelsTests: PanelTestCase {
         let (panels, keyDocument) = try makePanels()
         weak var closed: ViewerModel?
         autoreleasepool {
-            let model = model(mode: .editing)
+            let model = model()
             closed = model
             keyDocument.model = model
             panels.float(.markers)
@@ -183,7 +182,7 @@ final class FloatingToolPanelsTests: PanelTestCase {
         let (panels, keyDocument) = try makePanels()
         setScreenReader(true)
         defer { setScreenReader(false) }
-        let model = model(mode: .editing)
+        let model = model()
         let window = makeWindow(model, panels)
         let thumbnails = ThumbnailKeys.KeyView(frame: CGRect(x: 0, y: 0, width: 50, height: 50))
         window.contentView?.addSubview(thumbnails)
@@ -227,7 +226,7 @@ final class FloatingToolPanelsTests: PanelTestCase {
     /// A click on a dimmed button acts on nothing, but gives the keys back as well.
     func testAClickOnADimmedButtonReturnsTheKeys() throws {
         let (panels, keyDocument) = try makePanels()
-        let model = model(mode: .editing)
+        let model = model()
         let window = makeWindow(model, panels)
         let thumbnails = ThumbnailKeys.KeyView(frame: CGRect(x: 0, y: 0, width: 50, height: 50))
         window.contentView?.addSubview(thumbnails)
@@ -257,7 +256,7 @@ final class FloatingToolPanelsTests: PanelTestCase {
         let (panels, keyDocument) = try makePanels()
         setScreenReader(true)
         defer { setScreenReader(false) }
-        let model = model(mode: .viewing)
+        let model = model()
         let window = makeWindow(model, panels)
         window.orderFront(nil)
         defer { window.close() }
@@ -289,7 +288,7 @@ final class FloatingToolPanelsTests: PanelTestCase {
     /// A click leaves the document's window in front, with its keys.
     func testFloatingPanelDoesNotTakeTheFront() throws {
         let (panels, keyDocument) = try makePanels()
-        keyDocument.model = model(mode: .editing)
+        keyDocument.model = model()
         panels.float(.markers)
         wait { floatingWindow(of: .markers, panels) != nil }
         let panel = try XCTUnwrap(floatingWindow(of: .markers, panels))

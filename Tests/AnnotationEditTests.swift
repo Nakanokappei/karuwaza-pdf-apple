@@ -186,10 +186,10 @@ final class AnnotationEditTests: XCTestCase {
     /// still picked; later a click with Select Text selects it, and deleting it or a click beside it
     /// goes back to Select Text.
     func testWhatWasPlacedCanBeDeleted() throws {
-        for (mode, tool) in [(DocumentMode.viewing, AnnotationTool.circleAround), (.reviewing, .rectangle), (.editing, .freehand)] {
+        for tool in [AnnotationTool.circleAround, .rectangle, .freehand] {
             let document = Fixtures.document(pages: [{ _ in }])
             let page = try XCTUnwrap(document.page(at: 0))
-            let (model, undoManager) = Fixtures.model(for: document, mode: mode)
+            let (model, undoManager) = Fixtures.model(for: document)
             let view = PDFView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
             view.document = document
             view.layoutDocumentView()
@@ -233,13 +233,13 @@ final class AnnotationEditTests: XCTestCase {
         }
     }
 
-    /// Viewing selects only what fills in: a click on another annotation stays the page view's.
-    func testClickInViewingLeavesOtherAnnotations() throws {
+    /// A click selects an annotation, but on a form field over it the click is the page view's, to type there.
+    func testClickOnAFormFieldIsLeftToIt() throws {
         let document = Fixtures.document(pages: [{ _ in }])
         let page = try XCTUnwrap(document.page(at: 0))
         let square = PDFAnnotation(bounds: CGRect(x: 60, y: 60, width: 80, height: 50), forType: .square, withProperties: nil)
         page.addAnnotation(square)
-        let (model, _) = Fixtures.model(for: document, mode: .viewing)
+        let (model, _) = Fixtures.model(for: document)
         let view = PDFView(frame: CGRect(x: 0, y: 0, width: 400, height: 300))
         view.document = document
         view.layoutDocumentView()
@@ -247,9 +247,11 @@ final class AnnotationEditTests: XCTestCase {
         model.annotationTool = .selectText
         let rect = try XCTUnwrap(model.viewRect(of: square.bounds, on: page))
         let middle = CGPoint(x: rect.midX, y: rect.midY)
-        XCTAssertNil(model.annotationToSelectWithClick(atView: middle))
-        model.documentMode = .reviewing
         XCTAssertNotNil(model.annotationToSelectWithClick(atView: middle))
+        let field = PDFAnnotation(bounds: CGRect(x: 90, y: 75, width: 20, height: 20), forType: .widget, withProperties: nil)
+        field.widgetFieldType = .text
+        page.addAnnotation(field)
+        XCTAssertNil(model.annotationToSelectWithClick(atView: middle))
     }
 
     func testTappingAnotherAnnotationStartsFromItsOwnPlace() throws {

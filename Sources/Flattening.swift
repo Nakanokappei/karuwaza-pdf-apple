@@ -53,6 +53,7 @@ extension ViewerModel {
         // Something may have changed while the question was open.
         let layers = layers.filter(canFlatten)
         guard let page = layers.first?.annotation.page, permitsChangingPages() else { return }
+        endFormFieldTyping()
         let flattened = layers.filter { $0.annotation.page === page }.flatMap { parts(of: $0.annotation) }
         let identifiers = Set(flattened.map(ObjectIdentifier.init))
         // The lowest first, as they lie on the page.

@@ -98,6 +98,19 @@ final class HandToolTests: XCTestCase {
         XCTAssertNotNil(model.annotationToSelectWithClick(atView: inView), "the annotation was there to be selected")
     }
 
+    /// A press on a form field is PDFKit's, which fills it in.
+    func testFormFieldsAreLeftToPDFKit() throws {
+        let (model, _) = Fixtures.model(for: twoPages())
+        let view = makeView(model)
+        let page = try XCTUnwrap(model.document.page(at: 0))
+        let onPage = view.convert(view.convert(CGPoint(x: 200, y: 200), from: nil), to: page)
+        let field = PDFAnnotation(bounds: CGRect(x: onPage.x - 40, y: onPage.y - 10, width: 80, height: 20), forType: .widget, withProperties: nil)
+        field.widgetFieldType = .text
+        field.fieldName = "Name"
+        page.addAnnotation(field)
+        XCTAssertFalse(view.useHand(for: try event(.leftMouseDown, CGPoint(x: 200, y: 200))))
+    }
+
     /// A click on a link still goes to where it leads; a drag that begins on it moves the pages only.
     func testLinksAreFollowedByAClick() throws {
         let (model, _) = Fixtures.model(for: twoPages())

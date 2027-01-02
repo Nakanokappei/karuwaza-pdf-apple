@@ -7,7 +7,7 @@ import XCTest
 final class FormTests: XCTestCase {
     func testClearFormAndUndo() throws {
         let document = Fixtures.formDocument(text: "Karuwaza", isChecked: true)
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let widgets = try XCTUnwrap(document.page(at: 0)).annotations.filter { $0.type == "Widget" }
         let textField = try XCTUnwrap(widgets.first { $0.widgetFieldType == .text })
         let checkbox = try XCTUnwrap(widgets.first { $0.widgetFieldType == .button })

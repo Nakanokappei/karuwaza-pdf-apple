@@ -127,7 +127,6 @@ final class AnnotationLookTests: XCTestCase {
         for (name, box, rotation) in Self.pages {
             let contents = Self.page(box: box, rotation: rotation)
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .reviewing
             let page = try XCTUnwrap(file.pdf.page(at: 0)), new = samples(from: page.bounds(for: .mediaBox).origin)
             for annotation in new {
                 annotation.userName = "Sample"
@@ -165,7 +164,6 @@ final class AnnotationLookTests: XCTestCase {
     func testTheLookInTheFileStaysUntilItIsDrawnAnew() throws {
         let contents = Self.page(box: "100 200 400 600", rotation: 90, annotations: Self.foreign)
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .reviewing
         let page = try XCTUnwrap(file.pdf.page(at: 0)), annotations = page.annotations
         XCTAssertEqual(annotations.count, Self.foreign.count)
         let before = try looks(in: contents)
@@ -221,7 +219,6 @@ final class AnnotationLookTests: XCTestCase {
         XCTAssertEqual(PDFVersion(headerOf: contents)?.text, "1.3")
         for markup in [TextMarkup.highlight, .underline, .deleteText] {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .reviewing
             let page = try XCTUnwrap(file.pdf.page(at: 0))
             let annotation = ViewerModel.markup(markup, covering: CGRect(x: 90, y: 50, width: 160, height: 20), turn: 0, color: markup.color(in: .standard))
             Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
@@ -247,7 +244,6 @@ final class AnnotationLookTests: XCTestCase {
         // Nothing else raises the version: not a shape, and not text markup that keeps its look.
         let withMarkup = old(Self.page(box: "0 0 300 400", rotation: 0, annotations: [Self.foreign[6]]))
         let (model, undoManager, file) = try Fixtures.open(withMarkup)
-        model.documentMode = .reviewing
         let page = try XCTUnwrap(file.pdf.page(at: 0)), markup = try XCTUnwrap(page.annotations.first)
         let square = PDFAnnotation(bounds: CGRect(x: 20, y: 20, width: 60, height: 40), forType: .square, withProperties: nil)
         Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: square, page: page)]), actionName: "Add") }
@@ -259,7 +255,6 @@ final class AnnotationLookTests: XCTestCase {
         // A file of a later version, by its header or its catalog, keeps what it says.
         for (name, contents, version) in [("header", Self.page(box: "0 0 300 400", rotation: 0), String?.none), ("catalog", try raised(contents, to: "1.5"), "1.5")] {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .reviewing
             let page = try XCTUnwrap(file.pdf.page(at: 0))
             let annotation = ViewerModel.markup(.highlight, covering: CGRect(x: 90, y: 50, width: 160, height: 20), turn: 0, color: .yellow)
             Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
@@ -280,14 +275,12 @@ final class AnnotationLookTests: XCTestCase {
     /// A change taken back leaves nothing to add where the file has the very look that would be written.
     func testAChangeTakenBackLeavesTheLook() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.page(box: "0 0 300 400", rotation: 0))
-        model.documentMode = .reviewing
         let page = try XCTUnwrap(file.pdf.page(at: 0)), square = PDFAnnotation(bounds: CGRect(x: 20, y: 20, width: 60, height: 40), forType: .square, withProperties: nil)
         square.color = .systemRed
         Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: square, page: page)]), actionName: "Add") }
         let contents = try file.savedData(keepingFile: false)
 
         let (model2, undoManager2, file2) = try Fixtures.open(contents)
-        model2.documentMode = .reviewing
         let read = try XCTUnwrap(file2.pdf.page(at: 0)?.annotations.first)
         Fixtures.asOneStep(undoManager2) { model2.apply(.setColor(read, .blue), actionName: "Color") }
         let changed = try file2.savedData(keepingFile: false)

@@ -124,21 +124,16 @@ enum Fixtures {
     }
 
     /// A model with an undo manager that records each change as its own step, as a window's does.
-    /// It is in Editing, where pages, annotations and the document may be changed, unless another
-    /// mode is asked for: forms and signatures are Viewing's (DocumentMode.swift). The mode is set
-    /// as it is, whatever the permissions, so that tests of a restricted file still reach the
-    /// permission's own refusal.
     @MainActor
-    static func model(for document: PDFDocument, mode: DocumentMode = .editing) -> (ViewerModel, UndoManager) {
+    static func model(for document: PDFDocument) -> (ViewerModel, UndoManager) {
         let model = ViewerModel(document: document)
-        model.documentMode = mode
         let undoManager = UndoManager()
         undoManager.groupsByEvent = false
         model.undoManager = undoManager
         return (model, undoManager)
     }
 
-    /// A window's model in Viewing on a file's bytes, read as the app reads a file.
+    /// A window's model on a file's bytes, read as the app reads a file.
     @MainActor
     static func open(_ contents: Data) throws -> (ViewerModel, UndoManager, PDFFileDocument) {
         let file = try PDFFileDocument(contents: contents, filename: nil)

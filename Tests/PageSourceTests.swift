@@ -55,7 +55,7 @@ final class PageSourceTests: XCTestCase {
         let file = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".pdf")
         try autoreleasepool {
             let signed = Fixtures.document(pages: [{ _ in }])
-            let (model, undoManager) = Fixtures.model(for: signed, mode: .viewing)
+            let (model, undoManager) = Fixtures.model(for: signed)
             Fixtures.asOneStep(undoManager) {
                 model.placePicture(.signature(blackImage), on: signed.page(at: 0)!, centeredAt: CGPoint(x: 100, y: 100))
             }

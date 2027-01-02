@@ -2,7 +2,7 @@ import PDFKit
 import XCTest
 @testable import KaruwazaPDF
 
-/// Marks in Viewing, and how the document's permissions decide the way they and the signature are
+/// Marks, and how the document's permissions decide the way they and the signature are
 /// put on the page (FillIn.swift, FillMark.swift).
 @MainActor
 final class FillInTests: XCTestCase {
@@ -71,7 +71,7 @@ final class FillInTests: XCTestCase {
             undoManager.redo()
             try assertShows(kind, on: page, "redone")
 
-            // Read again, it is still this mark and can be changed in Viewing.
+            // Read again, it is still this mark and can be changed.
             let saved = try XCTUnwrap(file.passwordProtection.savedData(of: file.pdf))
             let (again, undoAgain, reopened) = try Fixtures.open(saved)
             let savedPage = try XCTUnwrap(reopened.pdf.page(at: 0))
@@ -146,44 +146,11 @@ final class FillInTests: XCTestCase {
         }
     }
 
-    /// Other people's annotations cannot be changed in Viewing, a mark can, and a mark cannot be
-    /// made outside Viewing.
-    func testViewingChangesMarksButNoOtherAnnotation() throws {
-        let document = Fixtures.document(pages: [{ _ in }])
-        let page = try XCTUnwrap(document.page(at: 0))
-        let theirs = [PDFAnnotationSubtype.square, .stamp].map {
-            PDFAnnotation(bounds: CGRect(x: 10, y: 10, width: 50, height: 30), forType: $0, withProperties: nil)
-        }
-        theirs.forEach(page.addAnnotation)
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
-        for annotation in theirs {
-            let bounds = annotation.bounds
-            Fixtures.asOneStep(undoManager) {
-                model.setBounds(bounds.offsetBy(dx: 30, dy: 0), of: annotation)
-                model.setBounds(CGRect(x: 0, y: 0, width: 90, height: 90), of: annotation)
-                model.setColor(.green, of: annotation)
-                model.deleteComment(annotation)
-            }
-            XCTAssertEqual(annotation.bounds, bounds)
-            XCTAssertTrue(page.annotations.contains { $0 === annotation })
-        }
-        XCTAssertEqual(model.revision, 0)
-
-        for mode in [DocumentMode.reviewing, .editing] {
-            model.choose(.viewing)
-            model.annotationTool = .check
-            model.choose(mode)
-            XCTAssertEqual(model.annotationTool, .hand, "the mark's tool is put away")
-            mark(.check, in: area, on: page, model, undoManager)
-            XCTAssertEqual(page.annotations.count, 2, mode.rawValue)
-        }
-    }
-
     /// A tap makes a mark of its usual size, and nothing leaves the page.
     func testTapsAndDragsStayOnThePage() throws {
         let document = Fixtures.document(pages: [{ _ in }])
         let page = try XCTUnwrap(document.page(at: 0))
-        let (model, _) = Fixtures.model(for: document, mode: .viewing)
+        let (model, _) = Fixtures.model(for: document)
         model.annotationTool = .check
         XCTAssertEqual(model.fillInArea(on: page, from: CGPoint(x: 100, y: 100), to: CGPoint(x: 101, y: 100)),
                        CGRect(x: 92, y: 92, width: 16, height: 16))
@@ -289,7 +256,7 @@ final class FillInTests: XCTestCase {
         XCTAssertEqual(try Fixtures.open(saved).0.fillInPlacement, .page)
     }
 
-    /// The other ways into a page change stay closed in Viewing.
+    /// The other ways into a page change stay closed where only filling in is allowed.
     func testDrawingIntoThePageOpensNoOtherPageChange() throws {
         let (model, undoManager, file) = try Fixtures.open(RestrictedFixture.allowingContentChanges)
         let page = try XCTUnwrap(file.pdf.page(at: 0))
@@ -328,13 +295,12 @@ final class FillInTests: XCTestCase {
         func field(_ type: PDFAnnotationWidgetSubtype) -> PDFAnnotation? {
             document.page(at: 0)?.annotations.first { $0.widgetFieldType == type }
         }
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let page = try XCTUnwrap(document.page(at: 0))
         let filledIn = try XCTUnwrap(PageRedraw.redraw([try XCTUnwrap(PageRedraw.source(of: page))]) { source, context in
             context.drawPDFPage(source.drawing)
         })
         document.keepAlive(filledIn.holder)
-        model.documentMode = .editing
         Fixtures.asOneStep(undoManager) { model.replacePages(filledIn, for: [page], actionName: "Mark") }
         XCTAssertEqual(field(.text)?.widgetStringValue, "Hanako")
         field(.text)?.widgetStringValue = "Taro"

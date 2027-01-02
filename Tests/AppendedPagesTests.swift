@@ -91,7 +91,6 @@ final class AppendedPagesTests: XCTestCase {
 
     func testTurnedAndMovedPagesKeepTheirObjects() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let before = try pagesAsMeant()
         Fixtures.asOneStep(undoManager) { model.apply(.rotate(pageIndices: [1, 3], degrees: 90), actionName: "Rotate") }
         let turned = try saved(file)
@@ -133,7 +132,6 @@ final class AppendedPagesTests: XCTestCase {
         orders += [[5, 4, 3, 2, 1, 0], [2, 3, 0, 1, 4, 5], [1, 2, 3, 4, 5, 0]]
         for order in orders {
             let (model, undoManager, file) = try Fixtures.open(Self.contents)
-            model.documentMode = .editing
             // Each page in turn goes to its place, from the front.
             for (place, page) in order.compactMap({ file.pdf.page(at: $0) }).enumerated() where file.pdf.index(for: page) != place {
                 Fixtures.asOneStep(undoManager) { model.apply(.move(from: [file.pdf.index(for: page)], to: [place]), actionName: "Move") }
@@ -150,7 +148,6 @@ final class AppendedPagesTests: XCTestCase {
 
     func testInsertedPagesAreAddedWithWhatIsOnThem() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let before = try pagesAsMeant()
         let other = try XCTUnwrap(PDFDocument(data: InformationFixture.withoutForm))
         let blank = try XCTUnwrap(NewPages.blankPages(count: 1, size: CGSize(width: 200, height: 100)))
@@ -181,7 +178,6 @@ final class AppendedPagesTests: XCTestCase {
     /// Page Numbers & Watermark, Recognize Text and what is filled in draw a page again.
     func testPagesDrawnAgainKeepTheirObjectsAndAnnotations() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let originals = [0, 3].compactMap { file.pdf.page(at: $0) }
         let redrawn = try XCTUnwrap(PageRedraw.redraw(PageRedraw.sources(for: originals, in: file.pdf)) { source, context in
             source.draw(in: context)
@@ -231,7 +227,6 @@ final class AppendedPagesTests: XCTestCase {
     func testPagesDrawnAgainKeepWhatPDFKitDoesNotKnow() throws {
         for (name, contents) in [("table", InformationFixture.withTable), ("streams", InformationFixture.withStreams)] {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .editing
             let page = try XCTUnwrap(file.pdf.page(at: 0))
             let redrawn = try XCTUnwrap(PageRedraw.redraw(PageRedraw.sources(for: [page], in: file.pdf)) { $1.drawPDFPage($0.drawing) })
             Fixtures.asOneStep(undoManager) { model.replacePages(redrawn, for: [page], actionName: "Redraw") }
@@ -252,7 +247,6 @@ final class AppendedPagesTests: XCTestCase {
         for fixture in EncryptedFixture.files {
             let (model, undoManager, file) = try Fixtures.open(fixture.contents)
             if model.isLocked { XCTAssertTrue(model.unlock(password: fixture.openPassword), fixture.kind) }
-            model.documentMode = .editing
             let other = try XCTUnwrap(PDFDocument(data: InformationFixture.withoutForm)), page = try XCTUnwrap(file.pdf.page(at: 0))
             let redrawn = try XCTUnwrap(PageRedraw.redraw(PageRedraw.sources(for: [page], in: file.pdf)) { source, context in
                 context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
@@ -276,7 +270,6 @@ final class AppendedPagesTests: XCTestCase {
     /// What was removed must be gone, so the file is written anew.
     func testRemovedPagesAreGoneFromTheFile() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         Fixtures.asOneStep(undoManager) { model.apply(.remove(pageIndices: [4]), actionName: "Delete") }
         XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
@@ -292,7 +285,6 @@ final class AppendedPagesTests: XCTestCase {
 
     func testBlackedOutPagesAreGoneFromTheFile() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 4))
         let redrawn = try XCTUnwrap(PageRedraw.redraw(PageRedraw.sources(for: [page], in: file.pdf), keepingAnnotations: false) { $1.fill(CGRect(x: 0, y: 0, width: 300, height: 300)) })
         Fixtures.asOneStep(undoManager) { model.replacePages(redrawn, for: [page], removesContent: true, actionName: "Black Out") }
@@ -304,7 +296,6 @@ final class AppendedPagesTests: XCTestCase {
     /// Fields on an inserted page become fields of this document's form, and everything in the file stays.
     func testInsertedFormFieldsAreNotLeftOut() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let other = try XCTUnwrap(PDFDocument(contents: InformationFixture.withTable))
         Fixtures.asOneStep(undoManager) { model.apply(.insert(pages: other.pageCopies, at: [0]), actionName: "Insert") }
         XCTAssertFalse(file.isOnlyWrittenAnew)

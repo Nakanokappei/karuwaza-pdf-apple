@@ -185,17 +185,17 @@ enum PageNumbersAndWatermark {
 }
 
 extension ViewerModel {
-    /// True when Page Numbers & Watermark can be used: in Editing, with pages.
+    /// True when Page Numbers & Watermark can be used: where the document can be changed and has pages.
     var canAddPageNumbersAndWatermark: Bool {
         canEditDocument && pageCount > 0
     }
 
     /// Opens the sheet of Page Numbers & Watermark, on the picked pages when there are any.
     func requestPageNumbersAndWatermark() {
-        guard canAddPageNumbersAndWatermark else { return }
         // The text goes in by swapping pages, so a document that forbids page changes is turned
         // down before the sheet is filled in, as Black Out is.
-        guard permitsChangingPages() else { return }
+        guard !isLocked, pageCount > 0, permitsChangingPages() else { return }
+        endFormFieldTyping()
         pageNumbersAndWatermarkOptions = PageNumbersAndWatermarkOptions(
             pages: selectedPageIndices.isEmpty ? .allPages : .selectedPages)
     }

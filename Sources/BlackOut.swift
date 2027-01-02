@@ -49,7 +49,7 @@ enum BlackOut {
 }
 
 extension ViewerModel {
-    /// True when Black Out can be started: in Editing, with pages.
+    /// True when Black Out can be started: where the document can be changed and has pages.
     var canBlackOut: Bool {
         canEditDocument && pageCount > 0
     }
@@ -60,8 +60,8 @@ extension ViewerModel {
     /// Starts marking areas to black out. A document whose permissions forbid changing its pages
     /// is refused now, with the reason, rather than after the areas have been marked.
     func startBlackOut() {
-        guard canBlackOut else { return }
-        guard permitsChangingPages() else { return }
+        guard !isLocked, pageCount > 0, permitsChangingPages() else { return }
+        endFormFieldTyping()
         // The drawing tools would take the same drags.
         endAnnotationTool()
         blackOutAreas = []

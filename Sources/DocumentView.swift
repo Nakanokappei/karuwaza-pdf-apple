@@ -348,8 +348,6 @@ struct DocumentView: View {
         placeBeforeReload = place
         hasFinishedTyping = false
         version.openFindField(as: place.find)
-        // The file read again stays in the mode the person chose, if its permissions allow it.
-        version.choose(model.documentMode)
         // It is still the same document to the person, so its marks keep their size.
         version.draggedMarkSizes = model.draggedMarkSizes
         model = version
@@ -817,13 +815,6 @@ struct DocumentView: View {
     private var pageMenu: some View {
         Menu("Page", systemImage: "doc.badge.ellipsis") {
             ControlGroup { undoButtons }
-            // Without a status bar (iPhone) the mode is chosen here.
-            if !showsStatusBar {
-                Menu("Mode", systemImage: model.documentMode.systemImage) {
-                    DocumentModeOptions(model: model)
-                }
-                .disabled(model.isLocked)
-            }
             Menu("File", systemImage: "doc") {
                 Button("Print…", systemImage: "printer") { model.printDocument() }
                     .disabled(!model.canPrint)

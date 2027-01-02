@@ -34,7 +34,6 @@ final class PageObjectTests: XCTestCase {
     func testObjectIsPageContentInTheFileAndComesBack() throws {
         let contents = try plainFile()
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .editing
         model.pageObjectStyle.fill = red
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         let drawn = try draw(.rectangle, from: CGPoint(x: 200, y: 20), to: CGPoint(x: 260, y: 60), on: page, model, undoManager)
@@ -50,7 +49,6 @@ final class PageObjectTests: XCTestCase {
 
         // Here it is an object again, and is not drawn twice.
         let (again, undoAgain, reopened) = try Fixtures.open(data)
-        again.documentMode = .editing
         let samePage = try XCTUnwrap(reopened.pdf.page(at: 0))
         let object = try XCTUnwrap(samePage.annotations.first)
         XCTAssertEqual(samePage.annotations.count, 1)
@@ -79,7 +77,6 @@ final class PageObjectTests: XCTestCase {
                 "<< /Type /Page /Parent 2 0 R /MediaBox [100 200 400 500] /Rotate \(rotation) >>",
             ])
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .editing
             model.pageObjectStyle.fill = red
             model.pageObjectStyle.stroke = blue
             model.pageObjectStyle.strokeWidth = 3
@@ -122,7 +119,6 @@ final class PageObjectTests: XCTestCase {
         for fixture in EncryptedFixture.files {
             let (model, undoManager, file) = try Fixtures.open(fixture.contents)
             if model.isLocked { XCTAssertTrue(model.unlock(password: fixture.openPassword), fixture.kind) }
-            model.documentMode = .editing
             model.pageObjectStyle.fill = red
             let page = try XCTUnwrap(file.pdf.page(at: 0)), box = page.shownArea
             let start = CGPoint(x: box.midX - 20, y: box.midY - 20)
@@ -139,7 +135,6 @@ final class PageObjectTests: XCTestCase {
 
     func testExtractedPageHasTheObjectInItsContent() throws {
         let (model, undoManager, file) = try Fixtures.open(try plainFile(pages: 2))
-        model.documentMode = .editing
         model.pageObjectStyle.fill = red
         let page = try XCTUnwrap(file.pdf.page(at: 1))
         try draw(.ellipse, from: CGPoint(x: 200, y: 20), to: CGPoint(x: 260, y: 60), on: page, model, undoManager)
@@ -152,7 +147,6 @@ final class PageObjectTests: XCTestCase {
     /// description, and one outside of the areas goes on being seen.
     func testBlackOutTakesObjectsAway() throws {
         let (first, firstUndo, drawn) = try Fixtures.open(try plainFile())
-        first.documentMode = .editing
         first.pageObjectStyle.fill = red
         let firstPage = try XCTUnwrap(drawn.pdf.page(at: 0))
         try draw(.rectangle, from: CGPoint(x: 200, y: 20), to: CGPoint(x: 260, y: 60), on: firstPage, first, firstUndo)
@@ -165,7 +159,6 @@ final class PageObjectTests: XCTestCase {
         XCTAssertNotNil(before.range(of: Data("SecretWords".utf8)))
 
         let (model, undoManager, file) = try Fixtures.open(before)
-        model.documentMode = .editing
         model.startBlackOut()
         model.blackOutAreas = [BlackOutArea(page: try XCTUnwrap(file.pdf.page(at: 0)), rect: CGRect(x: 10, y: 10, width: 120, height: 50))]
         Fixtures.asOneStep(undoManager) { model.blackOut() }
@@ -180,7 +173,6 @@ final class PageObjectTests: XCTestCase {
 
     func testStyleOfAnObjectIsOneUndoStep() throws {
         let (model, undoManager, file) = try Fixtures.open(try plainFile())
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         let drawn = try draw(.rectangle, from: CGPoint(x: 200, y: 20), to: CGPoint(x: 260, y: 60), on: page, model, undoManager)
         var style = model.pageObjectStyle
@@ -199,7 +191,6 @@ final class PageObjectTests: XCTestCase {
     /// An object changed, or deleted and brought back, stays under those drawn after it, in the file as well.
     func testOrderOfObjectsStays() throws {
         let (model, undoManager, file) = try Fixtures.open(try plainFile())
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         for (tool, color) in [(PageObjectTool.rectangle, blue), (.ellipse, PageObjectColor.black), (.roundedRectangle, red)] {
             model.pageObjectStyle.fill = color
@@ -210,7 +201,6 @@ final class PageObjectTests: XCTestCase {
 
         for data in [nil, try saved(file)] {
             let (model, undoManager, file) = try data.map(Fixtures.open) ?? (model, undoManager, file)
-            model.documentMode = .editing
             let page = try XCTUnwrap(file.pdf.page(at: 0))
             XCTAssertEqual(kinds(page), order)
             var style = PageObjectStyle()
@@ -230,26 +220,20 @@ final class PageObjectTests: XCTestCase {
         }
     }
 
-    /// The tools that change the page are for Editing; Measure changes nothing.
-    func testModes() throws {
+    /// The tools that change the page need a document that can be changed; Measure changes nothing.
+    func testPermissionsAndPicking() throws {
         let (model, _, _) = try Fixtures.open(try plainFile())
-        for mode in [DocumentMode.viewing, .reviewing] {
-            model.documentMode = mode
-            model.annotationTool = .selectText
-            model.pick(.rectangle)
-            XCTAssertNil(model.pageObjectTool)
-            model.pick(.measure)
-            XCTAssertEqual(model.pageObjectTool, .measure)
-        }
-        model.documentMode = .editing
+        let (restricted, _) = Fixtures.model(for: Fixtures.restrictedLikeTheTaxForm(Fixtures.document(pages: [{ _ in }])))
+        restricted.pick(.rectangle)
+        XCTAssertNil(restricted.pageObjectTool)
+        restricted.pick(.measure)
+        XCTAssertEqual(restricted.pageObjectTool, .measure)
         model.pick(.star)
         XCTAssertEqual(model.pageObjectTool, .star)
         model.annotationTool = .rectangle
         XCTAssertNil(model.pageObjectTool, "one tool at a time")
         model.pick(.star)
         XCTAssertEqual(model.annotationTool, .hand)
-        model.documentMode = .viewing
-        XCTAssertNil(model.pageObjectTool)
     }
 
     func testEyedropperAndMeasure() throws {

@@ -236,7 +236,7 @@ final class HiddenMarginsTests: XCTestCase {
             let page = try XCTUnwrap(form.page(at: 0))
             page.setBounds(CGRect(x: 36, y: 24, width: 540, height: 760), for: .cropBox)
             page.rotation = rotation
-            let (model, view, undoManager) = await shown(form) { $0.documentMode = .viewing }
+            let (model, view, undoManager) = await shown(form)
             XCTAssertLessThan(page.shownArea.width, 300, "the margins are hidden")
             model.longestPrintedLinesSearch = .seconds(120)
             for (tool, text) in [(AnnotationTool.textInBoxes,

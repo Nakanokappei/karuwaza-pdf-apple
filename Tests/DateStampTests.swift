@@ -318,7 +318,7 @@ final class DateStampTests: XCTestCase {
     func testPlacedStampAndWaxAreSealsWithoutAColor() throws {
         for seal in [stamp(.rectangularDateStamp, "みほん", "受領"), wax()] {
             let document = Fixtures.document(pages: [{ _ in }])
-            let (first, undoFirst) = Fixtures.model(for: document, mode: .viewing)
+            let (first, undoFirst) = Fixtures.model(for: document)
             let picture = try XCTUnwrap(FillInPicture.seal(seal))
             Fixtures.asOneStep(undoFirst) { first.placePicture(picture, on: document.page(at: 0)!, centeredAt: CGPoint(x: 100, y: 100)) }
             let (model, undoManager, file) = try Fixtures.open(try XCTUnwrap(document.dataRepresentation()))

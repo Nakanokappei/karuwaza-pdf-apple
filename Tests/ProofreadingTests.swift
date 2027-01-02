@@ -33,9 +33,8 @@ final class ProofreadingTests: XCTestCase {
         return try XCTUnwrap(document.dataRepresentation())
     }
 
-    private func open(_ data: Data, mode: DocumentMode = .editing) throws -> Window {
+    private func open(_ data: Data) throws -> Window {
         let (model, undoManager, file) = try Fixtures.open(data)
-        model.documentMode = mode
         let view = PDFView(frame: CGRect(x: 0, y: 0, width: 500, height: 500))
         view.document = file.pdf
         view.layoutDocumentView()
@@ -493,7 +492,7 @@ final class ProofreadingTests: XCTestCase {
 
     /// Delete Text strikes the words out in one undo step and leaves them in the document.
     func testDeletionIsOneUndoStep() throws {
-        let window = try open(try data(["文字を直す"]), mode: .reviewing)
+        let window = try open(try data(["文字を直す"]))
         try select("直す", window)
         Fixtures.asOneStep(window.undoManager) { window.model.markUpSelection(.deleteText) }
         XCTAssertEqual(types(on: window.page), ["StrikeOut"])
@@ -568,24 +567,13 @@ final class ProofreadingTests: XCTestCase {
 
     // MARK: - Modes and other apps
 
-    /// The category lists them in the order inserting, replacing, deleting is said; Viewing uses none.
-    func testProofreadingIsForReviewingAndEditing() throws {
+    /// The category lists them in the order inserting, replacing, deleting is said.
+    func testProofreadingCategory() throws {
         XCTAssertEqual(AnnotationCategory.proofreading.tools, [.insertText])
         XCTAssertEqual(AnnotationCategory.proofreading.markups, [.replaceText, .deleteText])
         for symbol in [AnnotationTool.insertText.systemImage] + AnnotationCategory.proofreading.markups.map(\.systemImage) {
             XCTAssertNotNil(NSImage(systemSymbolName: symbol, accessibilityDescription: nil), symbol)
         }
-        let window = try open(try data(["文字を直す"])), model = window.model
-        try replace("直す", with: "改める", window)
-        try select("文字", window)
-        model.markUpSelection(.replaceText)
-        model.documentMode = .viewing
-        XCTAssertNil(model.proofreadingEntry, "the sheet closes")
-        XCTAssertFalse(model.canChange(try mark(on: window.page)))
-        model.markUpSelection(.replaceText)
-        model.finishProofreading("だめ")
-        model.deleteComment(try mark(on: window.page))
-        XCTAssertEqual(window.page.annotations.count, 2)
     }
 
     /// An insertion mark of another app is listed as one, and a key it cannot read is no mark.

@@ -14,10 +14,10 @@ extension LinkCheckingPDFView {
     /// or a click on a link, which are PDFKit's.
     func useHand(for press: NSEvent) -> Bool {
         let point = convert(press.locationInWindow, from: nil)
-        if model?.canFillForms == true, isFormField(at: point) { return false }
+        if model?.canFillForms == true, typeOfAnnotation(at: point) == "Widget" { return false }
         window?.makeFirstResponder(self)
         guard let release = movePages(from: press) else { return true }
-        guard isLink(at: point) else {
+        guard typeOfAnnotation(at: point) == "Link" else {
             clearSelection()
             return true
         }
@@ -51,9 +51,10 @@ extension LinkCheckingPDFView {
         return nil
     }
 
-    private func isLink(at point: CGPoint) -> Bool {
-        guard let page = page(for: point, nearest: false) else { return false }
-        return page.annotation(at: convert(point, to: page))?.type == "Link"
+    /// What kind of annotation lies at a point of this view, if any.
+    private func typeOfAnnotation(at point: CGPoint) -> String? {
+        guard let page = page(for: point, nearest: false) else { return nil }
+        return page.annotation(at: convert(point, to: page))?.type
     }
 
     /// Shows the open hand over the pages while the Hand Tool is in use. False where PDFKit's own pointer

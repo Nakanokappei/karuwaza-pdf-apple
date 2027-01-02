@@ -32,7 +32,7 @@ struct PageActions: View {
     var body: some View {
         let hasPages = !pageIndices.isEmpty && pageIndices.allSatisfy { $0 < model.pageCount }
         let isOnePage = pageIndices.count == 1
-        // Changing pages and bookmarks is Editing's; extracting and exporting copies are not changes.
+        // Extracting and exporting copies are not changes, so they need no permission to edit.
         let canEdit = model.canEditDocument
         Button("Rotate Left", systemImage: "rotate.left") { model.rotateLeft(pagesAt: pageIndices) }
             .keyboardShortcut("l", modifiers: .command)
@@ -75,7 +75,6 @@ struct PageActions: View {
             }
         }
         .keyboardShortcut("d", modifiers: .command)
-        // In every mode, unlike the other changes here.
         .disabled(!hasPages || !model.canChangePageBookmarks)
         Button(isOnePage ? LocalizedStringKey("Extract Page…") : LocalizedStringKey("Extract Pages…"), systemImage: "doc.badge.arrow.up") {
             model.extractPages(at: pageIndices)
@@ -140,7 +139,6 @@ struct NewPageButtons: View {
             #endif
             Button("Insert Blank Page", systemImage: "doc") { model.insertBlankPage() }
         }
-        // New pages are Editing's.
         .disabled(!model.canEditDocument)
     }
 }

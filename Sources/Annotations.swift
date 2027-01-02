@@ -25,7 +25,7 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
 
     /// Those that a menu lists; the color is a panel, or a menu of its own.
     static let withTools = allCases.filter { $0 != .color }
-    /// Whether it fills in the document, which is Viewing's, rather than annotating it.
+    /// Whether it fills in the document rather than annotating it.
     var isFillingIn: Bool { self == .fillIn || self == .signatureAndSeal }
 
     var id: Self { self }
@@ -81,16 +81,16 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     case oval = "Oval"
     case line = "Line"
     case arrow = "Arrow"
-    // The marks of Viewing (FillMark.swift), named as there.
+    // The marks that fill in (FillMark.swift), named as there.
     case check = "Check"
     case fillSquare = "Fill with ■"
     case fillCircle = "Fill with ●"
     case circleAround = "Circle Around"
     case roundedBoxAround = "Rounded Box Around"
     case strikeLine = "Draw Strike Line"
-    /// Text sized to fit the area dragged over (OneLineText.swift), also Viewing's.
+    /// Text sized to fit the area dragged over (OneLineText.swift), which fills in as well.
     case oneLineText = "Fit Text on One Line"
-    /// Text put one character to a box, in evenly spaced boxes (TextInBoxes.swift), also Viewing's.
+    /// Text put one character to a box, in evenly spaced boxes (TextInBoxes.swift), which fills in as well.
     case textInBoxes = "Fit Text in Boxes"
     /// Placing a signature that becomes part of the page; Add Signature picks it, not the menu.
     case signature = "Signature"
@@ -129,7 +129,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     var isForReading: Bool { self == .hand || self == .selectText }
     /// The mark this tool makes, or nil for another tool.
     var mark: FillMark? { FillMark(rawValue: rawValue) }
-    /// Whether the tool fills in the document, which is Viewing's, rather than annotating it.
+    /// Whether the tool fills in the document rather than annotating it.
     var isFillIn: Bool { mark != nil || asksForText || placesPicture }
     /// Whether a drag with the tool opens the sheet that asks for text (FillInText.swift).
     var asksForText: Bool { self == .oneLineText || self == .textInBoxes }
@@ -613,7 +613,7 @@ struct CommentItem: Identifiable {
 }
 
 extension ViewerModel {
-    /// Whether anything in the category can be used now: the mode and the file's permissions decide.
+    /// Whether anything in the category can be used now: the file's permissions decide.
     func canUse(_ category: AnnotationCategory) -> Bool {
         switch category {
         case .markers, .stickyNotes, .proofreading, .shapes: canAnnotate
@@ -961,8 +961,7 @@ extension ViewerModel {
     func selectableAnnotation(atView point: CGPoint) -> PlacedAnnotation? {
         guard let (page, pagePoint) = pagePoint(fromView: point) else { return nil }
         // The last annotation is drawn on top, so it is the one a tap means.
-        // Only those the mode lets be changed: in Viewing, a mark, text, a signature or a seal. One that
-        // is not seen cannot be meant.
+        // Only those that can be changed. One that is not seen cannot be meant.
         guard let annotation = page.annotations.last(where: { annotation in
             // An insertion mark is smaller than a finger, so beside it still counts.
             // Page objects are for the Selection tool, and everything else for Select Annotation.
@@ -1156,13 +1155,13 @@ extension ViewerModel {
     /// nothing and mark the document as changed. Returns whether the edit was applied.
     @discardableResult
     func apply(_ edit: AnnotationEdit, actionName: String) -> Bool {
-        // Reviewing and Editing change annotations, Viewing only marks, text, signatures and seals (DocumentMode.swift).
-        guard modePermits(edit) else { return false }
         // The permissions password, entered in Password Protection, lifts the restriction.
         guard document.allowsCommenting else {
             editFailure = String(localized: "This document's permissions do not allow annotations to be added or changed. To change them, enter the permissions password in Password Protection.")
             return false
         }
+        // What is locked is left as it is (PermittedChanges.swift), without a word: the buttons are off.
+        guard permits(edit) else { return false }
         document.fileAsRead?.annotationsWillChange(on: edit.pages, changed: edit.changedInPlace)
         let inverse = edit.apply()
         // A selected annotation that left the page (deleted, or its adding undone) is no longer selected.

@@ -294,7 +294,7 @@ extension ViewerModel {
     /// edited, and nothing is written until it is saved. The passwords stay in memory only.
     func setPasswordProtection(_ protection: PasswordProtection) {
         let previous = passwordProtectionSetting.protection
-        guard canChangePasswordProtection, modePermitsEditingDocument(), protection != previous else { return }
+        guard canChangePasswordProtection, permitsEditingDocument, protection != previous else { return }
         passwordProtectionSetting.protection = protection
         // Undo puts the previous setting back, and its own undo (Redo) sets this one again.
         // Whether the file is written anew is asked of this setting (`PDFFileDocument.isOnlyWrittenAnew`).

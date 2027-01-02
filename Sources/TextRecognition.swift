@@ -292,6 +292,8 @@ extension ViewerModel {
         textRecognitionTask = nil
         textRecognitionProgress = nil
         guard !wasCancelled else { return }
+        // Here and not before the reading, during which a field can still be typed into.
+        endFormFieldTyping()
         let rebuilt: (originals: [PDFPage], redrawn: PageRedraw.Result)
         do {
             rebuilt = try TextRecognition.pagesWithTextLayer(for: readPages, in: document)

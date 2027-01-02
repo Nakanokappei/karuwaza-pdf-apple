@@ -5858,66 +5858,6 @@
         }
       }
     },
-    "Viewing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "閲覧"
-          }
-        }
-      }
-    },
-    "Reviewing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "校閲"
-          }
-        }
-      }
-    },
-    "Editing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編集"
-          }
-        }
-      }
-    },
-    "Add and change annotations" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "注釈を追加・変更する"
-          }
-        }
-      }
-    },
-    "Change pages and the document" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ページと書類を変更する"
-          }
-        }
-      }
-    },
-    "Mode" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "モード"
-          }
-        }
-      }
-    },
     "Focus" : {
       "localizations" : {
         "ja" : {
@@ -6482,16 +6422,6 @@
         }
       }
     },
-    "Read, fill in forms, mark and sign" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "読む・フォームに記入する・印をつける・サインする"
-          }
-        }
-      }
-    },
     "Folder" : {
       "localizations" : {
         "ja" : {
@@ -6946,36 +6876,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "テキストを PDF に埋め込む"
-          }
-        }
-      }
-    },
-    "Change to Editing?" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編集モードに切り替えますか？"
-          }
-        }
-      }
-    },
-    "Change and Embed" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切り替えて埋め込む"
-          }
-        }
-      }
-    },
-    "Text can be embedded in the document only in Editing." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "書類にテキストを埋め込めるのは、編集モードのときだけです。"
           }
         }
       }
@@ -8752,26 +8652,6 @@
         }
       }
     },
-    "Available in Reviewing and Editing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "校閲・編集で使えます"
-          }
-        }
-      }
-    },
-    "Available in Viewing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "閲覧で使えます"
-          }
-        }
-      }
-    },
     "Markers" : {
       "localizations" : {
         "ja" : {
@@ -10023,12 +9903,12 @@
         }
       }
     },
-    "Available in Editing" : {
+    "Not allowed by this document's permissions" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "編集で使えます"
+            "value" : "この書類の権限では使えません"
           }
         }
       }

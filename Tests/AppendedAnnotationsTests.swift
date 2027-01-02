@@ -118,7 +118,6 @@ final class AppendedAnnotationsTests: XCTestCase {
     func testAddedAnnotationsKeepTheFile() throws {
         for (name, contents) in [("table", InformationFixture.withTable), ("streams", InformationFixture.withStreams), ("shifted", Self.shiftedPage)] {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .reviewing
             let page = try XCTUnwrap(file.pdf.page(at: 0))
             let count = page.annotations.count
             let new = try added(to: model, page: page)
@@ -159,7 +158,6 @@ final class AppendedAnnotationsTests: XCTestCase {
     func testChangedAnnotationsKeepWhatPDFKitDoesNotKnow() throws {
         let contents = Self.shiftedPage
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .reviewing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         let read = page.annotations
         let edits: [AnnotationEdit] = [
@@ -200,7 +198,6 @@ final class AppendedAnnotationsTests: XCTestCase {
     func testNotesAreChangedAndDeletedWithTheirPopUps() throws {
         let contents = Self.shiftedPage
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .reviewing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         let note = page.annotations[2]
         Fixtures.asOneStep(undoManager) { model.setContents("changed", of: note) }
@@ -230,7 +227,6 @@ final class AppendedAnnotationsTests: XCTestCase {
         var data = InformationFixture.withStreams
         for round in 1...3 {
             let (model, undoManager, file) = try Fixtures.open(data)
-            model.documentMode = .editing
             var info = model.documentInfo
             info.title = "Round \(round)"
             Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
@@ -256,7 +252,6 @@ final class AppendedAnnotationsTests: XCTestCase {
                 let name = "\(fixture.kind), \(password)"
                 let (model, undoManager, file) = try Fixtures.open(fixture.contents)
                 if model.isLocked { XCTAssertTrue(model.unlock(password: password), name) }
-                model.documentMode = .reviewing
                 let page = try XCTUnwrap(file.pdf.page(at: 0))
                 for annotation in try added(to: model, page: page) {
                     Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
@@ -285,7 +280,6 @@ final class AppendedAnnotationsTests: XCTestCase {
         let start = try XCTUnwrap(contents.range(of: Data("startxref\n".utf8), options: .backwards)).upperBound
         contents.replaceSubrange(start..., with: Data("7\n%%EOF\n".utf8))
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .reviewing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         Fixtures.asOneStep(undoManager) {
             model.apply(.add([PlacedAnnotation(annotation: note("Added", at: CGPoint(x: 20, y: 20)), page: page)]), actionName: "Add")
@@ -300,7 +294,6 @@ final class AppendedAnnotationsTests: XCTestCase {
     /// A page edit still makes PDFKit write the file, and the annotations are in it.
     func testAnnotationsAreNotLeftOutWithOtherEdits() throws {
         let (model, undoManager, file) = try Fixtures.open(InformationFixture.withTable)
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         Fixtures.asOneStep(undoManager) {
             model.apply(.add([PlacedAnnotation(annotation: note("Added", at: CGPoint(x: 20, y: 20)), page: page)]), actionName: "Add")
@@ -325,7 +318,6 @@ final class AppendedAnnotationsTests: XCTestCase {
         objects.append("<< /CA 1 >>")
         let contents = Fixtures.handWrittenPDF(objects: objects)
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .reviewing
         let stamp = try XCTUnwrap(file.pdf.page(at: 0)?.annotations.first)
         Fixtures.asOneStep(undoManager) { model.apply(.setContents([(stamp, "new")]), actionName: "Change") }
         let data = try saved(file)

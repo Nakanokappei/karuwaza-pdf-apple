@@ -245,7 +245,7 @@ final class PrintedLinesTests: XCTestCase {
                 let page = try XCTUnwrap(document.page(at: 0))
                 page.setBounds(CGRect(x: 30, y: 20, width: 230, height: 160), for: .cropBox)
                 page.rotation = rotation
-                let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+                let (model, undoManager) = Fixtures.model(for: document)
                 for (tool, message) in [(AnnotationTool.textInBoxes, "boxes"), (.oneLineText, "one line")] {
                     let message = "\(message) \(kind) turned \(rotation)"
                     model.annotationTool = tool
@@ -277,7 +277,7 @@ final class PrintedLinesTests: XCTestCase {
     func testFittingCanBeTurnedOff() throws {
         let document = Fixtures.document(pages: [Self.boxes(7, in: row)])
         let page = try XCTUnwrap(document.page(at: 0))
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         model.annotationTool = .textInBoxes
         let drag = row.insetBy(dx: 4, dy: 4)
         Fixtures.drag(over: drag, on: page, model)
@@ -294,7 +294,7 @@ final class PrintedLinesTests: XCTestCase {
     func testSheetDoesNotWaitLong() throws {
         let document = Fixtures.document(pages: [Self.boxes(7, in: row)])
         let page = try XCTUnwrap(document.page(at: 0))
-        let (model, _) = Fixtures.model(for: document, mode: .viewing)
+        let (model, _) = Fixtures.model(for: document)
         model.annotationTool = .textInBoxes
         let drag = row.insetBy(dx: 4, dy: 4)
 

@@ -79,7 +79,6 @@ final class AppendedBookmarksTests: XCTestCase {
 
     func testEditedBookmarksKeepTheirObjects() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         model.loadBookmarks()
         let before = try outline(in: Self.contents)
         XCTAssertEqual(before, ["One 7", "  One A 8", "Two 9", "Three 10"])
@@ -147,7 +146,6 @@ final class AppendedBookmarksTests: XCTestCase {
         for fixture in EncryptedFixture.files {
             let (model, undoManager, file) = try Fixtures.open(fixture.contents)
             if model.isLocked { XCTAssertTrue(model.unlock(password: fixture.openPassword), fixture.kind) }
-            model.documentMode = .editing
             let page = try XCTUnwrap(file.pdf.page(at: 0))
             let square = PDFAnnotation(bounds: CGRect(x: 20, y: 20, width: 40, height: 40), forType: .square, withProperties: nil)
             var info = model.documentInfo

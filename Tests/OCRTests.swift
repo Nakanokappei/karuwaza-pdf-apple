@@ -358,7 +358,7 @@ final class OCRTests: XCTestCase {
     func testTextIsEmbeddedInAnOpenDocumentAsOneUndoStep() async throws {
         let made = try XCTUnwrap(NewPages.pageImage(from: try XCTUnwrap(Self.page().encoded(as: .png, quality: 1)))
             .flatMap { NewPages.pages(from: [$0, $0]) })
-        let (model, undoManager) = Fixtures.model(for: made.holder, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: made.holder)
         let session = session(SourceFile(open: model))
         XCTAssertEqual(session.pages, .currentPage)
         session.showPage(at: 1)
@@ -369,11 +369,7 @@ final class OCRTests: XCTestCase {
         await session.reading?.value
         XCTAssertEqual(session.readPages.map(\.index), [1])
 
-        XCTAssertTrue(session.embedText().isEmpty)
-        XCTAssertTrue(session.isAskingToEdit, "Viewing changes no pages")
-        XCTAssertTrue(TextRecognition.needsRecognition(made.holder.page(at: 1)!))
-
-        Fixtures.asOneStep(undoManager) { _ = session.embedTextInEditing() }
+        Fixtures.asOneStep(undoManager) { _ = session.embedText() }
         XCTAssertTrue(TextRecognition.needsRecognition(made.holder.page(at: 0)!), "the other page is left alone")
         XCTAssertFalse(TextRecognition.needsRecognition(made.holder.page(at: 1)!))
         undoManager.undo()

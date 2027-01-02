@@ -16,7 +16,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - The Hand Tool, in use until another tool is picked: on the Mac a drag moves the page, and on all systems a click or tap selects no annotation, so nothing is changed by mistake
 - Find in the document, which ignores the difference between full-width and half-width characters and the spaces and line breaks beside Japanese text
 - Thumbnails, bookmarks and a list of comments in the sidebar, which on the Mac are panels like those with tools
-- Panels on the Mac: any of them can be a tab beside any other, stand above or below others at the left or right of the pages, be folded to its heading, or float. They show the same in every mode, and what cannot be used in it is dimmed. View > Show Panels hides and shows them all at once. Where a window is narrow, those at the right are icons that open them
+- Panels on the Mac: any of them can be a tab beside any other, stand above or below others at the left or right of the pages, be folded to its heading, or float. What cannot be used in the document is dimmed. View > Show Panels hides and shows them all at once. Where a window is narrow, those at the right are icons that open them
 - Tabs on the Mac: several PDFs in one window, dragged between windows, and back after Quit
 - The Lounge: the documents opened before, with stars, pins, notes, folders, an activity history, and search by name or by the text inside. This record stays on the device
 - Release Notes, under Developer Community, below the documents in the Lounge: what changed in each version, read from this repository's releases
@@ -30,7 +30,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - Page numbers, headers, footers and watermarks
 - Black Out, which turns the marked pages into images so that the text under the black areas is not left on the page
 
-**Drawing on the page** (Mac, in Editing)
+**Drawing on the page** (Mac)
 
 - A vertical toolbar with a Selection tool, rectangles, rounded rectangles, stars, lines, ellipses and polygons, text on a line or in an area, horizontal or vertical, and an eyedropper, a measuring tool, Fill and Stroke
 - What is drawn becomes part of the page, not an annotation, and can still be selected and changed when the file is opened again
@@ -76,7 +76,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 - An annotation that the file says is locked or read-only cannot be changed or deleted here until Unlock in the File takes that off, in Layers on the Mac. There is no such command on iPhone and iPad, and no command that locks an annotation in the file.
 - What is hidden or locked on this screen only is shown and unlocked again when the document is next opened. Thumbnails go on showing what is hidden.
 - The names given in Layers are only known to this app.
-- Flatten into Page, on the Mac in Editing, leaves out links, form fields, and annotations that are hidden or locked. What is flattened lies under everything that stays on the page. Text that is not drawn on the page, such as that of a note, is not kept on it. An annotation that has no look in the file yet, such as a highlight just made, gets the one it would be saved with, which can differ a little from the screen.
+- Flatten into Page, on the Mac, leaves out links, form fields, and annotations that are hidden or locked. What is flattened lies under everything that stays on the page. Text that is not drawn on the page, such as that of a note, is not kept on it. An annotation that has no look in the file yet, such as a highlight just made, gets the one it would be saved with, which can differ a little from the screen.
 - An object always lies under the annotations, as it becomes part of the page. Form fields and links keep their place in the stacking order, and so does an annotation that lies under a form field.
 - On the Mac, PDFKit shows annotations and form fields that the file says are hidden, except in thumbnails. Layers marks them.
 - Links open only places in the document, web pages and email addresses.

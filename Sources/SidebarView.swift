@@ -92,7 +92,7 @@ private struct BookmarkList: View {
     var body: some View {
         VStack(spacing: 0) {
             #if os(iOS)
-            if !model.bookmarks.isEmpty && canReorder { bookmarkBar }
+            if !model.bookmarks.isEmpty && model.canEditDocument { bookmarkBar }
             #endif
             // A document without an outline gets an explanation of how to add its first bookmark.
             if model.bookmarks.isEmpty {
@@ -122,9 +122,8 @@ private struct BookmarkList: View {
             if let path { model.expandedBookmarkPaths.insert(path) }
         }
         #if os(iOS)
-        // Finish Editing goes away with the last bookmark that can be moved, as when Editing is
-        // left and only a table of contents is there, so the reordering ends too.
-        .onChange(of: canReorder) { _, canReorder in
+        // Finish Editing goes away where the bookmarks cannot be moved, so the reordering ends too.
+        .onChange(of: model.canEditDocument) { _, canReorder in
             if !canReorder { editMode = .inactive }
         }
         .selectsWholeName(whileRenaming: renamingPath != nil)
@@ -161,11 +160,6 @@ private struct BookmarkList: View {
     }
 
     #if os(iOS)
-    /// Whether any bookmark can be dragged now: all in Editing, the pages' own in every mode.
-    private var canReorder: Bool {
-        model.canEditDocument || model.canChangePageBookmarks && model.bookmarksHeadingPath != nil
-    }
-
     /// Edit, which shows the handles that drag bookmarks into another order.
     private var bookmarkBar: some View {
         HStack {
@@ -241,14 +235,13 @@ private struct BookmarkRows: View {
                 row(item)
             }
         }
-        // The table of contents is changed in Editing only, the pages' own bookmarks in every mode.
-        .onMove(perform: model.canChangeBookmarks(under: parentPath) ? { sources, destination in
+        .onMove(perform: model.canEditDocument ? { sources, destination in
             // SwiftUI gives the gap to drop into; the model wants the bookmark's final position.
             guard let source = sources.first else { return }
             model.moveBookmark(under: parentPath, from: source, to: destination > source ? destination - 1 : destination)
             edited()
         } : nil)
-        .onDelete(perform: model.canChangeBookmarks(under: parentPath) ? { offsets in
+        .onDelete(perform: model.canEditDocument ? { offsets in
             guard let index = offsets.first else { return }
             model.deleteBookmark(at: parentPath + [index])
             edited()
@@ -292,8 +285,7 @@ private struct BookmarkRows: View {
     @ViewBuilder
     private func actions(for item: BookmarkItem) -> some View {
         Group { changes(to: item) }
-            // The table of contents is changed in Editing only, the pages' own bookmarks in every mode.
-            .disabled(!model.canChangeBookmark(at: item.path))
+            .disabled(!model.canEditDocument)
     }
 
     @ViewBuilder
@@ -306,19 +298,19 @@ private struct BookmarkRows: View {
             model.moveBookmark(under: parentPath, from: index, to: index - 1)
             edited()
         }
-        .disabled(index == 0 || !model.canChangeBookmarks(under: parentPath))
+        .disabled(index == 0 || !model.canEditDocument)
         Button("Move Bookmark Down", systemImage: "arrow.down") {
             model.moveBookmark(under: parentPath, from: index, to: index + 1)
             edited()
         }
-        .disabled(index >= items.count - 1 || !model.canChangeBookmarks(under: parentPath))
+        .disabled(index >= items.count - 1 || !model.canEditDocument)
         // Indent goes into the bookmark above; Outdent comes out to below the parent.
         Button("Indent Bookmark", systemImage: "increase.indent") {
             // The bookmark it goes into opens, so the moved bookmark stays in sight.
             if let parentPath = model.indentBookmark(at: item.path) { expandedPaths.insert(parentPath) }
             edited()
         }
-        .disabled(!model.canIndentBookmark(at: item.path) || !model.canChangeBookmarks(under: parentPath))
+        .disabled(!model.canIndentBookmark(at: item.path) || !model.canEditDocument)
         Button("Outdent Bookmark", systemImage: "decrease.indent") {
             model.outdentBookmark(at: item.path)
             edited()
