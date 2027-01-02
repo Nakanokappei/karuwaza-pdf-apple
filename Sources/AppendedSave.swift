@@ -12,7 +12,7 @@ import Foundation
 /// annotation is no longer in the document, but its bytes are still in the file.
 struct AppendedSave {
     /// What belongs to one cross-reference section or stream alone and is not taken into a new one.
-    private static let sectionKeys: Set<String> = ["Type", "W", "Index", "Filter", "DecodeParms", "Length", "Size",
+    static let sectionKeys: Set<String> = ["Type", "W", "Index", "Filter", "DecodeParms", "Length", "Size",
                                                    "Prev", "XRefStm", "F", "FFilter", "FDecodeParms", "DL"]
 
     /// The file that is added to.
@@ -82,7 +82,8 @@ struct AppendedSave {
     }
 
     /// Sets entries of the information dictionary, and the time of the change. A file without one gets one
-    /// only for entries. False when it cannot be read.
+    /// only for entries. An empty one is taken out, which only helps where the file is then written anew. False when it
+    /// cannot be read.
     mutating func setInformation(_ entries: [String: String], at time: Date = .now) -> Bool {
         var information = PDFRawDictionary()
         let reference: PDFStructure.Reference
@@ -96,7 +97,7 @@ struct AppendedSave {
             trailer.set("Info", to: reference.written)
         }
         for (key, text) in entries.merging(["ModDate": Self.date(time)], uniquingKeysWith: { $1 }).sorted(by: { $0.key < $1.key }) {
-            information.set(key, to: Self.text(text))
+            if text.isEmpty { information.remove([key]) } else { information.set(key, to: Self.text(text)) }
         }
         return set(reference, to: information.written)
     }
@@ -180,7 +181,7 @@ struct AppendedSave {
 
     /// The file's identifier for its new version: the first half says which file it is and stays, the
     /// second is a new one for each version. Nil for one that is not two strings.
-    private static func renewed(_ identifier: Data) -> Data? {
+    static func renewed(_ identifier: Data) -> Data? {
         guard let halves = PDFScanner.elements(of: identifier), halves.count == 2 else { return nil }
         let new = withUnsafeBytes(of: UUID().uuid) { $0.map(PDFScanner.hexadecimal).joined() }
         return Data("[".utf8) + halves[0] + Data(" <\(new)>]".utf8)

@@ -6,7 +6,7 @@ import Foundation
 ///
 /// A look is written from the shape alone, in the operators of PDF. Nothing here knows PDFKit or draws with
 /// Core Graphics, so that a version on another system can write the same: docs/file-format.md has the
-/// measures. They are those of the looks PDFKit writes, which are still the ones in a file that is written anew.
+/// measures. They are those of the looks PDFKit writes, which are the ones in a file PDFKit has to write anew.
 ///
 /// Places are measured from the lower left of the annotation's rectangle, so a look stays the same when the
 /// annotation is moved. What reaches over the rectangle is cut off.

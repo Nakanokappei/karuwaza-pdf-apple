@@ -22,7 +22,7 @@ struct FormFieldChange {
 /// writes otherwise (its scripts, its name within others, its default). Only what it holds and how that looks is
 /// written, and the look is made by FormFieldLook.swift.
 ///
-/// A text that was taken out is not left to this: it would still be readable in the file.
+/// A text that was taken out would still be readable in the file, which is then written anew (WrittenAnew.swift).
 enum AppendedForms {
     /// Whether what is filled in can be added. A form that is in the file a second time as XFA cannot: other apps
     /// would go on showing what that says.
@@ -32,9 +32,10 @@ enum AppendedForms {
         return file.resolved(form).flatMap(PDFRawDictionary.init).map { $0["XFA"] == nil } ?? false
     }
 
-    /// Adds the changes. False when a field cannot be found again.
-    static func add(_ changes: [FormFieldChange], to save: inout AppendedSave) -> Bool {
-        guard canBeAdded(to: save.file), let pages = save.file.pages() else { return false }
+    /// Adds the changes. False when a field cannot be found again. Only a file that is then written anew can have a field
+    /// emptied, and loses its XFA.
+    static func add(_ changes: [FormFieldChange], isWrittenAnew: Bool = false, to save: inout AppendedSave) -> Bool {
+        guard isWrittenAnew || canBeAdded(to: save.file), let pages = save.file.pages() else { return false }
         /// What the looks have in common, such as a color space, which is in the file once then.
         var parts: [Data: PDFStructure.Reference] = [:]
         let off = Data("/Off".utf8)
@@ -47,7 +48,7 @@ enum AppendedForms {
                   let field = field(of: reference, in: save.file), var result = save.dictionary(of: reference) else { return false }
             switch change.content {
             case let .text(text):
-                guard !text.isEmpty, let fieldLook = change.look, let found = fieldLook.isTyped ? FormFieldBackground.find(for: widget, in: &save) : .noLook else { return false }
+                guard isWrittenAnew || !text.isEmpty, let fieldLook = change.look, let found = fieldLook.isTyped ? FormFieldBackground.find(for: widget, in: &save) : .noLook else { return false }
                 var background: FormFieldBackground.Placed?, hasLook = true
                 switch found {
                 case .noLook: hasLook = false
@@ -56,6 +57,18 @@ enum AppendedForms {
                 }
                 guard let look = fieldLook.drawing(isOverBackground: hasLook), look.add(to: &result, over: background, sharing: &parts, in: &save) else { return false }
                 guard save.set(reference, to: result.written), var dictionary = save.dictionary(of: field) else { return false }
+                if text.isEmpty {
+                    // PDFKit writes what a field holds as its default as well. Any other default is the form's own.
+                    func said(_ key: String) -> Data? {
+                        var scanner = PDFScanner(save.file.resolved(dictionary[key]) ?? Data(), at: 0)
+                        return scanner.string()
+                    }
+                    if said("DV") == said("V") { dictionary.remove(["DV"]) }
+                    dictionary.remove(["V", "RV", "I"])
+                    guard save.set(field, to: dictionary.written), !(fields(above: field, in: save.file)?.dropFirst().contains { $0.dictionary["V"] != nil } ?? true)
+                    else { return false }
+                    continue
+                }
                 let choice = choice(shownAs: text, for: reference, in: save.file)
                 dictionary.set("V", to: AppendedSave.text(choice?.stored ?? text))
                 // The same text with its fonts, and the place of the choice: other apps would go on showing those.
@@ -113,8 +126,16 @@ enum AppendedForms {
         file.resolved(file.dictionary(of: page)?["Annots"]).flatMap(PDFScanner.elements)
     }
 
+    /// The texts of all fields at the top of the form, by which they are told apart.
+    static func names(of fields: [Data], in save: AppendedSave) -> Set<String> {
+        Set(fields.compactMap { save.resolved($0).flatMap(PDFRawDictionary.init)?["T"] }.compactMap { name in
+            var scanner = PDFScanner(save.resolved(name) ?? name, at: 0)
+            return scanner.string().map(AppendedSave.decoded)
+        })
+    }
+
     /// A field on a page and those above it, from the innermost out. Nil when they do not hold together.
-    private static func fields(above widget: PDFStructure.Reference, in file: PDFStructure) -> [(reference: PDFStructure.Reference, dictionary: PDFRawDictionary)]? {
+    static func fields(above widget: PDFStructure.Reference, in file: PDFStructure) -> [(reference: PDFStructure.Reference, dictionary: PDFRawDictionary)]? {
         var fields: [(reference: PDFStructure.Reference, dictionary: PDFRawDictionary)] = []
         var next: PDFStructure.Reference? = widget
         while let reference = next {

@@ -97,6 +97,11 @@ enum AppendedBookmarks {
                     if let destination = bookmark.destination {
                         guard let written = leading(destination) else { return false }
                         result.set("Dest", to: written)
+                    } else if let url = (bookmark.action as? PDFActionURL)?.url {
+                        var action = PDFRawDictionary()
+                        action.set("S", to: Data("/URI".utf8))
+                        action.set("URI", to: AppendedSave.text(url.absoluteString))
+                        result.set("A", to: action.written)
                     } else if bookmark.action != nil {
                         return false
                     }

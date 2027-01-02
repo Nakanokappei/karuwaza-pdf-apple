@@ -59,7 +59,7 @@ enum FormFieldBackground {
         return filters == [Data("/FlateDecode".utf8)] ? Flate.decompress(stream) : nil
     }
 
-    /// A drawing without the operators that show text, and whether it still shows anything. All others stay, as a
+    /// A drawing without the operators that show text or choose its font, and whether it still shows anything. All others stay, as a
     /// color that is set within a text goes on after it.
     static func withoutLetters(_ content: Data) -> (content: Data, isSeen: Bool) {
         [UInt8](content).withUnsafeBufferPointer { bytes in
@@ -88,7 +88,8 @@ enum FormFieldBackground {
                     let word = reader.word()
                     if ["true", "false", "null"].contains(word) { continue }
                     if word == "ID" { ImagePlacement.skipInlineImage(&reader) }
-                    if !["Tj", "TJ", "'", "\""].contains(word) {
+                    // Without letters there is no need for a font, which would tell which ones there were.
+                    if !["Tj", "TJ", "'", "\"", "Tf"].contains(word) {
                         kept.append(contentsOf: bytes[start..<reader.position])
                         isSeen = isSeen || ["f", "F", "f*", "B", "B*", "b", "b*", "S", "s", "sh", "Do", "ID"].contains(word)
                     }

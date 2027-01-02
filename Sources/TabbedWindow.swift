@@ -181,8 +181,8 @@ class TabbedDocument: NSDocument {
     private var isChoosingNewFile = false
     private var saveAnswer: ((Bool) -> Void)?
 
-    /// Whether the changes cannot be added to the file, so that PDFKit has to write all of it, without what it
-    /// does not know. The file then stays as it is, and the document can only be saved as another one, which
+    /// Whether the changes cannot be added to the file, so that all of it has to be written
+    /// anew. The file then stays as it is, and the document can only be saved as another one, which
     /// from then on is saved like any file.
     private var isSavedOnlyAsNewFile: Bool { fileURL != nil && tab.file.isOnlyWrittenAnew }
 
@@ -201,7 +201,7 @@ class TabbedDocument: NSDocument {
         let alert = NSAlert()
         alert.messageText = String(localized: "This PDF can only be saved under another name.")
         alert.informativeText = [String(localized: "These changes cannot be added to “\(displayName ?? "")”. The original file stays as it is."),
-                                 tab.file.passwordProtection.noticeForNewFile].compactMap { $0 }.joined(separator: "\n\n")
+                                 tab.file.noticeForNewFile].compactMap { $0 }.joined(separator: "\n\n")
         alert.addButton(withTitle: String(localized: "Save As…"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         let use = { (response: NSApplication.ModalResponse) in

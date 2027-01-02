@@ -44,6 +44,8 @@ struct PDFStructure {
     let newestSection: Int
     /// How the file is encrypted; nil when it is not.
     private(set) var encryption: PDFEncryption?
+    /// The dictionary that says so, as it is written.
+    private(set) var encryptionDictionary: PDFRawDictionary?
     /// The first number no object has.
     private(set) var firstUnusedNumber = 1
     private var places: [Int: Place] = [:]
@@ -85,7 +87,7 @@ struct PDFStructure {
             }
             guard let dictionary, let encryption = PDFEncryption(dictionary: dictionary, identifier: identifier,
                                                                  password: password) else { return nil }
-            self.encryption = encryption
+            (self.encryption, encryptionDictionary) = (encryption, dictionary)
         }
         guard let size = trailer.integer("Size"), size <= Self.largestObjectNumber,
               let root = trailer.reference("Root"), dictionary(of: root) != nil else { return nil }
@@ -182,8 +184,14 @@ struct PDFStructure {
             content = stream.content
         }
         guard let encryption else { return (value, content) }
-        return PDFScanner.rewriting(value, string: { text, _ in encryption.decrypted(string: text, of: reference).map(PDFScanner.literal) })
-            .map { ($0, content) }
+        guard let decrypted = PDFScanner.rewriting(value, string: { text, _ in encryption.decrypted(string: text, of: reference).map(PDFScanner.literal) })
+        else { return nil }
+        // The bytes of a digital signature are never encrypted.
+        if let signature = PDFRawDictionary(value), signature["ByteRange"] != nil, let bytes = signature["Contents"], var dictionary = PDFRawDictionary(decrypted) {
+            dictionary.set("Contents", to: bytes)
+            return (dictionary.written, content)
+        }
+        return (decrypted, content)
     }
 
     /// The dictionary an object is, or nil when it is missing or something else.
@@ -195,7 +203,8 @@ struct PDFStructure {
     /// Whether the file says that it has the object. What refers to one it does not have stands for nothing.
     func has(_ reference: Reference) -> Bool {
         switch places[reference.number] {
-        case let .inFile(_, generation): generation == reference.generation
+        // PDFKit lists what it did not write as if it were at the beginning.
+        case let .inFile(offset, generation): offset > 0 && generation == reference.generation
         case .inStream: reference.generation == 0
         case .free, nil: false
         }
@@ -314,15 +323,24 @@ struct PDFStructure {
     /// A stream's content without the encryption of the file, if it has one.
     func decrypted(_ stream: EncodedStream) -> Data? {
         let content = bytes.subdata(in: stream.range)
-        guard let encryption else { return content }
+        guard let encryption, !isLeftOpen(stream.dictionary) else { return content }
         return encryption.decrypted(stream: content, of: stream.object)
     }
 
     /// Another content for the stream, as the file would have it.
     func encrypted(_ content: Data, as stream: EncodedStream) -> Data? {
-        guard let encryption else { return content }
+        guard let encryption, !isLeftOpen(stream.dictionary) else { return content }
         return encryption.encrypted(stream: content, of: stream.object)
     }
+
+    /// Whether a stream is not encrypted in this encrypted file, as it says itself or the file says of its metadata.
+    func isLeftOpen(_ stream: PDFRawDictionary) -> Bool {
+        if encryption?.leavesMetadataOpen == true, stream.name("Type") == "Metadata" { return true }
+        return Self.hasOwnEncryption(stream)
+    }
+
+    /// Whether a stream names how it is encrypted itself. The only way known here is not at all.
+    static func hasOwnEncryption(_ stream: PDFRawDictionary) -> Bool { stream["Filter"]?.range(of: Data("/Crypt".utf8)) != nil }
 
     /// The stream object at a place, its content still encoded.
     private func stream(at offset: Int, numbered number: Int?) -> Stream? {

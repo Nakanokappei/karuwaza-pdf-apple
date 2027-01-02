@@ -300,13 +300,15 @@ final class AppendedPagesTests: XCTestCase {
         XCTAssertFalse(data.starts(with: Self.contents))
     }
 
+    /// Fields on an inserted page become fields of this document's form, and everything in the file stays.
     func testInsertedFormFieldsAreNotLeftOut() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
         model.documentMode = .editing
-        let other = try XCTUnwrap(PDFDocument(data: InformationFixture.withTable))
+        let other = try XCTUnwrap(PDFDocument(contents: InformationFixture.withTable))
         Fixtures.asOneStep(undoManager) { model.apply(.insert(pages: other.pageCopies, at: [0]), actionName: "Insert") }
-        XCTAssertTrue(file.isOnlyWrittenAnew)
+        XCTAssertFalse(file.isOnlyWrittenAnew)
         let data = try saved(file)
+        XCTAssertTrue(data.starts(with: Self.contents))
         XCTAssertTrue(PDFDocument(data: data)?.page(at: 0)?.annotations.contains { $0.type == "Widget" } ?? false)
     }
 }

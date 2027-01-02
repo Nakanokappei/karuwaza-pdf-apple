@@ -3,8 +3,9 @@ import PDFKit
 
 /// The file a document was read from, and whether Save can keep it: written again as it is, or with
 /// changed Document Info, annotations, bookmarks, pages and form fields added to it
-/// (AppendedSave.swift). Every other change is still written by PDFKit, which writes the whole file
-/// anew and leaves out what it does not know.
+/// (AppendedSave.swift). Where something has to be gone from the file, or its protection changes, the changes are added
+/// in memory and the whole file is written anew from that (`writtenAnew`). Only a file that cannot be read to the end
+/// is left to PDFKit, which leaves out what it does not know.
 ///
 /// It belongs to the `PDFDocument`, as that is what is edited: Keep My Changes puts the window's
 /// document into another `PDFFileDocument`, and the bytes read for that one are not this document's.
@@ -14,8 +15,8 @@ final class FileAsRead {
     /// The bytes of the file itself. `contents` differs from them where page objects were lifted out of the
     /// pages (PageObjectFile.swift).
     private let original: Data
-    /// True once anything was changed that is not added to the file. It stays true when that is undone: PDFKit
-    /// does not always put everything back as it was.
+    /// True once anything was changed that cannot be added to the file, and only PDFKit can write. It stays true when that
+    /// is undone: PDFKit does not always put everything back as it was. No edit does this at present.
     private(set) var hasOtherChanges = false
 
     /// Whether the file may be written anew where it is: Karuwaza PDF wrote it that way itself, when the document
@@ -50,6 +51,8 @@ final class FileAsRead {
     private var pagePlaces: [ObjectIdentifier: (page: PDFPage, place: Int)] = [:]
     /// The pages drawn again for inserted ones, each with the page that was inserted.
     private var insertedPages: [ObjectIdentifier: (page: PDFPage, inserted: PDFPage)] = [:]
+    /// The pages drawn again without something that has to be gone (Black Out), and those drawn for one of them since.
+    private var pagesWithContentRemoved: [ObjectIdentifier: PDFPage] = [:]
 
     init(contents: Data, original: Data? = nil) {
         self.contents = contents
@@ -81,6 +84,13 @@ final class FileAsRead {
         if bookmarksAsRead == nil { bookmarksAsRead = AppendedBookmarks.bookmarks(of: document) }
     }
 
+    /// These pages are about to take the place of others, of which something has to be gone from the file.
+    func contentWillBeRemoved(by pages: [PDFPage]) {
+        for page in pages { pagesWithContentRemoved[ObjectIdentifier(page)] = page }
+    }
+
+    private func isContentRemoved(from page: PDFPage) -> Bool { pagesWithContentRemoved[ObjectIdentifier(page)] != nil }
+
     /// Pages are about to be changed, some of them `replaced` by ones drawn again.
     func pagesWillChange(in document: PDFDocument, replaced: [PageReplacement]) {
         if pagesAsRead == nil {
@@ -97,6 +107,14 @@ final class FileAsRead {
             } else {
                 insertedPages[new] = (replacement.new, insertedPages[old]?.inserted ?? replacement.old)
             }
+            if isContentRemoved(from: replacement.new) {
+                // Its annotations went with the rest.
+                let asRead = annotationsAsRead[old]?.annotations ?? replacement.old.annotations
+                annotationsAsRead[old] = (replacement.old, asRead)
+                annotationsAsRead[new] = (replacement.new, asRead)
+                continue
+            }
+            if isContentRemoved(from: replacement.old) { contentWillBeRemoved(by: [replacement.new]) }
             annotationsAreCopied(from: replacement.old, to: replacement.new)
         }
     }
@@ -128,6 +146,7 @@ final class FileAsRead {
             if let place = pagePlaces[ObjectIdentifier(page)]?.place { return .init(page: page, placeInFile: place, original: pagesAsRead[place]) }
             let inserted = insertedPages[ObjectIdentifier(page)]?.inserted ?? page
             var result = AppendedPages.Page(page: page, placeInFile: nil, original: inserted)
+            if isContentRemoved(from: page) { return result }
             // Only those that are known again on the page now can be copied.
             let asRead = annotationsAsRead[ObjectIdentifier(page)]?.annotations ?? (page === inserted ? page.annotations : nil)
             if let asRead, let brought = inserted.source.flatMap(InsertedPage.annotations), brought.map(\.read.type) == asRead.map(\.type) { result.annotationsBrought = brought }
@@ -160,7 +179,14 @@ final class FileAsRead {
     private func fieldChanges(on pages: [AppendedPages.Page]) -> [(change: FormFieldChange, isEmptied: Bool)]? {
         var changes: [(FormFieldChange, Bool)] = []
         for page in pages {
-            guard let place = page.placeInFile else { continue }
+            guard !isContentRemoved(from: page.page) else { continue }
+            guard let place = page.placeInFile else {
+                // The fields of an inserted page come along as they were in its file.
+                let now = page.page.annotations.filter { $0.type == "Widget" }.map(FieldContent.init)
+                let brought = page.annotationsBrought?.map(\.read).filter { $0.type == "Widget" }.map(FieldContent.init) ?? []
+                guard now.count == brought.count, zip(now, brought).allSatisfy({ $0.isButton ? $0.state == $1.state : $0.text == $1.text }) else { return nil }
+                continue
+            }
             let annotations = page.page.annotations, fields = annotations.filter { $0.type == "Widget" }
             guard place < fieldsAsRead.count, fields.count == fieldsAsRead[place].count else { return nil }
             let asRead = annotationsAsRead[ObjectIdentifier(page.page)]?.annotations ?? annotations
@@ -200,9 +226,70 @@ final class FileAsRead {
         return kept == contents ? original : kept
     }
 
+    /// The whole file anew with this protection, and with nothing in it of what was removed. Nil when only PDFKit can
+    /// write it.
+    func writtenAnew(for document: PDFDocument, protection: PasswordProtection) -> Data? {
+        guard let (added, removal, changes, new) = addedInMemory(for: document),
+              let data = AppendedSave.writtenAnew(added, password: password, protection: protection, removal: {
+                  var removal = removal
+                  return removal.apply(to: &$0)
+              }) else { return nil }
+        let newPassword = switch protection {
+        case .unchanged: password
+        case .removed: ""
+        case let .protected(settings): settings.openPassword
+        }
+        // The page objects are annotations again when the file is opened here.
+        guard let written = PDFFileDocument.parsedPDF(from: newPassword.isEmpty ? PageObjectFile.liftedOut(data) : data),
+              !written.isLocked || written.unlock(withPassword: newPassword) else { return nil }
+        return isAlike(written, new, changes, isWithPageObjects: newPassword.isEmpty) ? data : nil
+    }
+
+    /// The objects of the document as it is now, without what was removed, and the numbers of its pages.
+    func objects(of document: PDFDocument) -> (objects: PDFObjects, pages: [Int])? {
+        guard let (added, removal, _, _) = addedInMemory(for: document), var objects = PDFStructure(added, password: password).flatMap(PDFObjects.init) else { return nil }
+        var removing = removal
+        return removing.apply(to: &objects) ? (objects, removal.pages) : nil
+    }
+
+    /// The file with the changes added, which still has all that was removed, and what takes that out.
+    private func addedInMemory(for document: PDFDocument) -> (Data, ContentRemoval, Changes, DocumentInfo)? {
+        let pages = pages(of: document), new = DocumentInfo(attributes: document.documentAttributes ?? [:])
+        guard !hasOtherChanges, let info, let original = opened(contents), let fields = fieldChanges(on: pages),
+              let annotations = annotationChanges(on: pages, since: original), let file = PDFStructure(contents, password: password),
+              let before = PDFObjects(file), let pagesBefore = file.pages() else { return nil }
+        let changes = Changes(document: document, original: original, pages: pages, annotations: annotations, fields: fields.map(\.change))
+        var save = AppendedSave(to: file)
+        guard let references = add(changes, isWrittenAnew: true, to: &save), save.raiseVersionForTextMarkup(),
+              save.setInformation(new.entries(changedFrom: info)), let added = save.data() else { return nil }
+        var emptied: Set<Int> = []
+        for (change, isEmptied) in fields where isEmptied {
+            let list = before.resolve(before[pagesBefore[change.pageInFile].number]?["Annots"])?.array
+            guard let list, change.placeInFile < list.count, let field = list[change.placeInFile].reference else { return nil }
+            emptied.insert(field)
+        }
+        let removal = ContentRemoval(
+            before: before, pagesBefore: pagesBefore.map(\.number), pages: references.map(\.number),
+            blackedOutPages: Set(zip(pages, references).filter { isContentRemoved(from: $0.0.page) }.map(\.1.number)),
+            emptiedFields: emptied, isInformationEmptied: new.empties(info), isFormChanged: !fields.isEmpty)
+        // Page objects become part of their pages, and the version before that goes with the others.
+        return (PageObjectFile.drawnIntoPages(added, password: password), removal, changes, new)
+    }
+
+    /// Whether what was written reads back as it should.
+    private func isAlike(_ written: PDFDocument, _ info: DocumentInfo, _ changes: Changes, isWithPageObjects: Bool = true) -> Bool {
+        DocumentInfo(attributes: written.documentAttributes ?? [:]) == info && AppendedPages.areAlike(changes.document, written)
+            && changes.annotations.allSatisfy { change in
+                // Where they stay drawn into the page, they are not among its annotations.
+                !isWithPageObjects && change.annotations.contains(where: \.isPageObject) || change.areIn(written)
+            }
+            && (changes.fields.isEmpty || Self.fieldsAreAlike(changes.document, written))
+            && (bookmarksAsRead == nil || AppendedBookmarks.areAlike(changes.document, written))
+    }
+
     private func keptData(of document: PDFDocument) -> Data? {
         let pages = pages(of: document)
-        guard !hasOtherChanges, let info, let original = opened(contents),
+        guard !hasOtherChanges, !pages.contains(where: { isContentRemoved(from: $0.page) }), let info, let original = opened(contents),
               Set(pages.compactMap(\.placeInFile)) == Set(0..<original.pageCount), let fields = fieldChanges(on: pages), !fields.contains(where: \.isEmptied),
               let changes = annotationChanges(on: pages, since: original) else { return nil }
         let new = DocumentInfo(attributes: document.documentAttributes ?? [:])
@@ -228,32 +315,33 @@ final class FileAsRead {
         guard let info, let file = PDFStructure(contents, password: password) else { return nil }
         var save = AppendedSave(to: file)
         if let changes {
-            guard add(changes, to: &save), save.raiseVersionForTextMarkup() else { return nil }
+            guard add(changes, to: &save) != nil, save.raiseVersionForTextMarkup() else { return nil }
             // Edits that were all taken back leave nothing to add.
             if save.isEmpty, new == info { return contents }
         }
         guard save.setInformation(new.entries(changedFrom: info)), let data = save.data(),
-              let written = opened(data), DocumentInfo(attributes: written.documentAttributes ?? [:]) == new else { return nil }
-        guard let changes else { return written.pageCount == file.pages()?.count ? data : nil }
-        guard AppendedPages.areAlike(changes.document, written), changes.annotations.allSatisfy({ $0.areIn(written) }),
-              changes.fields.isEmpty || Self.fieldsAreAlike(changes.document, written),
-              bookmarksAsRead == nil || AppendedBookmarks.areAlike(changes.document, written) else { return nil }
-        return data
+              let written = opened(data) else { return nil }
+        guard let changes else {
+            return DocumentInfo(attributes: written.documentAttributes ?? [:]) == new && written.pageCount == file.pages()?.count ? data : nil
+        }
+        return isAlike(written, new, changes) ? data : nil
     }
 
-    private func add(_ changes: Changes, to save: inout AppendedSave) -> Bool {
+    /// Adds the changes, and returns the reference of each page of the document. Nil when they cannot be added.
+    private func add(_ changes: Changes, isWrittenAnew: Bool = false, to save: inout AppendedSave) -> [PDFStructure.Reference]? {
         let document = changes.document
-        guard let pages = AppendedPages.add(changes.pages, original: changes.original, to: &save) else { return false }
+        guard let pages = AppendedPages.add(changes.pages, original: changes.original, to: &save) else { return nil }
         func leading(_ destination: PDFDestination) -> Data? {
             guard let page = destination.page, page.document === document else { return nil }
             return destination.written(to: pages[document.index(for: page)])
         }
         if let bookmarksAsRead {
             let paths = Dictionary(uniqueKeysWithValues: bookmarksAsRead.map { (ObjectIdentifier($1), $0) })
-            guard AppendedBookmarks.add(document, asRead: paths, original: changes.original, leading: leading, to: &save) else { return false }
+            guard AppendedBookmarks.add(document, asRead: paths, original: changes.original, leading: leading, to: &save) else { return nil }
         }
-        guard AppendedAnnotations.add(changes.annotations, pages: pages, leading: leading, to: &save) else { return false }
-        return changes.fields.isEmpty || AppendedForms.add(changes.fields, to: &save)
+        guard AppendedAnnotations.add(changes.annotations, pages: pages, leading: leading, to: &save),
+              changes.fields.isEmpty || AppendedForms.add(changes.fields, isWrittenAnew: isWrittenAnew, to: &save) else { return nil }
+        return pages
     }
 
     /// What was done to the annotations of each page, or nil when it is not known.
@@ -276,7 +364,7 @@ final class FileAsRead {
             let places = Dictionary(uniqueKeysWithValues: asRead.enumerated().map { (ObjectIdentifier($1), $0) })
             let kept = Set(now.map(ObjectIdentifier.init))
             // The form as a whole knows of its fields, so one cannot only be taken off its page.
-            guard asRead.allSatisfy({ $0.type != "Widget" || kept.contains(ObjectIdentifier($0)) }) else { return nil }
+            guard isContentRemoved(from: page) || asRead.allSatisfy({ $0.type != "Widget" || kept.contains(ObjectIdentifier($0)) }) else { return nil }
             // PDFKit changes the text of a pop-up along with its note's, so the texts are compared too. Form
             // fields are not looked at here: they were found alike.
             let changed = asRead.enumerated().filter { place, annotation in

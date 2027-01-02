@@ -1,8 +1,8 @@
 import PDFKit
 
 // Digital signatures: a PDF signed by another app (a /Sig form field with a value) covers its
-// exact bytes. Karuwaza PDF does not check such a signature, and PDFKit writes the whole file
-// again on every save, so an edit or a save leaves the signature invalid. The window says so
+// exact bytes. Karuwaza PDF does not check such a signature, and where a change
+// cannot be added to the file, the whole file is written anew, which leaves the signature invalid. The window says so
 // once, as it opens.
 //
 // This is not Add Signature (Signature.swift), which places a drawn picture and signs nothing.
