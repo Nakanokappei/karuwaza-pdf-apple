@@ -91,7 +91,7 @@ final class LayerTests: XCTestCase {
         XCTAssertEqual(selected, [true, false, false, false, true, false])
     }
 
-    func testLayersAreDividedByKind() throws {
+    func testEverythingOnThePageIsListedOnce() throws {
         let (model, undoManager, _) = try Fixtures.open(Self.pdf())
         let page = try XCTUnwrap(model.document.page(at: 0))
         let area = CGRect(x: 100, y: 150, width: 30, height: 30)
@@ -107,13 +107,12 @@ final class LayerTests: XCTestCase {
             Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
         }
         let layers = model.layers(onPage: 0)
-        func kinds(_ group: Layer.Group) -> [String] { layers.filter { $0.group == group }.map { $0.annotation.type ?? "" } }
-        XCTAssertEqual(kinds(.annotations), Array(repeating: "Square", count: 6))
-        XCTAssertEqual(kinds(.otherAnnotations), ["Link", "Polygon"])
-        XCTAssertEqual(layers.filter { $0.group == .formFields }.map(\.annotation.fieldName), ["Name", "Empty"])
-        XCTAssertEqual(layers.filter { $0.group == .digitalSignatures }.map(\.annotation.fieldName), ["Contract.Signed"])
-        XCTAssertEqual(layers.filter { $0.group == .fillIn }.map(\.id), [ObjectIdentifier(mark.annotation)])
-        XCTAssertEqual(layers.filter { $0.group == .signatureAndStamp }.map(\.id), [ObjectIdentifier(stamp)])
+        XCTAssertEqual(layers.filter { $0.annotation.type == "Square" }.count, 6)
+        XCTAssertEqual(layers.filter { ["Link", "Polygon"].contains($0.annotation.type) }.count, 2)
+        XCTAssertEqual(Set(layers.filter { $0.annotation.type == "Widget" && !$0.isSignedField }.map(\.annotation.fieldName)), ["Name", "Empty"])
+        XCTAssertEqual(layers.filter(\.isSignedField).map(\.annotation.fieldName), ["Contract.Signed"])
+        XCTAssertEqual(layers.filter { $0.annotation.type == "Stamp" && !$0.isObject }.map(\.id), [ObjectIdentifier(mark.annotation), ObjectIdentifier(stamp)])
+        XCTAssertEqual(layers.filter(\.isObject).map(\.id), [ObjectIdentifier(object.annotation)])
         XCTAssertEqual(layers.first?.id, ObjectIdentifier(object.annotation), "an object is under every annotation, as in the file")
         XCTAssertEqual(layers.first?.formInFile, String(localized: "Page Content"))
         XCTAssertEqual(layers.count, page.annotations.count, "each once")

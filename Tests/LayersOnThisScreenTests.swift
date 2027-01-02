@@ -27,7 +27,7 @@ final class LayersOnThisScreenTests: XCTestCase {
     }
 
     private func object(_ model: ViewerModel) throws -> Layer {
-        try XCTUnwrap(model.layers(onPage: 0).first { $0.group == .objects })
+        try XCTUnwrap(model.layers(onPage: 0).first { $0.isObject })
     }
 
     /// Draws a green rectangle with the vertical toolbar's look at the top right.
@@ -250,12 +250,12 @@ final class LayersOnThisScreenTests: XCTestCase {
             .stamp(bounds: area, color: .black))
         model.document.keepAlive(mark.holder)
         Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: mark.annotation, page: page)]), actionName: "Add") }
-        func placed() throws -> Layer { try XCTUnwrap(model.layers(onPage: 0).first { $0.group == .fillIn }) }
+        func placed() throws -> Layer { try XCTUnwrap(model.layers(onPage: 0).first { FillInStamp.drawing(of: $0.annotation) != nil && !$0.isObject }) }
         Fixtures.asOneStep(undoManager) { model.rename(try! placed(), to: "Agreed") }
         Fixtures.asOneStep(undoManager) { model.setColor(.blue, of: try! placed().annotation) }
         XCTAssertFalse(try placed().annotation === mark.annotation)
         XCTAssertEqual(try placed().title, "Agreed")
-        let field = try XCTUnwrap(model.layers(onPage: 0).first { $0.group == .formFields })
+        let field = try XCTUnwrap(model.layers(onPage: 0).first { $0.annotation.type == "Widget" })
         XCTAssertFalse(model.canRename(field) || field.canBeLockedHere)
     }
 }

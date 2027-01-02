@@ -2,37 +2,29 @@
 import PDFKit
 import SwiftUI
 
-/// How the Layers panel lists what lies on the page.
-enum LayerListing: String, CaseIterable, Identifiable {
-    /// Under headings that say what it is.
-    case kinds = "Kinds"
-    /// The topmost first: the annotations, under them the objects drawn with the vertical toolbar, and under
-    /// all of that the page's own content. That is their order in the saved file, and only here it can be changed.
-    case stackingOrder = "Stacking Order"
-    /// The layers of the PDF itself, in the whole document. Only offered for a file that has some.
-    case pdfLayers = "PDF Layers"
-
-    static let key = "layerListing"
-
-    var id: Self { self }
-}
-
-/// What lies on the current page. A click on a layer selects it on the page, or goes there. The panel of
-/// `AnnotationCategory.layers`.
+/// What lies on the current page, the topmost first: the annotations, under them the objects drawn with the vertical
+/// toolbar, and under all of that the page's own content. That is their order in the saved file. Annotations and objects
+/// can be put in another order here, and the content can be opened, but only looked at. Last come the layers of the PDF
+/// itself, in the whole document, for a file that has some.
+///
+/// A click on a layer selects it on the page, or goes there. The panel of `AnnotationCategory.layers`.
 struct LayerList: View {
     let model: ViewerModel
     let afterPress: @MainActor () -> Void
-    @AppStorage(LayerListing.key) private var chosenListing = LayerListing.kinds
     /// The headings whose layers are out of the way; a form can have hundreds of fields.
     @State private var foldedHeadings: Set<String> = []
     /// The layer being dragged to another place in the stacking order, and the place it would get there.
     @State private var drag: (id: Layer.ID, place: Int)?
+    /// Page Content starts closed: it is only read once someone wants to see it.
+    @State private var isContentOpen = false
+    /// What was read of a page's content last.
+    @State private var content: (page: PDFPage, tree: PageContentTree)?
+    /// The containers and drawings in it that are open.
+    @State private var openParts: Set<PageContentPart.ID> = []
+    @State private var arePDFLayersOpen = false
     /// More rows than this scroll, so that a floating panel stays on the screen.
     private static let mostRows = 12
     private static let rowHeight: CGFloat = 24
-
-    /// The choice stays for the next file with layers of its own when this one has none.
-    private var listing: LayerListing { chosenListing == .pdfLayers && model.pdfLayers == nil ? .kinds : chosenListing }
 
     /// A heading with the layers under it, the topmost first.
     private struct Section: Identifiable {
@@ -46,21 +38,14 @@ struct LayerList: View {
         // The place of a layer in the list, and the list itself, change with every edit.
         let _ = model.revision
         let _ = model.layerStateCount
-        let pdfLayers = model.pdfLayers
         VStack(alignment: .leading, spacing: 0) {
-            Picker("Show By", selection: Binding { listing } set: { chosenListing = $0 }) {
-                ForEach(LayerListing.allCases.filter { $0 != .pdfLayers || pdfLayers != nil }) { Text(LocalizedStringKey($0.rawValue)).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .controlSize(.small)
-            .padding(.trailing, 6)
-            .padding(.bottom, 4)
-            .onChange(of: chosenListing) { afterPress() }
-            if listing == .pdfLayers, let pdfLayers {
-                PDFLayerList(layers: pdfLayers, model: model, mostRows: Self.mostRows, rowHeight: Self.rowHeight, afterPress: afterPress)
-            } else {
-                layersOfPage
+            layersOfPage
+            if let pdfLayers = model.pdfLayers {
+                foldingHeading("PDF Layers", systemImage: "square.3.layers.3d", isOpen: arePDFLayersOpen, hidesSomething: !pdfLayers.isAsInFile) {
+                    arePDFLayersOpen.toggle()
+                }
+                PDFLayerList(layers: pdfLayers, model: model, isOpen: arePDFLayersOpen, mostRows: Self.mostRows, rowHeight: Self.rowHeight,
+                             afterPress: afterPress)
             }
         }
     }
@@ -70,6 +55,8 @@ struct LayerList: View {
         let layers = model.layers(onPage: index)
         let hidden = layers.filter(\.annotation.isHiddenHere)
         let sections = sections(of: layers.reversed())
+        let page = model.document.page(at: index)
+        let contentRows = contentRows(of: page)
         return VStack(alignment: .leading, spacing: 0) {
             Text("Page \(index + 1)")
                 .font(.caption)
@@ -78,17 +65,46 @@ struct LayerList: View {
                 .padding(.horizontal, 6)
                 .padding(.bottom, 2)
             // The headings, the rows under those that are open, and the page's content.
-            if sections.reduce(1, { $0 + 1 + (foldedHeadings.contains($1.id) ? 0 : $1.layers.count) }) > Self.mostRows {
+            if sections.reduce(1, { $0 + 1 + (foldedHeadings.contains($1.id) ? 0 : $1.layers.count) }) + contentRows.count > Self.mostRows {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) { rows(sections) }
+                    LazyVStack(alignment: .leading, spacing: 0) { rows(sections, contentRows) }
                 }
                 .frame(height: CGFloat(Self.mostRows) * Self.rowHeight)
             } else {
-                rows(sections)
+                rows(sections, contentRows)
             }
             // Under the rows, which would otherwise move away from the pointer that has just hidden one.
             if !hidden.isEmpty { hiddenNotice(hidden) }
         }
+        // An edit that changes the content puts another page in the place of this one.
+        .task(id: isContentOpen ? page : nil) { await readContent(of: page) }
+        // The frame belongs to a row: without that it could not be taken away.
+        .onChange(of: isContentOpen ? page : nil) { model.framedContentPart = nil }
+        .onChange(of: model.selectedAnnotation?.annotation) { _, selected in if selected != nil { model.framedContentPart = nil } }
+        .onDisappear { model.framedContentPart = nil }
+    }
+
+    private func readContent(of page: PDFPage?) async {
+        guard isContentOpen, let page, content?.page !== page else { return }
+        content = nil
+        openParts = []
+        let tree = await PageContentTree.read(page)
+        if !Task.isCancelled { content = (page, tree) }
+    }
+
+    /// The rows under Page Content, those in an open container after it. None while it is closed.
+    private func contentRows(of page: PDFPage?) -> [PageContentRow.Content] {
+        guard isContentOpen else { return [] }
+        guard let content, content.page === page else { return [.note("Reading…")] }
+        var rows: [PageContentRow.Content] = content.tree.isComplete ? [] : [.note("There is more than is listed here.")]
+        func add(_ parts: [PageContentPart], depth: Int) {
+            for part in parts {
+                rows.append(.part(part, depth: depth))
+                if openParts.contains(part.id) { add(part.parts, depth: depth + 1) }
+            }
+        }
+        add(content.tree.parts, depth: 0)
+        return rows.isEmpty ? [.note("None")] : rows
     }
 
     /// Says that something is missing on the screen only, and brings it back.
@@ -100,48 +116,18 @@ struct LayerList: View {
     }
 
     private func sections(of layers: [Layer]) -> [Section] {
-        switch listing {
-        // The layers of the PDF itself are listed by `PDFLayerList`.
-        case .kinds, .pdfLayers:
-            Layer.Group.allCases.compactMap { group in
-                let layers = layers.filter { $0.group == group }
-                return layers.isEmpty ? nil : Section(heading: group.rawValue, systemImage: group.systemImage, layers: layers)
-            }
-        case .stackingOrder:
-            [(Layer.Group.annotations, layers.filter { $0.group != .objects }), (.objects, layers.filter { $0.group == .objects })]
-                .map { Section(heading: $0.rawValue, systemImage: $0.systemImage, layers: $1) }
-        }
+        [Section(heading: "Annotations", systemImage: "text.bubble", layers: layers.filter { !$0.isObject }),
+         Section(heading: "Objects", systemImage: "square.on.circle", layers: layers.filter(\.isObject))]
     }
 
     @ViewBuilder
-    private func rows(_ sections: [Section]) -> some View {
+    private func rows(_ sections: [Section], _ contentRows: [PageContentRow.Content]) -> some View {
         ForEach(sections) { section in
             let isFolded = foldedHeadings.contains(section.id)
-            Button {
+            foldingHeading(LocalizedStringKey(section.heading), systemImage: section.systemImage, isOpen: !isFolded,
+                           hidesSomething: section.layers.contains(where: \.annotation.isHiddenHere)) {
                 foldedHeadings.formSymmetricDifference([section.id])
-                afterPress()
-            } label: {
-                HStack(spacing: 4) {
-                    heading(LocalizedStringKey(section.heading), systemImage: section.systemImage)
-                    Spacer(minLength: 0)
-                    // Seen also while the rows are folded away.
-                    if section.layers.contains(where: \.annotation.isHiddenHere) {
-                        Image(systemName: "eye.slash")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .accessibilityLabel(Text("Hidden on This Screen"))
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(isFolded ? 0 : 90))
-                        .padding(.trailing, 10)
-                        .accessibilityHidden(true)
-                }
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(isFolded ? Text("Collapsed") : Text("Expanded"))
             .contextMenu {
                 let layers = section.layers.filter(model.canFlatten)
                 Button("Flatten All into Page…") { model.layersToFlatten = layers }.disabled(layers.isEmpty)
@@ -149,7 +135,7 @@ struct LayerList: View {
             if !isFolded {
                 ForEach(section.layers) { layer in
                     Group {
-                        if listing == .stackingOrder, let places = model.placesForLayer(layer) {
+                        if let places = model.placesForLayer(layer) {
                             movable(layer, places)
                         } else {
                             LayerRow(layer: layer, model: model, afterPress: afterPress) {}
@@ -166,7 +152,11 @@ struct LayerList: View {
                 }
             }
         }
-        heading("Page Content", systemImage: "doc.text")
+        foldingHeading("Page Content", systemImage: "doc.text", isOpen: isContentOpen) { isContentOpen.toggle() }
+        ForEach(contentRows) { row in
+            PageContentRow(content: row, page: content?.page, model: model, isOpen: openParts.contains(row.id), height: Self.rowHeight,
+                           afterPress: afterPress) { openParts.formSymmetricDifference([row.id]) }
+        }
     }
 
     /// A row that can be dragged to another place, or moved there with its context menu.
@@ -219,6 +209,30 @@ struct LayerList: View {
         return to == from ? nil : to > from ? to + 1 : to
     }
 
+    /// A heading whose rows a click opens and closes. What is hidden under it is marked also while they are away.
+    private func foldingHeading(_ title: LocalizedStringKey, systemImage: String, isOpen: Bool, hidesSomething: Bool = false,
+                                toggle: @escaping () -> Void) -> some View {
+        Button {
+            toggle()
+            afterPress()
+        } label: {
+            HStack(spacing: 4) {
+                heading(title, systemImage: systemImage)
+                Spacer(minLength: 0)
+                if hidesSomething {
+                    Image(systemName: "eye.slash")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("Hidden on This Screen"))
+                }
+                FoldingMark(isOpen: isOpen)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+    }
+
     private func heading(_ title: LocalizedStringKey, systemImage: String) -> some View {
         Label(title, systemImage: systemImage)
             .labelStyle(PanelLabelStyle())
@@ -226,6 +240,126 @@ struct LayerList: View {
             .padding(.horizontal, 6)
             .frame(minHeight: 24)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// At the right end of a row that can be opened.
+private struct FoldingMark: View {
+    let isOpen: Bool
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .rotationEffect(.degrees(isOpen ? 90 : 0))
+            .padding(.trailing, 10)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A part of the page's content. It can only be looked at, so it is paler than a layer and has neither eye nor lock.
+/// A click frames it on the page where its place is known. A container or drawing with something in it opens with the
+/// mark at its end, and with a click anywhere when it has no place.
+private struct PageContentRow: View {
+    enum Content: Identifiable {
+        case part(PageContentPart, depth: Int)
+        /// Said in place of parts, or over them.
+        case note(LocalizedStringKey)
+
+        var id: PageContentPart.ID { if case let .part(part, _) = self { part.id } else { -1 } }
+    }
+
+    let content: Content
+    let page: PDFPage?
+    let model: ViewerModel
+    let isOpen: Bool
+    let height: CGFloat
+    let afterPress: @MainActor () -> Void
+    let toggle: () -> Void
+
+    var body: some View {
+        Group {
+            switch content {
+            case let .note(text):
+                Text(text).font(.caption).foregroundStyle(.tertiary).padding(.leading, 44)
+            case let .part(part, depth):
+                let title = Self.title(of: part.kind)
+                let framedPage = page.flatMap { ViewerModel.place(of: part, on: $0) == nil ? nil : $0 }
+                HStack(spacing: 0) {
+                    if framedPage != nil || !part.parts.isEmpty {
+                        Button {
+                            if let framedPage { model.frame(part, on: framedPage) } else { toggle() }
+                            afterPress()
+                        } label: { label(title, part.kind) }
+                            .buttonStyle(PanelRowStyle(isOn: framedPage != nil && model.framedContentPart?.part.id == part.id))
+                    } else {
+                        label(title, part.kind).padding(.horizontal, 6)
+                    }
+                    if !part.parts.isEmpty {
+                        Button {
+                            toggle()
+                            afterPress()
+                        } label: {
+                            FoldingMark(isOpen: isOpen).padding(.leading, 8).frame(height: height).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(verbatim: title))
+                        .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+                    }
+                }
+                .padding(.leading, 20 + CGFloat(min(depth, 6)) * 12)
+                .help(Text(verbatim: title))
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+    }
+
+    private func label(_ title: String, _ kind: PageContentPart.Kind) -> some View {
+        Label { Text(verbatim: Self.shortTitle(of: kind) ?? title).accessibilityLabel(Text(verbatim: title)) } icon: { Image(systemName: Self.systemImage(of: kind)) }
+            .labelStyle(PanelLabelStyle())
+            .font(.callout)
+            .foregroundStyle(.secondary)
+    }
+
+    private static func title(of kind: PageContentPart.Kind) -> String {
+        switch kind {
+        case let .container(tag): String(localized: "Container <\(tag)>")
+        case let .pdfLayer(name): String(localized: "PDF Layer “\(name)”")
+        case .drawing: String(localized: "Drawing")
+        case let .text(words): Self.words(ofText: words).map { String(localized: "Text “\($0)”") } ?? String(localized: "Text")
+        case let .image(width, height): String(localized: "Image, \(String(width)) × \(String(height))")
+        case let .paths(count): count == 1 ? String(localized: "Path") : String(localized: "\(count) Paths")
+        case .gradient: String(localized: "Gradient")
+        }
+    }
+
+    /// What tells a part from others of its kind, which the icon shows already: the panel is narrow, and the whole title
+    /// would be cut off before it.
+    private static func shortTitle(of kind: PageContentPart.Kind) -> String? {
+        switch kind {
+        case let .container(tag): "<\(tag)>"
+        case let .pdfLayer(name): name.isEmpty ? nil : name
+        case let .text(words): Self.words(ofText: words)
+        default: nil
+        }
+    }
+
+    /// The words on one line. Nil when there is nothing to read.
+    private static func words(ofText words: String?) -> String? {
+        let line = words?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
+        return line.isEmpty ? nil : line
+    }
+
+    private static func systemImage(of kind: PageContentPart.Kind) -> String {
+        switch kind {
+        case .container: "shippingbox"
+        case .pdfLayer: "square.3.layers.3d"
+        case .drawing: "square.on.square.dashed"
+        case .text: "textformat"
+        case .image: "photo"
+        case .paths: "scribble"
+        case .gradient: "circle.lefthalf.filled"
+        }
     }
 }
 
@@ -250,6 +384,7 @@ private struct ThisScreenNotice: View {
 private struct PDFLayerList: View {
     let layers: PDFLayers
     let model: ViewerModel
+    let isOpen: Bool
     let mostRows: Int
     let rowHeight: CGFloat
     let afterPress: @MainActor () -> Void
@@ -257,19 +392,23 @@ private struct PDFLayerList: View {
     var body: some View {
         let _ = model.layerStateCount
         VStack(alignment: .leading, spacing: 0) {
-            Text("All Pages")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-                .padding(.bottom, 2)
-            if layers.rows.count > mostRows {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) { rows }
+            if isOpen {
+                // Unlike what is listed above, which is that of one page.
+                Text("All Pages")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.bottom, 2)
+                if layers.rows.count > mostRows {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) { rows }
+                    }
+                    .frame(height: CGFloat(mostRows) * rowHeight)
+                } else {
+                    rows
                 }
-                .frame(height: CGFloat(mostRows) * rowHeight)
-            } else {
-                rows
             }
+            // Also while the list is closed, as it is the way back.
             if !layers.isAsInFile {
                 ThisScreenNotice(text: "Switched on this screen only. The file and prints stay as they are.", button: "Show as in the File") {
                     model.showPDFLayersAsInFile()
@@ -395,7 +534,7 @@ private struct LayerRow<Moves: View>: View {
                 }
                 .disabled(!model.canUnlockInFile(annotation))
             }
-            if layer.isChangedHere, layer.group != .objects {
+            if layer.isChangedHere, !layer.isObject {
                 Divider()
                 Button("Flatten into Page…") { model.layersToFlatten = [layer] }.disabled(!model.canFlatten(layer))
             }
@@ -481,7 +620,7 @@ private struct LayerDetails: View {
             if let name = layer.annotation.fieldName, !name.isEmpty, layer.annotation.type == "Widget" { line("Field Name", name) }
             line("In the File", layer.formInFile)
             // An object is part of the page, which has none of these of its own.
-            if layer.group != .objects {
+            if !layer.isObject {
                 line("Hidden in the File", yesOrNo(layer.annotation.isHiddenInFile))
                 line("Printed", yesOrNo(layer.isPrinted))
                 line("Locked", yesOrNo(layer.annotation.isLockedInFile))

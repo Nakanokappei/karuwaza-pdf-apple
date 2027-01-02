@@ -106,14 +106,14 @@ final class FlatteningTests: XCTestCase {
         }
         let before = try pixels(file.pdf)
         let layers = model.layers(onPage: 0)
-        XCTAssertFalse(model.canFlatten(try XCTUnwrap(layers.first { $0.group == .objects })))
-        let placed = try XCTUnwrap(layers.first { $0.group == .fillIn })
+        XCTAssertFalse(model.canFlatten(try XCTUnwrap(layers.first { $0.isObject })))
+        let placed = try XCTUnwrap(layers.first { FillInStamp.drawing(of: $0.annotation) != nil && !$0.isObject })
         Fixtures.asOneStep(undoManager) { model.flatten([placed]) }
         assertAlike(before, try pixels(file.pdf), "open")
         let (reopened, _, again) = try open(try file.savedData(keepingFile: true))
         assertAlike(before, try pixels(again.pdf), "saved")
-        XCTAssertEqual(reopened.layers(onPage: 0).filter { $0.group == .objects }.count, 1)
-        XCTAssertTrue(reopened.layers(onPage: 0).filter { $0.group == .fillIn }.isEmpty)
+        XCTAssertEqual(reopened.layers(onPage: 0).filter { $0.isObject }.count, 1)
+        XCTAssertTrue(reopened.layers(onPage: 0).filter { FillInStamp.drawing(of: $0.annotation) != nil && !$0.isObject }.isEmpty)
         XCTAssertEqual(try layer("Locked", reopened).annotation.contents, "Locked")
     }
 

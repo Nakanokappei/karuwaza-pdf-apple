@@ -111,6 +111,10 @@ final class ViewerModel {
     /// The annotation picked with Select Annotation, to move, resize, recolor or delete, or the one
     /// a drawing tool has just placed, to recolor or delete.
     var selectedAnnotation: PlacedAnnotation? { didSet { takeStyleOfSelectedObject() } }
+    #if os(macOS)
+    /// The part of a page's content that is framed on the page, as chosen in Layers.
+    var framedContentPart: (page: PDFPage, part: PageContentPart)?
+    #endif
     /// Whether Select Annotation came from a click with Select Text (`selectWithClick`), which
     /// comes back once nothing is selected any more.
     @ObservationIgnored var returnsToSelectText = false
