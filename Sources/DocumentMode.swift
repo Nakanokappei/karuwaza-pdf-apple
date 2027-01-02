@@ -125,7 +125,7 @@ extension ViewerModel {
     /// Whether the lock the file has on this annotation can be taken off. A form field's is a setting of the form,
     /// and a link cannot be changed here anyway.
     func canUnlockInFile(_ annotation: PDFAnnotation) -> Bool {
-        annotation.isLockedInFile && !["Widget", "Link"].contains(annotation.type)
+        annotation.isLockedInFile && !annotation.isFieldOrLink
             && (annotation.isPageObject ? canEditDocument : canAnnotate)
     }
 
@@ -192,4 +192,9 @@ struct DocumentModeOptions: View {
             .disabled(!model.permits(mode))
         }
     }
+}
+
+extension PDFAnnotation {
+    /// Whether it is one that is not changed here: a form field belongs to its form, and a link shows nothing by itself.
+    var isFieldOrLink: Bool { ["Widget", "Link"].contains(type) }
 }

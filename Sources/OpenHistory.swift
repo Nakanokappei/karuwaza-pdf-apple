@@ -465,7 +465,7 @@ final class OpenHistory {
     func fileChangedLocation(from oldURL: URL?, to url: URL) {
         // Renamed in the Lounge while it was open, which its entry knows already.
         if let lastRename, lastRename.isOf(oldURL),
-           lastRename.to.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path { return }
+           lastRename.to.resolvedPath == url.resolvedPath { return }
         guard let known = files.firstIndex(where: { $0.path == oldURL?.path }),
               Self.resolve(files[known].bookmark)?.url.path == url.path else {
             fileOpened(url)
@@ -527,7 +527,7 @@ final class OpenHistory {
         let to: URL
 
         /// Whether it was the file at `url` that was renamed.
-        func isOf(_ url: URL?) -> Bool { from.resolvingSymlinksInPath().path == url?.resolvingSymlinksInPath().path }
+        func isOf(_ url: URL?) -> Bool { from.resolvedPath == url?.resolvedPath }
     }
 
     /// The last one, for the window that has the file open.
@@ -583,7 +583,7 @@ final class OpenHistory {
     /// A file is about to be opened from the Lounge: its window goes on from the page last read. A
     /// document opened in any other way starts at its first page.
     func goOnReading(_ file: OpenedFile, at url: URL) {
-        placesToGoOnFrom[url.resolvingSymlinksInPath().path] = file.lastPageIndex.map { Place(pageIndex: $0) }
+        placesToGoOnFrom[url.resolvedPath] = file.lastPageIndex.map { Place(pageIndex: $0) }
     }
 
     /// A place chosen among those where a text was found.
@@ -600,14 +600,14 @@ final class OpenHistory {
 
     /// A file is about to be opened from the Lounge at the page where a text was found.
     func startReading(_ url: URL, at place: Place) {
-        let path = url.resolvingSymlinksInPath().path
+        let path = url.resolvedPath
         placesToGoOnFrom[path] = place
         chosenPlace = ChosenPlace(path: path, place: place)
     }
 
     /// The place the window of a document goes on from, given out once.
     func takePlaceToGoOnFrom(of url: URL) -> Place? {
-        placesToGoOnFrom.removeValue(forKey: url.resolvingSymlinksInPath().path)
+        placesToGoOnFrom.removeValue(forKey: url.resolvedPath)
     }
 
     /// What was removed from the history at one time, kept so that it can be put back.
@@ -1071,8 +1071,8 @@ final class OpenHistory {
             // macOS marks a bookmark stale when its file moved. iOS does not, even when a renamed or
             // moved file, or the app's own container after a reinstall, is somewhere else now: the
             // place found is compared with the one written down too, links resolved on both sides.
-            let isElsewhere = place.url.resolvingSymlinksInPath().path
-                != URL(filePath: files[index].path).resolvingSymlinksInPath().path
+            let isElsewhere = place.url.resolvedPath
+                != URL(filePath: files[index].path).resolvedPath
             guard place.isStale || isElsewhere else { continue }
             // Only a stale bookmark needs making again; a fresh one finds the file as it is.
             if place.isStale {

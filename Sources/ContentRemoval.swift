@@ -103,7 +103,7 @@ struct ContentRemoval {
             }
             form["Fields"] = .array(staying)
         }
-        if let id = entry.reference { file[id] = form } else { file.catalog?["AcroForm"] = .dictionary(form) }
+        file.put(form, backAt: entry, orInCatalogAs: "AcroForm")
         return true
     }
 
@@ -152,7 +152,7 @@ struct ContentRemoval {
                 }
                 if staying.count < pairs.count * 2 { names[kind] = staying.isEmpty ? nil : .dictionary(["Names": .array(staying)]) }
             }
-            if let id = entry.reference { file[id] = names } else { file.catalog?["Names"] = .dictionary(names) }
+            file.put(names, backAt: entry, orInCatalogAs: "Names")
         }
         // Names of this kind were in the catalog before PDF 1.2.
         if let entry = file.catalog?["Dests"], var names = file.resolve(entry)?.dictionary {
@@ -161,7 +161,7 @@ struct ContentRemoval {
                 formerNames[Data("/\(key)".utf8)] = .some(former)
                 names[key] = nil
             }
-            if let id = entry.reference { file[id] = names } else { file.catalog?["Dests"] = .dictionary(names) }
+            file.put(names, backAt: entry, orInCatalogAs: "Dests")
         }
         return true
     }
@@ -459,7 +459,7 @@ struct ContentRemoval {
                 shared[category] = .dictionary(values.filter { !($0.value.reference.map(suspects.contains) ?? (written[category]?.contains($0.value) ?? false)) })
             }
             form["DR"] = .dictionary(shared)
-            if let id = entry.reference { file[id] = form } else { file.catalog?["AcroForm"] = .dictionary(form) }
+            file.put(form, backAt: entry, orInCatalogAs: "AcroForm")
         }
         return true
     }
@@ -554,5 +554,13 @@ private struct UsedResources {
                 }
             }
         }
+    }
+}
+
+private extension PDFObjects {
+    /// Writes a dictionary of the catalog back where it was read: into the object the entry refers to, which
+    /// others may refer to as well, or into the catalog itself.
+    mutating func put(_ dictionary: [String: PDFObject], backAt entry: PDFObject, orInCatalogAs key: String) {
+        if let id = entry.reference { self[id] = dictionary } else { catalog?[key] = .dictionary(dictionary) }
     }
 }

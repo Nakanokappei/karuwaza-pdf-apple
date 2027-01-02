@@ -580,7 +580,7 @@ struct LoungeView: View {
         #if os(iOS)
         // Before iOS 18 the document window is built differently, and no way into it was found.
         // The document under the sheet needs none.
-        let isShown = shownFileURL?.resolvingSymlinksInPath().path == url.resolvingSymlinksInPath().path
+        let isShown = shownFileURL?.resolvedPath == url.resolvedPath
         if #unavailable(iOS 18.0), !isShown {
             documentListFileName = file.name
             return nil

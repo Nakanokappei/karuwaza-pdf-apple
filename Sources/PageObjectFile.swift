@@ -65,13 +65,13 @@ enum PageObjectFile {
         let before = save.newReference(), after = save.newReference()
         guard save.set(before, to: PDFRawDictionary().written, stream: Data("q\n".utf8)),
               save.set(after, to: PDFRawDictionary().written, stream: Data(drawing.utf8)) else { return false }
-        page.set("Contents", to: array([before.written] + content + [after.written]))
-        page.set("Annots", to: array(others))
+        page.set("Contents", to: PDFScanner.array([before.written] + content + [after.written]))
+        page.set("Annots", to: PDFScanner.array(others))
 
         var kept = PDFRawDictionary(), piece = PDFRawDictionary()
         kept.set("Before", to: before.written)
         kept.set("After", to: after.written)
-        kept.set("Objects", to: array(objects.map(\.reference.written)))
+        kept.set("Objects", to: PDFScanner.array(objects.map(\.reference.written)))
         let now = AppendedSave.text(AppendedSave.date(.now))
         piece.set("LastModified", to: now)
         piece.set("Private", to: kept.written)
@@ -131,10 +131,6 @@ enum PageObjectFile {
         return object.stream != nil ? [contents] : PDFScanner.elements(of: object.value)
     }
 
-    private static func array(_ elements: [Data]) -> Data {
-        Data("[".utf8) + Data(elements.joined(separator: Data(" ".utf8))) + Data("]".utf8)
-    }
-
     // MARK: Opening
 
     /// The file as it is edited, with the page objects on their pages again. The same bytes when it has none,
@@ -175,10 +171,10 @@ enum PageObjectFile {
             resources.set("XObject", to: drawings.written)
             page.set("Resources", to: resources.written)
         }
-        page.set("Contents", to: array(content.compactMap { $0?.written }))
+        page.set("Contents", to: PDFScanner.array(content.compactMap { $0?.written }))
         // They lie on the page and under its annotations, as they did.
         let others = file.resolved(page["Annots"]).flatMap(PDFScanner.elements) ?? []
-        page.set("Annots", to: array(objects.compactMap { $0?.written } + others))
+        page.set("Annots", to: PDFScanner.array(objects.compactMap { $0?.written } + others))
         pieces.remove([pieceName])
         if pieces.entries.isEmpty { page.remove(["PieceInfo"]) } else { page.set("PieceInfo", to: pieces.written) }
         return save.set(reference, to: page.written)

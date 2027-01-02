@@ -69,8 +69,7 @@ private struct ToolGroupButton: View {
             Toggle(isOn: Binding(get: { model.pageObjectTool == shown }, set: { _ in pick(shown) })) {
                 Label(shown.title, systemImage: shown.systemImage).labelStyle(.iconOnly)
             }
-            .help(isUsable || !shown.needsEditing ? Text(shown.title)
-                  : Text(shown.title) + Text(verbatim: " — ") + Text("Available in Editing"))
+            .help(Text(shown.title).sayingItNeedsEditing(!isUsable && shown.needsEditing))
             .contextMenu { if hasMenu { items } }
             if hasMenu {
                 Menu { items } label: {
@@ -162,7 +161,7 @@ private struct PaintWell: View {
         .buttonStyle(.plain)
         .opacity(model.canEditDocument ? 1 : 0.4)
         .disabled(!model.canUse(.rectangle))
-        .help(model.canEditDocument ? Text(title) : Text(title) + Text(verbatim: " — ") + Text("Available in Editing"))
+        .help(Text(title).sayingItNeedsEditing(!model.canEditDocument))
         .accessibilityLabel(Text(title))
         .accessibilityValue(color.map { Text(verbatim: $0.hexadecimal) } ?? Text("No Color"))
         .popover(isPresented: $isOpen, arrowEdge: .trailing) { PaintChoice(model: model, paint: paint, title: title) }
@@ -248,6 +247,13 @@ private struct PaintChoice: View {
             guard let color = PageObjectColor(color), color != model.pageObjectStyle[paint] else { return }
             model.setColor(color, for: paint)
         }
+    }
+}
+
+private extension Text {
+    /// The help of a tool, which says why it cannot be used when that is for the mode.
+    func sayingItNeedsEditing(_ needsEditing: Bool) -> Text {
+        needsEditing ? self + Text(verbatim: " — ") + Text("Available in Editing") : self
     }
 }
 #endif

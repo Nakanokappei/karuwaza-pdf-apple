@@ -327,11 +327,7 @@ struct DockedToolbars: ViewModifier {
     private var dropMark: some View {
         if let dropEdge {
             let isHorizontal = dropEdge == .top || dropEdge == .bottom
-            Rectangle()
-                .fill(Color.accentColor.opacity(0.35))
-                .frame(width: isHorizontal ? nil : 40, height: isHorizontal ? 38 : nil)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            DropMark().frame(width: isHorizontal ? nil : 40, height: isHorizontal ? 38 : nil)
         }
     }
 }

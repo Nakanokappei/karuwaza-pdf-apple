@@ -46,9 +46,8 @@ struct Layer: Identifiable {
         return String(localized: "Annotation (\(annotation.type ?? ""))")
     }
 
-    /// Whether it is one of the annotations and objects that can be changed here. A form field belongs to its form,
-    /// and a link shows nothing by itself.
-    var isChangedHere: Bool { !["Widget", "Link"].contains(annotation.type) }
+    /// Whether it is one of the annotations and objects that can be changed here.
+    var isChangedHere: Bool { !annotation.isFieldOrLink }
 
     /// Whether it can be hidden on this screen: not what the file hides already, nor what shows nothing.
     var canBeHiddenHere: Bool { annotation.type != "Link" && !annotation.isHiddenInFile }
@@ -66,10 +65,9 @@ extension ViewerModel {
         guard let page = document.page(at: index) else { return [] }
         let comments = Dictionary(uniqueKeysWithValues: comments(onPage: index).map { ($0.id, $0) })
         // Besides the comments, which leave out the second part of what is made of two.
-        let others: Set<String> = ["Widget", "Link"]
         let items = page.annotations.compactMap { annotation in
             comments[ObjectIdentifier(annotation)]
-                ?? (annotation.isPageObject || others.contains(annotation.type ?? "") ? CommentItem(annotation: annotation, pageIndex: index) : nil)
+                ?? (annotation.isPageObject || annotation.isFieldOrLink ? CommentItem(annotation: annotation, pageIndex: index) : nil)
         }
         let layers = items.map { Layer($0, signedFieldNames: signedFieldNames) }
         return layers.filter(\.isObject) + layers.filter { !$0.isObject }
@@ -79,7 +77,7 @@ extension ViewerModel {
     /// one that is no annotation to change or is locked. One that is not seen has nothing to show.
     func canChooseLayer(_ layer: Layer) -> Bool {
         guard !isMarkingBlackOut, layer.annotation.shouldDisplay else { return false }
-        return ["Widget", "Link"].contains(layer.annotation.type) || layer.annotation.isLockedInFile || layer.annotation.isLockedHere || canChange(layer.annotation)
+        return layer.annotation.isFieldOrLink || layer.annotation.isLockedInFile || layer.annotation.isLockedHere || canChange(layer.annotation)
     }
 
     /// Brings a layer into view, and selects it with the tool it belongs to where it can be.

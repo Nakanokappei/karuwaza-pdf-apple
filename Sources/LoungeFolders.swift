@@ -581,15 +581,24 @@ private struct LoungeFolderLabel: View {
                     .truncationMode(.middle)
             }
             #endif
-            Image(systemName: isChosen ? "chevron.down" : "chevron.forward")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                // Both are as wide as the wider one, or the path would move when a folder is chosen.
-                .frame(minWidth: 14)
-                .accessibilityHidden(true)
+            FoldingChevron(isOpen: isChosen)
         }
         .padding(.vertical, 4)
         // The empty space between the two belongs to the button as well.
         .contentShape(Rectangle())
+    }
+}
+
+/// Shows at the end of a row whether what belongs to it is open below.
+struct FoldingChevron: View {
+    let isOpen: Bool
+
+    var body: some View {
+        Image(systemName: isOpen ? "chevron.down" : "chevron.forward")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            // Both are as wide as the wider one, or what is beside it would move when the row is opened.
+            .frame(minWidth: 14)
+            .accessibilityHidden(true)
     }
 }

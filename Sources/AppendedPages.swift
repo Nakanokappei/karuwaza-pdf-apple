@@ -108,7 +108,7 @@ enum AppendedPages {
 
         init?(of file: PDFStructure) {
             self.file = file
-            guard let first = file.trailer.reference("Root").flatMap(file.dictionary)?.reference("Pages"),
+            guard let first = file.catalog?.reference("Pages"),
                   file.pages() != nil else { return nil }
             root = Node(first)
             // Every node leads to its children once, which `pages()` has made sure of.
@@ -172,7 +172,7 @@ enum AppendedPages {
                 let children = node.children?.map(\.reference) ?? []
                 guard children != oldChildren || node.pageCount != oldCount else { continue }
                 guard var dictionary = save.dictionary(of: node.reference) else { return false }
-                dictionary.set("Kids", to: Data("[".utf8) + Data(children.map(\.written).joined(separator: Data(" ".utf8))) + Data("]".utf8))
+                dictionary.set("Kids", to: PDFScanner.array(children.map(\.written)))
                 dictionary.set("Count", to: Data("\(node.pageCount)".utf8))
                 guard save.set(node.reference, to: dictionary.written) else { return false }
             }
@@ -212,7 +212,7 @@ enum AppendedPages {
 
         /// Nil when the labels cannot be read. A file without any has no runs.
         init?(of file: PDFStructure) {
-            guard let catalog = file.trailer.reference("Root").flatMap(file.dictionary) else { return nil }
+            guard let catalog = file.catalog else { return nil }
             guard let labels = catalog["PageLabels"] else { return }
             // The runs may be spread over a tree.
             var pending = [labels], visited: Set<PDFStructure.Reference> = []

@@ -89,7 +89,7 @@ struct PDFEncryption {
             dictionary.set(name, to: Data(value.utf8))
         }
         for (name, bytes) in [("U", user.proof), ("UE", user.key), ("O", permitted.proof), ("OE", permitted.key), ("Perms", checked)] {
-            dictionary.set(name, to: Data("<\(bytes.map(PDFScanner.hexadecimal).joined())>".utf8))
+            dictionary.set(name, to: PDFScanner.hexadecimalString(bytes))
         }
         // Read back the way any file is, which also finds out whether both passwords open it.
         guard let encryption = PDFEncryption(dictionary: dictionary, identifier: Data(), password: openPassword), encryption.key == key,

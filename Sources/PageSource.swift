@@ -42,7 +42,7 @@ final class PageSourceFile {
 
     /// The place a name stands for, as a link may give it, as it is written in the file.
     func place(named name: Data) -> Data? {
-        guard let structure, let catalog = structure.trailer.reference("Root").flatMap(structure.dictionary) else { return nil }
+        guard let structure, let catalog = structure.catalog else { return nil }
         /// A place may be alone or in a dictionary.
         func place(_ value: Data?) -> Data? {
             guard let value = structure.resolved(value) else { return nil }
@@ -63,8 +63,7 @@ final class PageSourceFile {
             pending += structure.resolved(node["Kids"]).flatMap(PDFScanner.elements) ?? []
             let pairs = structure.resolved(node["Names"]).flatMap(PDFScanner.elements) ?? []
             for index in stride(from: 0, to: pairs.count - 1, by: 2) {
-                var scanner = PDFScanner(structure.resolved(pairs[index]) ?? Data(), at: 0)
-                if scanner.string() == text { return place(pairs[index + 1]) }
+                if structure.resolved(pairs[index]).flatMap(PDFScanner.string) == text { return place(pairs[index + 1]) }
             }
         }
         return nil

@@ -158,7 +158,7 @@ struct InsertedPage {
             var forms = copiers.forms
             guard let references = copiers.withCopier(for: file, { copyAnnotations(from: file, onto: reference, with: &$0, forms: &forms, to: &save) }) else { return false }
             copiers.forms = forms
-            result.set("Annots", to: Data("[".utf8) + Data(references.map(\.written).joined(separator: Data(" ".utf8))) + Data("]".utf8))
+            result.set("Annots", to: PDFScanner.array(references.map(\.written)))
         }
         return save.set(reference, to: result.written)
     }
@@ -171,7 +171,7 @@ struct InsertedPage {
             let value = ["MediaBox", "CropBox"].contains(key) ? source.flatMap { file?.entry(key, of: $0) } : source?[key]
             guard let numbers = file?.resolved(value).flatMap(PDFScanner.elements)?.compactMap({ file?.resolved($0) }), numbers.count == 4,
                   numbers.allSatisfy({ Double(String(decoding: $0, as: UTF8.self)) != nil }) else { continue }
-            result.set(key, to: Data("[".utf8) + Data(numbers.joined(separator: Data(" ".utf8))) + Data("]".utf8))
+            result.set(key, to: PDFScanner.array(numbers))
         }
         if result["MediaBox"] == nil {
             for (key, box) in [("MediaBox", PDFDisplayBox.mediaBox), ("CropBox", .cropBox)] {
@@ -275,11 +275,10 @@ extension InsertedPage.Copiers {
         for taken in forms {
             for group in taken.groups.values {
                 var dictionary = group.dictionary
-                dictionary.set("Kids", to: Data("[".utf8) + Data(group.kids.joined(separator: Data(" ".utf8))) + Data("]".utf8))
+                dictionary.set("Kids", to: PDFScanner.array(group.kids))
                 guard save.set(group.copy, to: dictionary.written) else { return false }
             }
-            let catalog = taken.file.structure.flatMap { file in file.trailer.reference("Root").flatMap(file.dictionary) }
-            let source = taken.file.structure?.resolved(catalog?["AcroForm"]).flatMap(PDFRawDictionary.init)
+            let source = taken.file.structure?.resolved(taken.file.structure?.catalog?["AcroForm"]).flatMap(PDFRawDictionary.init)
             for field in taken.fields {
                 guard var dictionary = save.dictionary(of: field) else { return false }
                 // What its own form said for all fields, it says itself.
@@ -308,7 +307,7 @@ extension InsertedPage.Copiers {
             resources.set("Font", to: fonts.written)
             form.set("DR", to: resources.written)
         }
-        form.set("Fields", to: Data("[".utf8) + Data(fields.joined(separator: Data(" ".utf8))) + Data("]".utf8))
+        form.set("Fields", to: PDFScanner.array(fields))
         catalog.set("AcroForm", to: place.written)
         return save.set(place, to: form.written) && save.set(root, to: catalog.written)
     }

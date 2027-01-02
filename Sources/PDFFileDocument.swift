@@ -265,6 +265,10 @@ extension URL {
         return values?.ubiquitousItemDownloadingStatus == .notDownloaded
     }
 
+    /// The path to compare with that of another file: iOS gives the path of the same file both with and without
+    /// "/private" in front.
+    var resolvedPath: String { resolvingSymlinksInPath().path }
+
     /// Whether both lead to one file that is there, also where the names differ only in case.
     func isSameFile(as other: URL) -> Bool {
         func identifier(_ url: URL) -> (any NSObjectProtocol)? {

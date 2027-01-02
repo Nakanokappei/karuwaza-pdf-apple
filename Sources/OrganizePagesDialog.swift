@@ -204,17 +204,7 @@ struct OrganizePagesDialog: View {
 
     // MARK: What becomes of the pages
 
-    private var footer: some View {
-        // On an iPhone the buttons do not fit beside one another in every language.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                Spacer(minLength: 0)
-                doneButtons
-            }
-            VStack(spacing: 10) { doneButtons }
-        }
-        .padding(12)
-    }
+    private var footer: some View { FilesDialogFooter { doneButtons } }
 
     @ViewBuilder
     private var doneButtons: some View {
@@ -332,8 +322,7 @@ enum OrganizePagesWindow {
                                mayClose: { mayClose($0, session) }) { close in
             OrganizePagesDialog(session: session, openDocuments: OpenDocumentChoice.all) { savedURL in
                 close()
-                // A window that has the file open goes on showing what it showed.
-                if NSDocumentController.shared.document(for: savedURL) == nil { MacAppDelegate.openDocument(at: savedURL) }
+                FilesDialogWindow.openSavedFile(at: savedURL)
             }
         }
         return session

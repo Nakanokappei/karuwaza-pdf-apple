@@ -73,7 +73,7 @@ enum DocumentWindowSwitch {
     /// already (iPad). Says so when it could not.
     static func open(_ url: URL, in documentScreen: UIDocumentViewController) async {
         // The document that is open already stays as it is, with its page and its undo steps.
-        if isSameFile(documentScreen.document?.fileURL, url) { return }
+        if documentScreen.document?.fileURL.resolvedPath == url.resolvedPath { return }
         // Two windows on one file would each write over what the other saved.
         if let otherWindow = sceneShowing(url) {
             UIApplication.shared.requestSceneSessionActivation(otherWindow.session, userActivity: nil, options: nil)
@@ -193,12 +193,7 @@ enum DocumentWindowSwitch {
     private static func sceneShowing(_ url: URL) -> UIWindowScene? {
         UIApplication.shared.connectedScenes.lazy
             .compactMap { $0 as? UIWindowScene }
-            .first { isSameFile(documentScreen(in: $0)?.document?.fileURL, url) }
-    }
-
-    /// iOS gives the same file's path both with and without "/private" in front.
-    private static func isSameFile(_ one: URL?, _ other: URL) -> Bool {
-        one?.resolvingSymlinksInPath().path == other.resolvingSymlinksInPath().path
+            .first { documentScreen(in: $0)?.document?.fileURL.resolvedPath == url.resolvedPath }
     }
 
     /// Finds the screen that shows the document list or the open document.

@@ -254,16 +254,7 @@ struct CompressPDFDialog: View {
 
     // MARK: What becomes of the files
 
-    private var footer: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) {
-                Spacer(minLength: 0)
-                buttons
-            }
-            VStack(spacing: 10) { buttons }
-        }
-        .padding(12)
-    }
+    private var footer: some View { FilesDialogFooter { buttons } }
 
     /// The next step stands out: first compressing, then saving.
     @ViewBuilder
@@ -363,8 +354,7 @@ struct CompressPDFButton: View {
         FilesDialogWindow.show(String(localized: "Compress PDF")) { close in
             CompressPDFDialog(session: session, openDocuments: OpenDocumentChoice.all) { savedURL in
                 close()
-                // A window that has the file open goes on showing what it showed.
-                if let savedURL, NSDocumentController.shared.document(for: savedURL) == nil { MacAppDelegate.openDocument(at: savedURL) }
+                if let savedURL { FilesDialogWindow.openSavedFile(at: savedURL) }
             }
             // Only once it is there: a protected document is refused, and an alert that is up from the start is not shown.
             .task { if session.sources.isEmpty { model.flatMap(OpenDocumentChoice.of)?.choose { session.add(SourceFile($0)) } } }
