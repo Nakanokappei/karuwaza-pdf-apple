@@ -67,7 +67,7 @@ extension ViewerModel {
     /// saved with the file. Nothing happens when nothing was changed.
     func setDocumentInfo(_ info: DocumentInfo) {
         let previous = documentInfo
-        guard !isLocked, modePermitsEditingDocument(), info != previous else { return }
+        guard !isLocked, permitsEditingDocument, info != previous else { return }
         document.documentAttributes = info.applied(to: document.documentAttributes ?? [:])
         // Undo writes the previous fields back, and its own undo (Redo) writes these again.
         registerUndo(actionName: String(localized: "Document Info"), isAddedToFile: true) {
@@ -124,6 +124,7 @@ struct DocumentInfoSheet: View {
                         editableRow("Subject", $info.subject)
                         editableRow("Keywords", $info.keywords, prompt: "Separated by commas")
                     }
+                    .disabled(!model.canEditDocument)
                     Section {
                         readOnlyRow("Creator", model.documentAttributeText(.creatorAttribute))
                         readOnlyRow("Producer", model.documentAttributeText(.producerAttribute))

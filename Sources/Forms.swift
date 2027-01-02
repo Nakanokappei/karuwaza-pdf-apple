@@ -43,7 +43,6 @@ extension ViewerModel {
 
     /// Empties every field the person can fill and turns its check boxes and radio buttons off.
     func clearForm() {
-        // Filling in the form, and so clearing it, is Viewing's (DocumentMode.swift).
         guard canFillForms else { return }
         let widgets = fillableWidgets()
         guard !widgets.isEmpty else { return }

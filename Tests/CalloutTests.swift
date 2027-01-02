@@ -13,7 +13,6 @@ final class CalloutTests: XCTestCase {
 
     private func open(_ data: Data? = nil) throws -> (ViewerModel, UndoManager, PDFFileDocument) {
         let opened = try Fixtures.open(try data ?? XCTUnwrap(Fixtures.document(pages: [{ _ in }], mediaBox: a4).dataRepresentation()))
-        opened.0.documentMode = .reviewing
         return opened
     }
 
@@ -79,9 +78,8 @@ final class CalloutTests: XCTestCase {
         }
     }
 
-    private func viewModel(_ mode: DocumentMode = .reviewing) throws -> (ViewerModel, UndoManager, PDFPage, PDFView, PDFFileDocument) {
+    private func viewModel() throws -> (ViewerModel, UndoManager, PDFPage, PDFView, PDFFileDocument) {
         let (model, undoManager, file) = try open()
-        model.documentMode = mode
         let view = PDFView(frame: CGRect(x: 0, y: 0, width: 600, height: 850))
         view.document = file.pdf
         view.layoutDocumentView()
@@ -196,25 +194,16 @@ final class CalloutTests: XCTestCase {
         _ = try callout(on: page)
     }
 
-    /// Viewing neither places nor changes one, Reviewing and Editing do, and a file that forbids
-    /// comments says why, as for the sticky notes.
-    func testCalloutIsForReviewingAndEditing() throws {
+    /// A file that forbids comments says why none is placed, as for the other sticky notes.
+    func testCalloutIsRefusedByThePermissions() throws {
         XCTAssertEqual(AnnotationTool.callout.category, .stickyNotes)
         let start = CGPoint(x: 200, y: 300), end = CGPoint(x: 300, y: 400)
-        for mode in [DocumentMode.reviewing, .editing] {
-            let (model, undoManager, file) = try open()
-            let page = try XCTUnwrap(file.pdf.page(at: 0))
-            model.documentMode = mode
-            try place(from: start, to: end, on: page, model, undoManager)
-            XCTAssertTrue(model.canChange(try callout(on: page).annotation))
-            model.documentMode = .viewing
-            XCTAssertFalse(model.canChange(try callout(on: page).annotation))
-            model.placeStickyNote(.callout, on: page, from: start, to: end)
-            XCTAssertEqual(page.annotations.count, 1)
-            XCTAssertNil(model.editingComment)
-        }
+        let (model, undoManager, file) = try open()
+        let page = try XCTUnwrap(file.pdf.page(at: 0))
+        try place(from: start, to: end, on: page, model, undoManager)
+        XCTAssertTrue(model.canChange(try callout(on: page).annotation))
         let restricted = Fixtures.restrictedLikeTheTaxForm(Fixtures.document(pages: [{ _ in }], mediaBox: a4))
-        let (refused, _) = Fixtures.model(for: restricted, mode: .reviewing)
+        let (refused, _) = Fixtures.model(for: restricted)
         refused.placeStickyNote(.callout, on: try XCTUnwrap(restricted.page(at: 0)), from: start, to: end)
         XCTAssertNotNil(refused.editFailure)
         XCTAssertNil(refused.editingComment)
@@ -267,7 +256,7 @@ final class CalloutTests: XCTestCase {
     /// With Select Annotation the outline is the sheet's; a drag moves the sheet by as much, stops at
     /// the page's edge, and a corner resizes it. The empty part of the bounds is no callout.
     func testDragMovesAndResizesTheSheetOnly() throws {
-        let (model, undoManager, page, _, _) = try viewModel(.editing)
+        let (model, undoManager, page, _, _) = try viewModel()
         let tip = CGPoint(x: 150, y: 250)
         try place("引く", from: tip, to: CGPoint(x: 350, y: 550), on: page, model, undoManager)
         let placed = try callout(on: page)

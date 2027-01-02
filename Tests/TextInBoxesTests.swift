@@ -177,7 +177,7 @@ final class TextInBoxesTests: XCTestCase {
         let document = Fixtures.document(pages: [{ _ in }])
         let page = try firstPage(document)
         page.setBounds(CGRect(x: 20, y: 20, width: 200, height: 100), for: .cropBox)
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         fill("国国", 2, in: CGRect(x: 150, y: 90, width: 140, height: 100), on: page, model, undoManager)
         XCTAssertEqual(try placedText(on: page).annotation.bounds, CGRect(x: 150, y: 90, width: 70, height: 30))
     }

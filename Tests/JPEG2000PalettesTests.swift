@@ -121,7 +121,6 @@ final class JPEG2000PalettesTests: XCTestCase {
         let (model, undoManager, file) = try Fixtures.open(contents)
         try assertIsRed(model.document)
         XCTAssertEqual(try file.savedData(keepingFile: false), contents)
-        model.documentMode = .editing
         var info = model.documentInfo
         info.title = "After"
         Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
@@ -218,7 +217,6 @@ final class JPEG2000PalettesTests: XCTestCase {
         try contents.write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         let (model, undoManager, _) = try Fixtures.open(PDFFileDocument.emptyPDFData)
-        model.documentMode = .editing
         Fixtures.asOneStep(undoManager) { model.insertPages(from: [url]) }
         Fixtures.asOneStep(undoManager) { model.insertPages(fromFileContents: [(name: "a.pdf", data: contents)], inGap: 1) }
         XCTAssertEqual(model.document.pageCount, 2)
@@ -247,10 +245,11 @@ final class JPEG2000PalettesTests: XCTestCase {
 
         let (model, undoManager, file) = try Fixtures.open(contents)
         XCTAssertEqual(try file.savedData(keepingFile: false), contents)
-        model.documentMode = .editing
+        // Its permissions allow nobody this without their password, which is not known, so the model is gone around.
         var info = model.documentInfo
         info.title += " (After)"
-        Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
+        file.pdf.documentAttributes = info.applied(to: file.pdf.documentAttributes ?? [:])
+        Fixtures.asOneStep(undoManager) { model.registerUndo(actionName: "Document Info", isAddedToFile: true) { _ in } }
         let saved = try file.savedData(keepingFile: false)
         XCTAssertGreaterThan(saved.count, contents.count)
         XCTAssertTrue(saved.starts(with: contents))

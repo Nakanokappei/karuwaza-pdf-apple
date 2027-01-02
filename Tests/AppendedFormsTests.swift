@@ -115,7 +115,6 @@ final class AppendedFormsTests: XCTestCase {
 
     func testFieldsAreFilledInWithOtherChanges() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         let square = PDFAnnotation(bounds: CGRect(x: 300, y: 200, width: 40, height: 40), forType: .square, withProperties: nil)
         Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: square, page: page)]), actionName: "Add") }
@@ -133,10 +132,9 @@ final class AppendedFormsTests: XCTestCase {
         XCTAssertEqual(name, "(Name)")
     }
 
-    /// Filling in and drawing on the page go together in Viewing.
+    /// Filling in and drawing on the page go together.
     func testFieldsOfAPageDrawnAgainAreFilledIn() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         fillIn(try fields(of: file.pdf))
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         let redrawn = try XCTUnwrap(PageRedraw.redraw(PageRedraw.sources(for: [page], in: file.pdf)) { $1.fill(CGRect(x: 400, y: 120, width: 30, height: 30)) })
@@ -167,7 +165,6 @@ final class AppendedFormsTests: XCTestCase {
         let secret = Self.objects().map { $0.replacingOccurrences(of: "(old)", with: "(secret)") }
         let contents = Fixtures.handWrittenPDF(objects: secret)
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .viewing
         Fixtures.asOneStep(undoManager) { model.clearForm() }
         XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
@@ -183,7 +180,6 @@ final class AppendedFormsTests: XCTestCase {
     func testAnXFAFormIsNotAddedTo() throws {
         let contents = Fixtures.handWrittenPDF(objects: Self.objects(form: "/XFA (<xdp/>)"))
         let (model, _, file) = try Fixtures.open(contents)
-        model.documentMode = .viewing
         try fields(of: file.pdf)[0].widgetStringValue = "typed"
         XCTAssertTrue(file.isOnlyWrittenAnew)
         let data = try saved(file)
@@ -194,7 +190,6 @@ final class AppendedFormsTests: XCTestCase {
     func testEmptyFieldsAreFilledIn() throws {
         let contents = Fixtures.handWrittenPDF(objects: Self.objects().map { $0.replacingOccurrences(of: "/V (old) /RV (<p>old</p>)", with: "") })
         let (model, _, file) = try Fixtures.open(contents)
-        model.documentMode = .viewing
         try fields(of: file.pdf)[0].widgetStringValue = "typed (one)"
         XCTAssertFalse(file.isOnlyWrittenAnew)
         let data = try saved(file)

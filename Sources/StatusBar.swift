@@ -7,9 +7,8 @@ import SwiftUI
 /// On the left, from the abstract to the concrete to the detail: what the document is (its
 /// protection and permissions, its form or digital signature), the size of the page shown, and
 /// then where the pages are: Previous Page, the page number field and Next Page. On the right,
-/// how they are shown and what may be done to them: Focus, the mode (Viewing, Reviewing, Editing),
-/// Page Display, then Zoom Out, the zoom slider, Zoom In and the zoom in percent, which takes a
-/// typed zoom.
+/// how they are shown: Focus, Page Display, then Zoom Out, the zoom slider, Zoom In and the
+/// zoom in percent, which takes a typed zoom.
 struct StatusBar<PageNumber: View>: View {
     let model: ViewerModel
     /// The page number field, whose typing the document's view holds.
@@ -35,8 +34,6 @@ struct StatusBar<PageNumber: View>: View {
             .disabled(!hasPages)
             Spacer(minLength: 8)
             FocusButton(model: model)
-            DocumentModeMenu(model: model)
-                .disabled(model.isLocked)
             Group {
                 PageDisplayMenu(model: model)
                 ZoomControls(model: model)
@@ -58,34 +55,6 @@ struct StatusBar<PageNumber: View>: View {
         .padding(.horizontal, 8)
         .background(.bar)
         #endif
-    }
-}
-
-/// The mode (Viewing, Reviewing, Editing) as a menu showing the mode's icon and name, as Word's.
-private struct DocumentModeMenu: View {
-    let model: ViewerModel
-
-    var body: some View {
-        Menu {
-            DocumentModeOptions(model: model)
-        } label: {
-            #if os(macOS)
-            ToolbarMenuLabel(title: String.LocalizationValue(model.documentMode.rawValue),
-                             systemImage: model.documentMode.systemImage)
-                .labelStyle(.titleAndIcon)
-            #else
-            Label(model.documentMode.title, systemImage: model.documentMode.systemImage)
-                .labelStyle(.titleAndIcon)
-                .touchTarget()
-            #endif
-        }
-        #if os(macOS)
-        .menuIndicator(.visible)
-        .fixedSize()
-        #endif
-        .help(Text("Mode"))
-        .accessibilityLabel(Text("Mode"))
-        .accessibilityValue(Text(model.documentMode.title))
     }
 }
 

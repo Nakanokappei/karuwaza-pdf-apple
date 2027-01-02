@@ -344,7 +344,7 @@ final class SealTests: XCTestCase {
             context.setFillColor(CGColor(gray: 0, alpha: 1))
             context.fill(CGRect(x: 0, y: 0, width: 150, height: 200))
         }])
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let page = try XCTUnwrap(document.page(at: 0))
         let picture = try XCTUnwrap(FillInPicture.seal(made("■", ink: .vermilion)))
         Fixtures.asOneStep(undoManager) { model.placePicture(picture, on: page, centeredAt: CGPoint(x: 150, y: 100)) }
@@ -361,7 +361,7 @@ final class SealTests: XCTestCase {
     func testPlacedSealCanBeChangedAfterReopening() throws {
         let document = Fixtures.document(pages: [{ _ in }])
         let picture = try XCTUnwrap(FillInPicture.seal(made("印")))
-        let (first, undoFirst) = Fixtures.model(for: document, mode: .viewing)
+        let (first, undoFirst) = Fixtures.model(for: document)
         Fixtures.asOneStep(undoFirst) { first.placePicture(picture, on: document.page(at: 0)!, centeredAt: CGPoint(x: 100, y: 100)) }
         let (model, undoManager, file) = try Fixtures.open(try XCTUnwrap(document.dataRepresentation()))
         let page = try XCTUnwrap(file.pdf.page(at: 0))

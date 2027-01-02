@@ -73,7 +73,7 @@ extension ViewerModel {
         return layers.filter(\.isObject) + layers.filter { !$0.isObject }
     }
 
-    /// Whether a click on a layer does something: selects it, where the mode lets it be changed, or goes to
+    /// Whether a click on a layer does something: selects it, where it can be changed, or goes to
     /// one that is no annotation to change or is locked. One that is not seen has nothing to show.
     func canChooseLayer(_ layer: Layer) -> Bool {
         guard !isMarkingBlackOut, layer.annotation.shouldDisplay else { return false }
@@ -148,10 +148,10 @@ extension ViewerModel {
     }
 
     /// The places a layer can be moved to among the other layers around it, counted from the lowest, and the
-    /// one it has. Nil when it stays where it is: what the mode or the file does not let be changed, form
+    /// one it has. Nil when it stays where it is: what cannot be changed, form
     /// fields and links, and an annotation that lies under a form field (`StackingOrder`).
     func placesForLayer(_ layer: Layer) -> (now: Int, allowed: ClosedRange<Int>)? {
-        guard canAnnotate, canChange(layer.annotation), layer.isChangedHere else { return nil }
+        guard canChange(layer.annotation), layer.isChangedHere else { return nil }
         let around = layersAround(layer)
         guard let now = around.firstIndex(where: { $0.id == layer.id }) else { return nil }
         let lowest = (around.lastIndex { $0.annotation.type == "Widget" } ?? -1) + 1

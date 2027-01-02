@@ -57,10 +57,8 @@ final class PagesTakenOutTests: XCTestCase {
     func testEditsAndProtectedFilesAreInTheExtractedPages() throws {
         let password = UUID().uuidString
         let (source, steps, sourceFile) = try Fixtures.open(Self.form)
-        source.documentMode = .editing
         Fixtures.asOneStep(steps) { source.setPasswordProtection(.protected(PasswordSettings(openPassword: password))) }
         let (model, undoManager, file) = try Fixtures.open(try sourceFile.savedData(keepingFile: false))
-        model.documentMode = .editing
         XCTAssertTrue(model.unlock(password: password))
         Fixtures.asOneStep(undoManager) { model.apply(.rotate(pageIndices: [0], degrees: 90), actionName: "Rotate") }
         try XCTUnwrap(file.pdf.page(at: 0)?.annotations.last).widgetStringValue = "Typed"
@@ -85,7 +83,6 @@ final class PagesTakenOutTests: XCTestCase {
 
     func testFormsAreCombinedWithTheirGroupsAndValues() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.form)
-        model.documentMode = .editing
         for _ in 0..<2 {
             let other = try XCTUnwrap(PDFDocument(contents: Self.form))
             Fixtures.asOneStep(undoManager) { model.apply(.insert(pages: other.pageCopies, at: [1]), actionName: "Insert") }
@@ -130,7 +127,6 @@ final class PagesTakenOutTests: XCTestCase {
 
     func testAnEditedOpenDocumentIsCombinedAsItIsNow() throws {
         let (model, undoManager, _) = try Fixtures.open(RemovedContentFixture.contents)
-        model.documentMode = .editing
         Fixtures.asOneStep(undoManager) { model.apply(.remove(pageIndices: [0]), actionName: "Delete") }
         let session = OrganizePagesSession()
         session.add(OpenDocument(model: model, name: "a"))

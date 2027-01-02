@@ -440,7 +440,7 @@ private struct Thumbnail: View {
                 picture
                     .frame(width: layout.pageWidth, height: layout.pageHeight)
                     .overlay(alignment: .trailing) {
-                        // Its tools all change the page, which is Editing's.
+                        // Its tools all change the page.
                         if hoveredPageIndex == pageIndex && !isPicking && model.canEditDocument {
                             PageHoverToolbar(model: model, pageIndex: pageIndex,
                                              roomBeside: layout.roomBesidePage, pageHeight: layout.pageHeight)
@@ -549,7 +549,7 @@ private struct PageDrag {
     static var current: PageDrag?
 }
 
-/// Lets a page be dragged, in Editing only. Dragging one of the picked pages takes all of them
+/// Lets a page be dragged where the pages can be changed. Dragging one of the picked pages takes all of them
 /// along, as in the Finder.
 private struct PageDragSource: ViewModifier {
     let model: ViewerModel

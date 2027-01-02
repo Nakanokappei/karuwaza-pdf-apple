@@ -13,7 +13,6 @@ final class ArrowStickyNoteTests: XCTestCase {
 
     private func open(_ data: Data? = nil) throws -> (ViewerModel, UndoManager, PDFFileDocument) {
         let opened = try Fixtures.open(try data ?? XCTUnwrap(Fixtures.document(pages: [{ _ in }], mediaBox: a4).dataRepresentation()))
-        opened.0.documentMode = .reviewing
         return opened
     }
 
@@ -142,18 +141,10 @@ final class ArrowStickyNoteTests: XCTestCase {
         _ = try arrow(on: page)
     }
 
-    /// Viewing neither places nor changes one, and a file that forbids comments says why.
-    func testArrowIsForReviewingAndEditing() throws {
-        let (model, undoManager, file) = try open()
-        let page = try XCTUnwrap(file.pdf.page(at: 0))
-        try place(at: CGPoint(x: 200, y: 300), on: page, model, undoManager)
-        model.documentMode = .viewing
-        XCTAssertFalse(model.canChange(try arrow(on: page).annotation))
-        model.placeStickyNote(.arrowStickyNote, on: page, from: CGPoint(x: 200, y: 500), to: CGPoint(x: 200, y: 500))
-        XCTAssertEqual(page.annotations.count, 1)
-
+    /// A file that forbids comments says why none is placed.
+    func testArrowIsRefusedByThePermissions() throws {
         let restricted = Fixtures.restrictedLikeTheTaxForm(Fixtures.document(pages: [{ _ in }], mediaBox: a4))
-        let (refused, _) = Fixtures.model(for: restricted, mode: .reviewing)
+        let (refused, _) = Fixtures.model(for: restricted)
         refused.placeStickyNote(.arrowStickyNote, on: try XCTUnwrap(restricted.page(at: 0)), from: CGPoint(x: 200, y: 300), to: CGPoint(x: 200, y: 300))
         XCTAssertNotNil(refused.editFailure)
         XCTAssertNil(refused.editingComment)
@@ -345,8 +336,8 @@ final class ArrowStickyNoteTests: XCTestCase {
 
     // MARK: - From the tab to the arrow
 
-    /// Pressing the tab goes to the arrow, on the page view and from the comment list, also in
-    /// Viewing; a tool that is picked keeps its presses.
+    /// Pressing the tab goes to the arrow, on the page view and from the comment list;
+    /// a tool that is picked keeps its presses.
     func testTabGoesToItsArrow() throws {
         let (model, undoManager, file) = try open(try XCTUnwrap(
             Fixtures.document(pages: Array(repeating: { _ in }, count: 3), mediaBox: a4).dataRepresentation()))
@@ -361,27 +352,23 @@ final class ArrowStickyNoteTests: XCTestCase {
         let (arrow, tab) = try pair(on: page)
         // Far from its arrow, so that both are never in sight.
         Fixtures.asOneStep(undoManager) { model.setBounds(tab.annotation.bounds.offsetBy(dx: 0, dy: 600), of: tab.annotation) }
-        for mode in [DocumentMode.reviewing, .viewing] {
-            model.documentMode = mode
-            model.annotationTool = .selectText
-            for useList in [false, true] {
-                model.go(view, toShow: tab.annotation.bounds, on: page)
-                let point = view.convert(CGPoint(x: tab.annotation.bounds.midX, y: tab.annotation.bounds.midY), from: page)
-                XCTAssertFalse(model.isInView(try XCTUnwrap(model.viewRect(of: arrow.annotation.bounds, on: page))))
-                XCTAssertTrue(model.pressableTab(at: point, in: view) === tab.annotation, mode.rawValue)
-                if useList {
-                    model.go(to: try XCTUnwrap(model.comments.first))
-                } else {
-                    model.goToArrow(ofTab: tab.annotation)
-                    XCTAssertTrue(model.arrowGoneTo?.annotation === arrow.annotation)
-                }
-                XCTAssertTrue(view.bounds.contains(try XCTUnwrap(model.viewRect(of: arrow.annotation.bounds, on: page))),
-                              "\(mode) list \(useList)")
-                let tip = view.convert(CGPoint(x: arrow.annotation.bounds.midX, y: arrow.annotation.bounds.midY), from: page)
-                XCTAssertNil(model.pressableTab(at: tip, in: view), "the arrow itself is no button")
+        model.annotationTool = .selectText
+        for useList in [false, true] {
+            model.go(view, toShow: tab.annotation.bounds, on: page)
+            let point = view.convert(CGPoint(x: tab.annotation.bounds.midX, y: tab.annotation.bounds.midY), from: page)
+            XCTAssertFalse(model.isInView(try XCTUnwrap(model.viewRect(of: arrow.annotation.bounds, on: page))))
+            XCTAssertTrue(model.pressableTab(at: point, in: view) === tab.annotation)
+            if useList {
+                model.go(to: try XCTUnwrap(model.comments.first))
+            } else {
+                model.goToArrow(ofTab: tab.annotation)
+                XCTAssertTrue(model.arrowGoneTo?.annotation === arrow.annotation)
             }
+            XCTAssertTrue(view.bounds.contains(try XCTUnwrap(model.viewRect(of: arrow.annotation.bounds, on: page))),
+                          "list \(useList)")
+            let tip = view.convert(CGPoint(x: arrow.annotation.bounds.midX, y: arrow.annotation.bounds.midY), from: page)
+            XCTAssertNil(model.pressableTab(at: tip, in: view), "the arrow itself is no button")
         }
-        model.documentMode = .reviewing
         model.annotationTool = .selectAnnotation
         model.go(view, toShow: tab.annotation.bounds, on: page)
         let point = view.convert(CGPoint(x: tab.annotation.bounds.midX, y: tab.annotation.bounds.midY), from: page)

@@ -29,7 +29,6 @@ final class AppendedSaveTests: XCTestCase {
     func testDocumentInfoIsAddedAfterTheBytesAsRead() throws {
         for (name, contents) in fixtures {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .editing
             var info = model.documentInfo
             info.title = "請求書 (2026) \\"
             info.author = "作者"
@@ -61,7 +60,6 @@ final class AppendedSaveTests: XCTestCase {
     func testAnEmptiedFieldIsGoneFromTheFile() throws {
         for (name, contents) in fixtures {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .editing
             var info = model.documentInfo
             info.title = "Other"
             info.author = " "
@@ -98,7 +96,6 @@ final class AppendedSaveTests: XCTestCase {
             let unchanged = try saved(file)
             XCTAssertEqual(unchanged, contents, kind)
 
-            model.documentMode = .editing
             var info = model.documentInfo
             XCTAssertEqual(info.title, "Before", kind)
             info.title = "Secret title"
@@ -135,9 +132,8 @@ final class AppendedSaveTests: XCTestCase {
     func testAddingKeepsTheProtection() throws {
         let contents = EncryptedFixture.restricted.contents
         let (model, undoManager, file) = try Fixtures.open(contents)
-        XCTAssertFalse(model.permits(.editing))
+        XCTAssertFalse(model.canEditDocument)
         XCTAssertTrue(model.unlockPermissions(password: EncryptedFixture.permissionsPassword))
-        model.choose(.editing)
         var info = model.documentInfo
         info.title = "After"
         Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
@@ -159,7 +155,6 @@ final class AppendedSaveTests: XCTestCase {
         for password in ["open", "owner"] {
             let (model, undoManager, file) = try Fixtures.open(contents)
             XCTAssertTrue(model.unlock(password: password), password)
-            model.documentMode = .editing
             var info = model.documentInfo
             info.title = "After"
             Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
@@ -192,7 +187,6 @@ final class AppendedSaveTests: XCTestCase {
             var data = contents
             for title in ["One", "Two", "Three"] {
                 let (model, undoManager, file) = try Fixtures.open(data)
-                model.documentMode = .editing
                 var info = model.documentInfo
                 info.title = title
                 Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }
@@ -210,7 +204,6 @@ final class AppendedSaveTests: XCTestCase {
     /// An edit that cannot be appended yet must reach the file, also together with one that can.
     func testOtherEditsAreNeverLeftOut() throws {
         let (model, undoManager, file) = try Fixtures.open(InformationFixture.withTable)
-        model.documentMode = .editing
         var info = model.documentInfo
         info.title = "After"
         Fixtures.asOneStep(undoManager) { model.setDocumentInfo(info) }

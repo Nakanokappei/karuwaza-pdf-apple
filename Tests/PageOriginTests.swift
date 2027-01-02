@@ -223,7 +223,7 @@ final class PageOriginTests: XCTestCase {
     func testAMarkDrawnIntoThePageLeavesTheRestAsItLooks() throws {
         for layout in layouts {
             let document = try documentWithoutAnnotations(layout)
-            let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+            let (model, undoManager) = Fixtures.model(for: document)
             XCTAssertEqual(model.fillInPlacement, .page)
             // The square's kind is the one that fills its whole area with ink.
             func mark(_ area: CGRect) throws -> (shownArea: CGRect, before: Picture) {

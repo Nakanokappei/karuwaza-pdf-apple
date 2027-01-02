@@ -73,18 +73,12 @@ class LinkCheckingPDFView: PDFView {
     }
 
     #if os(macOS)
-    /// A click on a form field outside Viewing does nothing: the form is filled in Viewing only
-    /// (DocumentMode.swift), and PDFKit has no switch to stop it, so the click never reaches it.
     /// A click on the tab of an arrow sticky note goes to its arrow, and one on an annotation that
     /// can be changed selects it.
     override func mouseDown(with event: NSEvent) {
         if let model, let tab = model.pressableTab(at: convert(event.locationInWindow, from: nil), in: self) {
             window?.makeFirstResponder(self)
             model.goToArrow(ofTab: tab)
-            return
-        }
-        if let model, !model.canFillForms, isFormField(at: convert(event.locationInWindow, from: nil)) {
-            window?.makeFirstResponder(self)
             return
         }
         let point = convert(event.locationInWindow, from: nil)
@@ -112,10 +106,4 @@ class LinkCheckingPDFView: PDFView {
         return false
     }
     #endif
-
-    /// Whether a point of this view lies on a form field (a widget) of a page.
-    func isFormField(at point: CGPoint) -> Bool {
-        guard let page = page(for: point, nearest: false) else { return false }
-        return page.annotation(at: convert(point, to: page))?.type == "Widget"
-    }
 }

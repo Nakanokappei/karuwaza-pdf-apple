@@ -2,26 +2,25 @@
 import SwiftUI
 
 // What the panels with tools show (Panel.swift): one for each `AnnotationCategory`, which the menu bar's Tools menu
-// lists as well (`AnnotationActions`), and Elements and Layers. They show the same in every mode; what cannot be used
-// in it is dimmed.
+// lists as well (`AnnotationActions`), and Elements and Layers. What cannot be used is
+// dimmed, not gone.
 
-/// Why the tools of a category's panel are dimmed, which the panel says under them.
+/// What the file's permissions forbid where the tools of a category's panel are dimmed, which the panel says
+/// under them.
 enum AnnotationPanelNote {
-    /// Annotating belongs to Reviewing and Editing.
-    case usableInReviewingAndEditing
-    /// Filling in belongs to Viewing.
-    case usableInViewing
-    /// It is Viewing, but the file's permissions forbid it; the person can ask why.
-    case forbidden
+    case annotatingForbidden
+    /// The person can ask why, as filling in may be allowed in two ways.
+    case fillingInForbidden
 }
 
 extension ViewerModel {
-    /// What the category's panel says under its tools, or nil while they can be used.
+    /// What the category's panel says under its tools, or nil while they can be used or there is no
+    /// page to use them on.
     func panelNote(for category: AnnotationCategory) -> AnnotationPanelNote? {
-        guard !canUse(category) else { return nil }
+        guard !isLocked, pageCount > 0, !canUse(category) else { return nil }
         switch category {
-        case .markers, .stickyNotes, .proofreading, .shapes, .color: return .usableInReviewingAndEditing
-        case .fillIn, .signatureAndSeal: return isFillingInForbidden ? .forbidden : .usableInViewing
+        case .markers, .stickyNotes, .proofreading, .shapes, .color: return .annotatingForbidden
+        case .fillIn, .signatureAndSeal: return .fillingInForbidden
         }
     }
 }
@@ -40,7 +39,7 @@ struct ToolPanelContent: View {
                 if let category = panel.category {
                     tools(of: category)
                         .disabled(!model.canUse(category))
-                    // Under the tools, which stay where they are in every mode.
+                    // Under the tools, which stay where they are.
                     if let note = model.panelNote(for: category) { explanation(note) }
                 } else if panel == .elements {
                     ElementList(model: model, afterPress: afterPress)
@@ -87,14 +86,13 @@ struct ToolPanelContent: View {
     private func explanation(_ note: AnnotationPanelNote) -> some View {
         Group {
             switch note {
-            case .usableInReviewingAndEditing: Text("Available in Reviewing and Editing")
-            case .usableInViewing: Text("Available in Viewing")
-            case .forbidden: ForbiddenFillingInButton(model: model, afterPress: afterPress)
+            case .annotatingForbidden: Text("Not allowed by this document's permissions")
+            case .fillingInForbidden: ForbiddenFillingInButton(model: model, afterPress: afterPress)
             }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
-        .padding(.horizontal, note == .forbidden ? 0 : 6)
+        .padding(.horizontal, note == .fillingInForbidden ? 0 : 6)
         .padding(.vertical, 4)
     }
 }

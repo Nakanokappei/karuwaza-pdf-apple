@@ -2,8 +2,8 @@ import PDFKit
 import SwiftUI
 
 // The tools of the vertical toolbar (VerticalToolbar.swift): drawing page objects (PageObject.swift),
-// selecting and changing them, taking a color from the page and measuring on it. Page objects belong to
-// Editing, as they become part of the page.
+// selecting and changing them, taking a color from the page and measuring on it. Page objects need a document
+// that can be changed, as they become part of the page.
 
 /// A tool of the vertical toolbar. While one is picked, the Annotate menu's tool is Select Text.
 enum PageObjectTool: String, CaseIterable, Identifiable {

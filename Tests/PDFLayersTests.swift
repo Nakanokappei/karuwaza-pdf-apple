@@ -35,7 +35,6 @@ final class PDFLayersTests: XCTestCase {
 
     private func open(_ settings: String) throws -> (ViewerModel, UndoManager, PDFFileDocument, PDFPage) {
         let (model, undoManager, file) = try Fixtures.open(Fixtures.handWrittenPDF(objects: Self.objects(settings)))
-        model.documentMode = .editing
         return (model, undoManager, file, try XCTUnwrap(file.pdf.page(at: 0)))
     }
 

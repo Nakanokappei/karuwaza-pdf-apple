@@ -35,7 +35,7 @@ final class StampInHandTests: XCTestCase {
 
     /// Once: it goes where the page is pressed, can be moved at once, and the stamp is put down.
     func testOncePressesWhereThePageIsPressed() throws {
-        let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]), mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]))
         let page = try XCTUnwrap(model.document.page(at: 0))
         model.pickUp(StampInHand(stamp(), mode: .once))
         XCTAssertEqual(model.annotationTool, .seal)
@@ -52,7 +52,7 @@ final class StampInHandTests: XCTestCase {
 
     /// Continuously: fainter each time down to the fourth, until it is inked. Undo takes back a print, not the ink.
     func testContinuousPressingsGetFainter() throws {
-        let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]), mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]))
         let page = try XCTUnwrap(model.document.page(at: 0))
         model.pickUp(StampInHand(stamp(), mode: .continuous))
         for (count, next) in [2, 3, 4, 4, 4].enumerated() {
@@ -80,7 +80,7 @@ final class StampInHandTests: XCTestCase {
     /// Rubber holds its own ink and wax is not ink: both stay as they are, and there is nothing to ink.
     func testRubberAndWaxDoNotGetFainter() throws {
         for seal in [stamp(.rubber), stamp(.boxwood, .waxSeal), stamp(.boxwood, .roundDateStamp)] {
-            let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]), mode: .viewing)
+            let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]))
             model.pickUp(StampInHand(seal, mode: .continuous))
             let seed = try XCTUnwrap(model.stampInHand?.seed)
             try press(model, undoManager, at: CGPoint(x: 100, y: 90))
@@ -108,7 +108,7 @@ final class StampInHandTests: XCTestCase {
 
     /// Once is always freshly inked, and nothing is picked up where nothing can be filled in.
     func testModeAndPermission() throws {
-        let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]), mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]))
         model.pickUp(StampInHand(stamp(), mode: .continuous))
         try press(model, undoManager, at: CGPoint(x: 100, y: 90))
         model.setStampPressingMode(.once)
@@ -116,15 +116,15 @@ final class StampInHandTests: XCTestCase {
         try press(model, undoManager, at: CGPoint(x: 100, y: 90))
         XCTAssertNil(model.stampInHand)
 
-        let (editing, _) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]), mode: .editing)
-        editing.pickUp(StampInHand(stamp(), mode: .once))
-        XCTAssertNil(editing.stampInHand)
-        XCTAssertEqual(editing.annotationTool, .selectText)
+        let (restricted, _) = Fixtures.model(for: Fixtures.restrictedLikeTheTaxForm(Fixtures.document(pages: [{ _ in }])))
+        restricted.pickUp(StampInHand(stamp(), mode: .once))
+        XCTAssertNil(restricted.stampInHand)
+        XCTAssertEqual(restricted.annotationTool, .selectText)
     }
 
     /// For those who cannot point at a place.
     func testPressingInTheMiddle() throws {
-        let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]), mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]))
         let page = try XCTUnwrap(model.document.page(at: 0))
         model.pickUp(StampInHand(stamp(), mode: .once))
         Fixtures.asOneStep(undoManager) { model.pressStampInTheMiddle() }

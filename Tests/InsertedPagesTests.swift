@@ -57,7 +57,6 @@ final class InsertedPagesTests: XCTestCase {
     func insert(_ source: Data, into target: Data = InsertedPagesTests.target, password: String = "") throws -> (ViewerModel, UndoManager, PDFFileDocument, [PDFPage]) {
         let (model, undoManager, file) = try Fixtures.open(target)
         if model.isLocked { XCTAssertTrue(model.unlock(password: password)) }
-        model.documentMode = .editing
         let other = try XCTUnwrap(PDFDocument(contents: source)), pages = other.pageCopies
         Fixtures.asOneStep(undoManager) { model.apply(.insert(pages: pages, at: Array(1...pages.count)), actionName: "Insert") }
         return (model, undoManager, file, pages)
@@ -262,7 +261,6 @@ final class InsertedPagesTests: XCTestCase {
     /// Shapes and texts made here are part of their page in the file, and are inserted as that.
     func testPageObjectsComeAlong() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.target)
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         model.pick(.rectangle)
         let (object, bounds) = try XCTUnwrap(model.drawnObject(on: page, from: CGPoint(x: 20, y: 20), to: CGPoint(x: 60, y: 90)))

@@ -93,13 +93,13 @@ final class OneLineTextTests: XCTestCase {
         }
     }
 
-    /// Nothing is asked for a tap, a drag off the page or outside Viewing, and an area running off
+    /// Nothing is asked for a tap, or a drag off the page, and an area running off
     /// the page ends at the crop box.
     func testAreaIsDraggedAndStaysOnThePage() throws {
         let document = Fixtures.document(pages: [{ _ in }])
         let page = try firstPage(document)
         page.setBounds(CGRect(x: 20, y: 20, width: 200, height: 100), for: .cropBox)
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         model.annotationTool = .oneLineText
         model.fillIn(on: page, from: CGPoint(x: 50, y: 50), to: CGPoint(x: 51, y: 50))
         XCTAssertNil(model.fillInTextEntry)
@@ -108,15 +108,6 @@ final class OneLineTextTests: XCTestCase {
         fill("はみ出さない", in: CGRect(x: 150, y: 90, width: 140, height: 100), on: page, model, undoManager)
         XCTAssertEqual(try placedText(on: page).annotation.bounds, CGRect(x: 150, y: 90, width: 70, height: 30))
         XCTAssertEqual(model.annotationTool, .oneLineText, "the next blank can be filled in")
-
-        // Leaving Viewing puts the tool and what was being typed away.
-        Fixtures.drag(over: CGRect(x: 30, y: 30, width: 60, height: 30), on: page, model)
-        XCTAssertNotNil(model.fillInTextEntry)
-        model.choose(.editing)
-        XCTAssertNil(model.fillInTextEntry)
-        XCTAssertEqual(model.annotationTool, .selectText)
-        fill("編集", in: area, on: page, model, undoManager)
-        XCTAssertEqual(page.annotations.count, 1)
     }
 
     /// Cancelled or left empty, nothing is placed; pressed twice, the text is placed once.

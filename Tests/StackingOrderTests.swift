@@ -25,7 +25,6 @@ final class StackingOrderTests: XCTestCase {
 
     private func open(_ data: Data) throws -> (ViewerModel, UndoManager, PDFFileDocument, PDFPage) {
         let (model, undoManager, file) = try Fixtures.open(data)
-        model.documentMode = .editing
         return (model, undoManager, file, try XCTUnwrap(file.pdf.page(at: 0)))
     }
 
@@ -174,7 +173,7 @@ final class StackingOrderTests: XCTestCase {
         XCTAssertEqual(try saved(file), data)
     }
 
-    /// Filling in does not change the order, and what is locked stays where it is. Others may be moved past it.
+    /// What is locked stays where it is. Others may be moved past it.
     func testWhatCannotBeMoved() throws {
         let (model, undoManager, file, page) = try open(Self.pdf(["A", "Locked", "C"]))
         XCTAssertNil(model.placesForLayer(model.layers(onPage: 0)[1]))
@@ -182,9 +181,6 @@ final class StackingOrderTests: XCTestCase {
         XCTAssertEqual(names(page), ["A", "Locked", "C"])
         try move("A", to: 1, model, undoManager)
         XCTAssertEqual(names(page), ["Locked", "A", "C"])
-        model.documentMode = .viewing
-        XCTAssertTrue(model.layers(onPage: 0).allSatisfy { model.placesForLayer($0) == nil })
-        XCTAssertFalse(model.apply(.arrange(page.annotations[1], on: page, order: []), actionName: "Move"))
         _ = file
     }
 }

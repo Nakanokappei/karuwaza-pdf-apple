@@ -33,7 +33,6 @@ final class FlatteningTests: XCTestCase {
 
     private func open(_ data: Data) throws -> (ViewerModel, UndoManager, PDFFileDocument) {
         let (model, undoManager, file) = try Fixtures.open(data)
-        model.documentMode = .editing
         return (model, undoManager, file)
     }
 
@@ -125,12 +124,6 @@ final class FlatteningTests: XCTestCase {
         XCTAssertFalse(model.canFlatten(square))
         model.setHidden(false, [square])
         XCTAssertTrue(model.canFlatten(square))
-        for mode in [DocumentMode.viewing, .reviewing] {
-            model.documentMode = mode
-            XCTAssertFalse(model.canFlatten(square))
-            model.flatten([square])
-            XCTAssertNotNil(square.annotation.page)
-        }
     }
 
     /// The question says more only where it is so.

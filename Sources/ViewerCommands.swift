@@ -55,8 +55,6 @@ struct ViewerCommands: Commands {
             if let model {
                 PageDisplayOptions(model: model)
                 Divider()
-                Menu("Mode") { DocumentModeOptions(model: model) }
-                    .disabled(model.isLocked)
                 FocusButton(model: model)
                 #if os(macOS)
                 Divider()
