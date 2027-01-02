@@ -7,13 +7,16 @@ import Foundation
 /// the key, so the key is worked out here as the PDF format prescribes (the standard security handler,
 /// ISO 32000-2 7.6). The ciphers and hashes themselves are Apple's.
 ///
-/// The protection is not changed: passwords, permissions and the kind of encryption stay the file's own.
+/// The protection of a file is not changed: passwords, permissions and the kind of encryption stay its own. Only when
+/// Password Protection is set is there a new key, for AES-256 (`protecting`).
 struct PDFEncryption {
     private enum Cipher { case none, rc4, aes128, aes256 }
 
     private let key: Data
     private let stringCipher: Cipher
     private let streamCipher: Cipher
+    /// Whether the file says that its metadata can be read without a password.
+    let leavesMetadataOpen: Bool
 
     /// Nil when the password does not open the file, or it is protected in another way than with
     /// passwords. `identifier` is the first half of the file's /ID.
@@ -57,6 +60,47 @@ struct PDFEncryption {
         }
         guard let found, revision >= 5 ? version == 5 : version != 5 else { return nil }
         key = found
+        leavesMetadataOpen = version >= 4 && dictionary["EncryptMetadata"] == Data("false".utf8)
+    }
+
+    // MARK: A new key
+
+    /// Protects a file with AES-256 (version 5, revision 6) and a random key. Returns the encryption, and the dictionary
+    /// that says it in the file. `permissions` is the /P of the file. Nil when the system has no random bytes to give.
+    static func protecting(openPassword: String, permissionsPassword: String, permissions: Int32) -> (encryption: PDFEncryption, dictionary: PDFRawDictionary)? {
+        // The prepared form of a password, as `init` tries it first.
+        func prepared(_ password: String) -> Data { Data(password.precomposedStringWithCompatibilityMapping.utf8.prefix(127)) }
+        let open = prepared(openPassword), owner = prepared(permissionsPassword)
+        guard let key = randomBytes(32), let userSalts = randomBytes(16), let ownerSalts = randomBytes(16), let filling = randomBytes(4) else { return nil }
+        /// What proves a password, and the key sealed with it. The first eight bytes of `salts` go into the proof.
+        func sealed(_ password: Data, _ salts: Data, mixing user: Data) -> (proof: Data, key: Data)? {
+            guard let proof = NewKey.hash(password, salt: Data(salts.prefix(8)), mixing: user, revision: 6),
+                  let sealKey = NewKey.hash(password, salt: Data(salts.suffix(8)), mixing: user, revision: 6),
+                  let sealed = crypt(key, key: sealKey, operation: kCCEncrypt) else { return nil }
+            return (proof + salts, sealed)
+        }
+        guard let user = sealed(open, userSalts, mixing: Data()), let permitted = sealed(owner, ownerSalts, mixing: user.proof),
+              // The permissions once more, so that they cannot be changed without the key.
+              let checked = crypt(littleEndian(Int(permissions), count: 4) + Data([0xFF, 0xFF, 0xFF, 0xFF]) + Data("Tadb".utf8) + filling,
+                                  key: key, options: kCCOptionECBMode, operation: kCCEncrypt) else { return nil }
+        var dictionary = PDFRawDictionary()
+        for (name, value) in [("Filter", "/Standard"), ("V", "5"), ("R", "6"), ("Length", "256"), ("P", "\(permissions)"),
+                              ("CF", "<< /StdCF << /CFM /AESV3 /AuthEvent /DocOpen /Length 32 >> >>"), ("StmF", "/StdCF"), ("StrF", "/StdCF")] {
+            dictionary.set(name, to: Data(value.utf8))
+        }
+        for (name, bytes) in [("U", user.proof), ("UE", user.key), ("O", permitted.proof), ("OE", permitted.key), ("Perms", checked)] {
+            dictionary.set(name, to: Data("<\(bytes.map(PDFScanner.hexadecimal).joined())>".utf8))
+        }
+        // Read back the way any file is, which also finds out whether both passwords open it.
+        guard let encryption = PDFEncryption(dictionary: dictionary, identifier: Data(), password: openPassword), encryption.key == key,
+              PDFEncryption(dictionary: dictionary, identifier: Data(), password: permissionsPassword)?.key == key else { return nil }
+        return (encryption, dictionary)
+    }
+
+    /// Bytes from the system's secure source.
+    private static func randomBytes(_ count: Int) -> Data? {
+        var bytes = [UInt8](repeating: 0, count: count)
+        return CCRandomGenerateBytes(&bytes, count) == kCCSuccess ? Data(bytes) : nil
     }
 
     /// The cipher a crypt filter of the file stands for.
@@ -79,8 +123,9 @@ struct PDFEncryption {
 
     /// What such a string or stream says.
     func decrypted(string: Data, of object: PDFStructure.Reference) -> Data? {
-        // Some apps leave an empty string as it is.
-        string.isEmpty ? string : decrypted(string, of: object, stringCipher)
+        // Some apps leave an empty string as it is, and PDFKit the identifiers of tags: they are no longer than they say.
+        let isLeftOpen = (stringCipher == .aes128 || stringCipher == .aes256) && (string.count < 32 || !string.count.isMultiple(of: 16))
+        return string.isEmpty || isLeftOpen ? string : decrypted(string, of: object, stringCipher)
     }
     func decrypted(stream: Data, of object: PDFStructure.Reference) -> Data? { decrypted(stream, of: object, streamCipher) }
 
@@ -200,12 +245,12 @@ struct PDFEncryption {
 
         private func opened(_ sealed: Data, by password: Data, proof: Data, mixing user: Data) -> Data? {
             let proof = [UInt8](proof)
-            guard hash(password, salt: Data(proof[32..<40]), mixing: user) == Data(proof[..<32]),
-                  let sealKey = hash(password, salt: Data(proof[40..<48]), mixing: user) else { return nil }
+            guard Self.hash(password, salt: Data(proof[32..<40]), mixing: user, revision: revision) == Data(proof[..<32]),
+                  let sealKey = Self.hash(password, salt: Data(proof[40..<48]), mixing: user, revision: revision) else { return nil }
             return PDFEncryption.crypt(sealed, key: sealKey, operation: kCCDecrypt)
         }
 
-        private func hash(_ password: Data, salt: Data, mixing user: Data) -> Data? {
+        static func hash(_ password: Data, salt: Data, mixing user: Data, revision: Int) -> Data? {
             var key = Data(SHA256.hash(data: password + salt + user))
             guard revision == 6 else { return key }
             // At least 64 rounds, and then until the last byte says so.

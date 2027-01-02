@@ -337,7 +337,8 @@ final class OCRSession: FilesSession {
     private func pdfWithText(of pages: [ReadPage], from source: SourceFile) -> ExportedFile? {
         do {
             // On a copy, so that the pages can be read and embedded again with other settings.
-            guard let data = source.document.writtenAnew() else { throw ShortcutsActions.Failure.notWritten }
+            // Anew, so that nothing is in it that was deleted from the document.
+            guard let data = source.document.fileAsRead?.writtenAnew(for: source.document, protection: .unchanged) ?? source.document.writtenAnew() else { throw ShortcutsActions.Failure.notWritten }
             let copy = try ShortcutsActions.openPDF(data, fileName: source.name)
             let read = pages.compactMap { page in copy.page(at: page.index).map { (page: $0, lines: page.content.lines) } }
             let withText = try ShortcutsActions.addRecognizedText(read, to: copy)

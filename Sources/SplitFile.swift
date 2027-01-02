@@ -205,10 +205,10 @@ extension ViewerModel {
     func splitFile(with options: SplitFileOptions) {
         guard canSplitFile, case let .success(parts) = splitFileParts(for: options), !parts.isEmpty else { return }
         var files: [ExportedFile] = []
-        let names = splitFileNames(for: parts)
+        let names = splitFileNames(for: parts), source = ExtractedPages(of: document)
         // Each part becomes one PDF under the name worked out for it above.
         for (part, name) in zip(parts, names) {
-            guard let data = pdfData(ofPagesAt: Array(part.pageIndices)) else {
+            guard let data = pdfData(ofPagesAt: Array(part.pageIndices), from: source) else {
                 editFailure = String(localized: "The file could not be split.")
                 splitFileOptions = nil
                 return

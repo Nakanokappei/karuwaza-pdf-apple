@@ -56,10 +56,12 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 
 ## Limits
 
-- The app does not check digital signatures. Changes are saved by adding them to the end of the file where that is possible. Where it is not, PDFKit writes the whole file again, which makes the signature of a signed PDF invalid. The app says so when such a file is opened.
+- The app does not check digital signatures. Changes are saved by adding them to the end of the file where that is possible. Where it is not, the whole file is written again, which makes the signature of a signed PDF invalid. The app says so when such a file is opened.
 - When a change cannot be added to a PDF, the PDF can only be saved under another name, and the original file stays as it is. On the Mac, Save asks for the name. On iOS, which otherwise saves by itself, the app asks when the document is closed. Until then such a change is in no file, and is lost if the app quits.
-- Password Protection writes AES-128, the strongest encryption Apple's Quartz can write. AES-256 files can be opened, and stay AES-256 as long as changes can be added to the file.
-- PDFKit writes the whole new file, and leaves out what it does not know, such as attached files, scripts, layers, page labels and accessibility tags, after a page is deleted, Black Out, a form field or a field of Document Info is emptied, pages with form fields are inserted, or the password protection is changed, and for files whose structure does not allow adding to them, or with an XFA form when it is filled in.
+- Password Protection writes AES-256. Apps from before about 2010 cannot open such a file. A file that was protected before keeps its encryption and all its passwords until Password Protection is changed.
+- After a page is deleted, Black Out, or a form field or a field of Document Info is emptied, and when the password protection is changed, the whole file is written anew, without what was removed. Attached files, scripts, layers, page labels and accessibility tags stay, with these exceptions: Black Out takes out attached files, scripts, metadata and what other apps keep in the file, as they may tell what was under the black areas; the accessibility tags of a deleted or blacked out page go, and all tags where they cannot be told apart.
+- A file whose structure is broken is written anew by PDFKit, which leaves out attached files, scripts, layers, page labels and accessibility tags, and encrypts with AES-128.
+- A page taken out with Extract Page, Split File or Organize & Combine Pages comes without the scripts, attached files and information of its document.
 - What an annotation, a bookmark or a form field was before it was changed, and annotations and bookmarks that were deleted, stay in the saved file, as changes are added to the end. So does the drawing of a page from before Recognize Text, Page Numbers & Watermark, Fill In or Flatten into Page drew it again. None of it is shown, but it can be recovered from the file.
 - Pages drawn again by Recognize Text, Page Numbers & Watermark, Fill In or Flatten into Page are added to the file as a whole, so it grows by about their size.
 - Black Out leaves bookmark names, Document Info and comments on other pages as they are. Check those yourself.
@@ -115,6 +117,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `Lounge*`, `OpenHistory`, `FolderAccess`, `DocumentTextSearch` | The Lounge |
 | `ReleaseNotes`, `Discussions`, `LoungeNews`, `GitHubListSection`, `GitHubList`, `MarkdownText` | Release Notes and Discussions, and reading and keeping lists from GitHub |
 | `FileAsRead`, `AppendedSave`, `AppendedAnnotations`, `AnnotationEntries`, `AnnotationLook`, `QuartzLook`, `AppendedBookmarks`, `AppendedPages`, `InsertedPage`, `PageSource`, `AppendedForms`, `FormFieldLook`, `FormFieldBackground`, `PDFStructure`, `PDFVersion`, `PDFEncryption` | Saving changes by adding them to the file, also to an encrypted one |
+| `WrittenAnew`, `ContentRemoval` | Writing the whole file anew, without what was removed, and pages as files of their own |
 | `JPEG2000Palettes` | Showing pictures PDFKit leaves out |
 | `Annotations`, `AnnotationViews`, `ToolPanels`, `AnnotationToolStrip` | Annotation tools and their panels |
 | `Panel`, `Panels`, `PanelArrangement`, `PanelDocks` | The panels of the Mac: which there are, where each is, and the columns and tabs they are in |

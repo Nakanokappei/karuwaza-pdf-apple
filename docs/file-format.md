@@ -166,7 +166,7 @@ An annotation that has a look in the file keeps it, whoever wrote it, until its 
 
 **The version of the file.** The looks of highlights, underlines and struck out text need transparency, which came with PDF 1.4. In a file that says it is older, PDFKit ignores them and shows a highlight in full color. So when such a look is added to a file whose header and catalog both say less than 1.4, the catalog gets `/Version` `/1.7`. Nothing else raises the version. A file that is written anew says 1.7 in its header where PDFKit wrote less than 1.4.
 
-In a file that is written anew, PDFKit still writes these looks. They look the same, but have other operators.
+A file that is written anew here has these looks too. Only where PDFKit has to write it do they have other operators, which look the same.
 
 ## Looks of what is drawn here
 
@@ -296,7 +296,10 @@ Added this way are: annotations that were added, changed, named, unlocked, delet
 - of the page: scripts (`/AA`), `/Metadata`, `/PieceInfo`, `/StructParents` and every entry not named above; page objects are plain content from then on
 - of an annotation: `/AA`, `/PA`, `/OC`, `/StructParent`, `/AF`, and attached files, sounds, films and models. Of the actions only those of a link stay that lead somewhere (`GoTo`, `GoToR`, `URI`, `Named`), without `/Next`.
 - the names of places, which are written as the places they stand for. A link to a page that was not inserted leads nowhere.
+- of the form: scripts, signatures, and the form as XFA
 - layers. A page that draws with layers, or that leads to another part of its document, is drawn again first, so that only what is seen of it is in the file. So is one whose file does not hold together.
+
+**Form fields** on an inserted page become fields of the form here, with copies of the fields they are below. A field at the top whose name is taken gets a number after it ("Name 2"), as two of one name would be one field. `/DA` and `/Q` of its own form are written into the field, and the fonts of its `/DR` are added to the one here where their names are free.
 
 **A page drawn again** gets the content, the resources and the group of the PDF made for the drawing. Its other entries stay but for `/Thumb` and `/StructParents`.
 
@@ -308,6 +311,28 @@ A page keeps its object when it is moved or drawn again, so links, bookmarks and
 
 What is added leaves the version before in the file, where it can be recovered. So the whole file is written anew when something has to be gone from it: after Black Out, when a page is deleted, and when a form field or an entry of Document Info is emptied. **These must never be saved by adding to the file.** Deleted annotations and bookmarks are the exceptions, and the README says so.
 
-The file is also written anew when password protection is changed, when pages with form fields are inserted, and when the file cannot be added to, such as one whose structure does not hold together, or with an XFA form that is filled in.
+The file is also written anew when password protection is changed, and when it cannot be added to, such as one with an XFA form that is filled in.
+
+The changes are added in memory first, as above. Then the objects something leads to are written into a new file, and nothing else: no object that is not used, and no earlier version. Objects are numbered anew, streams keep their bytes, and all other objects are packed into object streams, with one cross-reference stream. The header says the version of the file, and at least 1.5; 1.7 with the extension level 8 of Adobe where AES-256 is set here. What the app does not know stays, such as attached files, scripts, layers, page labels, named places, tags and output intents, but for what follows.
+
+| What goes | After a page is deleted | After Black Out |
+|---|---|---|
+| The page's content, annotations, fields, thumbnail and metadata | yes | yes; the page itself stays, with its new drawing |
+| Names of places on the page | yes | yes; what led to them leads to the page itself |
+| Bookmarks and links to the page | they stay, and lead nowhere | they stay |
+| Tags of the page, and the texts (`/ActualText`, `/Alt`, `/E`, `/T`) and attributes of those above them | yes | yes |
+| Pictures, fonts and forms in shared resources that only that page drew | yes | yes |
+| `/PieceInfo` of other apps, article threads, the form as XFA | yes | yes |
+| Pictures of pages within the metadata (XMP) | yes | with all of the metadata |
+| Attached files, scripts, the metadata of the document | they stay | yes |
+| Entries of the catalog, the pages and the trailer that the app does not know | they stay | yes |
+
+Where the tags do not hold together, all of them go. An emptied field loses `/V`, `/RV`, `/I`, a `/DV` that says the same, and the letters in its look. When an entry of Document Info is emptied, the metadata of the document goes as well, as it may repeat it.
+
+**A file that does not hold together** is written by PDFKit, which repairs it and leaves out all it does not know. So is one whose shared resources cannot be told apart. Nothing that has to be gone is kept because of that.
+
+**Passwords** set here are AES-256 (revision 6), with the metadata encrypted. Written anew without a change of its protection, a file keeps its key, its `/Encrypt` and the first half of its `/ID`, so all its passwords go on opening it.
+
+**Pages taken out** (Extract Page, Split File) are written the same way, with only the pages chosen, what they use, and the fields, tags and layers that are theirs. Organize & Combine Pages writes its pages as pages inserted into a document without any.
 
 A file the app did not write anew itself before is not written over this way: the document is saved under another name, and the original stays as it is.

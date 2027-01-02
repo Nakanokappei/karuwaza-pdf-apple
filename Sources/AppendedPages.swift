@@ -5,7 +5,8 @@ import PDFKit
 /// Watermark, what was filled in). A page that was read from the file keeps its object, so that bookmarks, links and
 /// named places go on leading to it, and everything else its dictionary says stays.
 ///
-/// A page that was deleted is not left to this: it would still be readable in the file.
+/// A page that was deleted is only taken out of the page tree here. It would still be readable in the file, so the file is
+/// then written anew (WrittenAnew.swift).
 enum AppendedPages {
     /// A page of the document as it is now.
     struct Page {
@@ -27,7 +28,8 @@ enum AppendedPages {
     /// inserted or drawn again is copied out of the PDF it comes from (PageSource.swift). Nil when they cannot be added.
     static func add(_ pages: [Page], original: PDFDocument, to save: inout AppendedSave) -> [PDFStructure.Reference]? {
         guard let inFile = save.file.pages(), inFile.count == original.pageCount,
-              Set(pages.compactMap(\.placeInFile)) == Set(inFile.indices), pages.compactMap(\.placeInFile).count == inFile.count else { return nil }
+              Set(pages.compactMap(\.placeInFile)).isSubset(of: inFile.indices), Set(pages.compactMap(\.placeInFile)).count == pages.compactMap(\.placeInFile).count
+        else { return nil }
         // Every page gets its reference first, as what is on them may lead to another.
         let references = pages.map { page in page.placeInFile.map { inFile[$0] } ?? save.newReference() }
         var copiers = InsertedPage.Copiers()
@@ -39,9 +41,7 @@ enum AppendedPages {
             let drawing = page.isDrawnAgain ? page.page.source : nil
             guard !page.isDrawnAgain || drawing != nil else { return nil }
             guard let place = page.placeInFile else {
-                // The form they belong to stays behind.
-                guard !page.page.annotations.contains(where: { $0.type == "Widget" }),
-                      InsertedPage(page: page.page, origin: page.original, annotations: page.annotationsBrought ?? [])
+                guard InsertedPage(page: page.page, origin: page.original, annotations: page.annotationsBrought ?? [])
                         .add(as: references[index], drawing: drawing, with: &copiers, to: &save) else { return nil }
                 continue
             }
@@ -61,6 +61,7 @@ enum AppendedPages {
             if isChanged { guard save.set(references[index], to: result.written) else { return nil } }
         }
 
+        guard copiers.addForms(to: &save) else { return nil }
         let places = pages.map(\.placeInFile)
         if places != Array(inFile.indices) {
             guard let tree = PageTree(of: save.file), tree.arrange(references, places: places, &save),
@@ -127,7 +128,7 @@ enum AppendedPages {
         /// Puts the pages in this order. `places` tells where each was; those that were nowhere are put in.
         func arrange(_ order: [PDFStructure.Reference], places: [Int?], _ save: inout AppendedSave) -> Bool {
             let staying = longestRun(of: places)
-            guard let firstStaying = places.first(where: { $0.map(staying.contains) ?? false }).flatMap({ $0 }).map({ pages[$0] }) else { return false }
+            let firstStaying = places.first { $0.map(staying.contains) ?? false }.flatMap { $0 }.map { pages[$0] }
             var arranged: [(node: Node, oldParent: Node?)] = []
             for (place, page) in pages.enumerated() where !staying.contains(place) {
                 arranged.append((page, page.parent))
@@ -139,10 +140,15 @@ enum AppendedPages {
                 let node = place.map { pages[$0] } ?? Node(reference)
                 defer { previous = node }
                 if let place, staying.contains(place) { continue }
-                let neighbour = previous ?? firstStaying
-                guard let parent = neighbour.parent, let index = parent.children?.firstIndex(where: { $0 === neighbour }) else { return false }
-                parent.children?.insert(node, at: previous == nil ? index : index + 1)
-                node.parent = parent
+                if let neighbour = previous ?? firstStaying {
+                    guard let parent = neighbour.parent, let index = parent.children?.firstIndex(where: { $0 === neighbour }) else { return false }
+                    parent.children?.insert(node, at: previous == nil ? index : index + 1)
+                    node.parent = parent
+                } else {
+                    // None of the pages in the file is left.
+                    root.children?.insert(node, at: 0)
+                    node.parent = root
+                }
                 if place == nil { arranged.append((node, nil)) }
             }
 

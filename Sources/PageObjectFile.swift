@@ -13,7 +13,7 @@ import PDFKit
 ///
 /// Neither changes a file it cannot read to the end. Stamps that stay in one are still known when it is opened.
 enum PageObjectFile {
-    private static let pieceName = "KaruwazaPDF"
+    static let pieceName = "KaruwazaPDF"
     private static let drawingName = "KaruwazaObject"
 
     // MARK: Saving
@@ -140,7 +140,8 @@ enum PageObjectFile {
     /// The file as it is edited, with the page objects on their pages again. The same bytes when it has none,
     /// or needs a password to be read.
     static func liftedOut(_ contents: Data) -> Data {
-        guard contents.range(of: Data("/\(pieceName)".utf8)) != nil, let file = PDFStructure(contents),
+        // In packed objects the name is not to be seen before they are unpacked.
+        guard ["/\(pieceName)", "/ObjStm"].contains(where: { contents.range(of: Data($0.utf8)) != nil }), let file = PDFStructure(contents),
               let pages = file.pages() else { return contents }
         var save = AppendedSave(to: file)
         for page in pages {

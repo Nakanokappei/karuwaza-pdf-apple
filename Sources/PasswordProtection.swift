@@ -238,7 +238,7 @@ final class PasswordProtectionSetting: @unchecked Sendable {
     /// PDFDocument.allowsContentChanges.
     var allowsContentChanges = true
 
-    /// What becomes of the protection of an AES-256 document once the whole file is written anew: AES-128, the
+    /// What becomes of the protection of an AES-256 document once PDFKit writes the whole file anew: AES-128, the
     /// strongest kind Quartz can write, and a new permissions password when the original is not known. Nil for
     /// any other document, and when Password Protection was changed.
     var noticeForNewFile: String? {
@@ -297,7 +297,8 @@ extension ViewerModel {
         guard canChangePasswordProtection, modePermitsEditingDocument(), protection != previous else { return }
         passwordProtectionSetting.protection = protection
         // Undo puts the previous setting back, and its own undo (Redo) sets this one again.
-        registerUndo(actionName: String(localized: "Password Protection")) { $0.setPasswordProtection(previous) }
+        // Whether the file is written anew is asked of this setting (`PDFFileDocument.isOnlyWrittenAnew`).
+        registerUndo(actionName: String(localized: "Password Protection"), isAddedToFile: true) { $0.setPasswordProtection(previous) }
     }
 
     /// What the Password Protection sheet starts with: the protection Save will write, so the

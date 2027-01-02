@@ -162,8 +162,16 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
         guard !isUnreadable, !pdf.isLocked, let file = pdf.fileAsRead, !file.mayBeWrittenAnew else { return false }
         return passwordProtection.protection != .unchanged || !file.canBeKept(for: pdf)
     }
+    /// What becomes of an AES-256 file when PDFKit has to write it anew, to be said before. Written here it stays as it is.
+    var noticeForNewFile: String? {
+        guard let notice = passwordProtection.noticeForNewFile,
+              pdf.fileAsRead?.writtenAnew(for: pdf, protection: passwordProtection.protection) == nil else { return nil }
+        return notice
+    }
     /// Whether what was last saved was written anew.
     private(set) var wasWrittenAnew = false
+    /// Whether PDFKit did that, as the file could not be read to the end here. What it does not know is lost then.
+    private(set) var isWrittenByPDFKit = false
 
     /// What iOS saves by itself. A file that would be written anew is not saved: it stays as it is until the
     /// person closes the document, who is then asked for another name (DocumentClosing.swift).
@@ -190,6 +198,11 @@ final class PDFFileDocument: ReferenceFileDocument, @unchecked Sendable {
         // A document with no pages is saved as an empty page tree, which PDFKit cannot write.
         // A password set on it is not applied: there is nothing in the file for it to protect.
         if pdf.pageCount == 0 { return Self.emptyPDFData }
+        if kept == nil, let data = pdf.fileAsRead?.writtenAnew(for: pdf, protection: passwordProtection.protection) {
+            isWrittenByPDFKit = false
+            return data
+        }
+        isWrittenByPDFKit = kept == nil
         guard let data = kept ?? passwordProtection.savedData(of: pdf) else {
             throw CocoaError(.fileWriteUnknown)
         }
