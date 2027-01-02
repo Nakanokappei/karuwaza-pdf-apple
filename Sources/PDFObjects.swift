@@ -2,9 +2,11 @@ import Foundation
 import zlib
 
 // The objects a PDF is made of, for Compress PDF: PDFKit has no way to change the picture of a page or to leave
-// something out of a file. Only what PDFKit itself has written is read here (`dataRepresentation`), which is
+// something out of a file. For that, only what PDFKit itself has written is read here (`dataRepresentation`), which is
 // always of the plain kind: a table of all objects at the end, and no objects packed into others. Any file goes
 // through PDFKit first, which also mends damaged ones and leaves out what no page uses.
+//
+// Save writes a file anew with the same objects (WrittenAnew.swift). Those come from any file, read by `PDFStructure`.
 
 /// One object. Numbers, names and strings are kept as written in the file.
 indirect enum PDFObject: Hashable, Sendable {
@@ -191,10 +193,14 @@ struct PDFObjectReader {
 
 /// All objects of a file.
 struct PDFObjects: Sendable {
-    private(set) var objects: [Int: PDFObject] = [:]
+    var objects: [Int: PDFObject] = [:]
     /// The bytes of those that are streams, as they are in the file.
     var streams: [Int: Data] = [:]
     var trailer: [String: PDFObject] = [:]
+
+    init(objects: [Int: PDFObject], streams: [Int: Data], trailer: [String: PDFObject]) {
+        (self.objects, self.streams, self.trailer) = (objects, streams, trailer)
+    }
 
     /// - Throws: When it is not written the way PDFKit does.
     init(_ data: Data) throws {
@@ -319,6 +325,12 @@ struct PDFObjects: Sendable {
 
     /// The file with the objects that are led to from its beginning, the small ones packed together.
     func fileData() -> Data {
+        // Only encryption can fail.
+        fileData(version: "1.5", protection: nil) ?? Data()
+    }
+
+    /// The same, encrypted when there is a protection. Nil when that fails.
+    func fileData(version: String, protection: FileProtection?) -> Data? {
         // Numbered anew in the order they are met.
         var order: [Int] = [], numbers: [Int: Int] = [:]
         func meet(_ id: Int) {
@@ -327,6 +339,9 @@ struct PDFObjects: Sendable {
             numbers[id] = order.count
         }
         for key in ["Root", "Info"] { trailer[key]?.forEachReference(meet) }
+        // What belongs to the table the objects were read from is not said of the new one.
+        let trailer = trailer.filter { !AppendedSave.sectionKeys.contains($0.key) && $0.key != "Encrypt" }
+        for (key, value) in trailer.sorted(by: { $0.key < $1.key }) where !["Root", "Info"].contains(key) { value.forEachReference(meet) }
         var next = 0
         while next < order.count {
             objects[order[next]]?.forEachReference(meet)
@@ -335,17 +350,22 @@ struct PDFObjects: Sendable {
         // One that leads nowhere is the same as null, which 0 stands for here.
         func renumbered(_ object: PDFObject) -> PDFObject { object.mapReferences { numbers[$0] ?? 0 } }
 
-        var out = Data("%PDF-1.5\n%".utf8) + Data([0xE2, 0xE3, 0xCF, 0xD3, 10])
+        var out = Data("%PDF-\(version)\n%".utf8) + Data([0xE2, 0xE3, 0xCF, 0xD3, 10])
         /// Where each object is: its place in the file, or the pack it is in and its place there.
         var places: [(kind: UInt8, UInt32, UInt16)] = [(0, 0, 65535)]
-        func writeStream(_ id: Int, _ entries: [String: PDFObject], _ data: Data) {
-            var entries = entries
+        func writeStream(_ id: Int, _ entries: [String: PDFObject], _ data: Data, isLeftOpen: Bool = false) -> Bool {
+            var entries = entries, data = data
+            if let protection, !isLeftOpen {
+                guard let encrypted = protection.encrypted(entries, data, of: id) else { return false }
+                (entries, data) = encrypted
+            }
             entries["Length"] = .number("\(data.count)")
             out.append(contentsOf: "\(id) 0 obj\n".utf8)
             PDFObject.dictionary(entries).write(to: &out)
             out.append(contentsOf: "\nstream\n".utf8)
             out.append(data)
             out.append(contentsOf: "\nendstream\nendobj\n".utf8)
+            return true
         }
         places += Array(repeating: (0, 0, 0), count: order.count)
         var small: [Int] = []
@@ -355,7 +375,7 @@ struct PDFObjects: Sendable {
                 continue
             }
             places[numbers[id]!] = (1, UInt32(out.count), 0)
-            writeStream(numbers[id]!, renumbered, stream)
+            guard writeStream(numbers[id]!, renumbered, stream) else { return nil }
         }
         for start in stride(from: 0, to: small.count, by: 200) {
             let pack = small[start..<min(start + 200, small.count)], packNumber = places.count
@@ -367,8 +387,16 @@ struct PDFObjects: Sendable {
                 places[numbers[id]!] = (2, UInt32(packNumber), UInt16(place))
             }
             places.append((1, UInt32(out.count), 0))
-            writeStream(packNumber, ["Type": .name("ObjStm"), "N": .number("\(pack.count)"), "First": .number("\(index.utf8.count)"),
-                                     "Filter": .name("FlateDecode")], Flate.compress(Data(index.utf8) + bodies))
+            guard writeStream(packNumber, ["Type": .name("ObjStm"), "N": .number("\(pack.count)"), "First": .number("\(index.utf8.count)"),
+                                           "Filter": .name("FlateDecode")], Flate.compress(Data(index.utf8) + bodies)) else { return nil }
+        }
+        // What tells of the encryption is not encrypted, and so is not packed either.
+        var encryption: PDFObject?
+        if let protection {
+            let number = places.count
+            encryption = .reference(number)
+            places.append((1, UInt32(out.count), 0))
+            out.append(Data("\(number) 0 obj\n".utf8) + protection.dictionary.written + Data("\nendobj\n".utf8))
         }
         // The table of all these, itself an object.
         let tableNumber = places.count, tablePlace = out.count
@@ -381,8 +409,9 @@ struct PDFObjects: Sendable {
         }
         var entries: [String: PDFObject] = ["Type": .name("XRef"), "Size": .number("\(places.count)"), "Filter": .name("FlateDecode"),
                                             "W": .array(["1", "4", "2"].map(PDFObject.number))]
-        for key in ["Root", "Info", "ID"] { entries[key] = trailer[key].map(renumbered) }
-        writeStream(tableNumber, entries, Flate.compress(table))
+        for (key, value) in trailer { entries[key] = renumbered(value) }
+        entries["Encrypt"] = encryption
+        _ = writeStream(tableNumber, entries, Flate.compress(table), isLeftOpen: true)
         out.append(contentsOf: "startxref\n\(tablePlace)\n%%EOF\n".utf8)
         return out
     }

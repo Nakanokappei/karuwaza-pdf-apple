@@ -76,7 +76,11 @@ final class OrganizePagesSession {
 
     /// Takes up a document open in a window.
     func add(_ open: OpenDocument) {
-        add([taken(open.model.document, name: open.name, url: open.model.fileURL)])
+        let document = open.model.document
+        // The pages are written out of bytes, which have to be those of the document as it is now.
+        let data = document.fileAsRead?.writtenAnew(for: document, protection: .removed).map(PageObjectFile.liftedOut)
+        let now = data.flatMap(PDFDocument.init(contents:))
+        add([taken(now ?? document, of: document, name: open.name, url: open.model.fileURL)])
     }
 
     /// Takes up PDFs and images after the pages there are, or into a gap between them. What is
@@ -87,7 +91,7 @@ final class OrganizePagesSession {
             let name = (file.name as NSString).deletingPathExtension
             // PDFs first: ImageIO would also open a PDF, as a picture of its first page alone.
             if let document = PDFDocument(contents: file.data) {
-                if document.isLocked { unreadable.append(file.name) } else { taken.append(self.taken(document, name: name, url: file.url)) }
+                if document.isLocked { unreadable.append(file.name) } else { taken.append(self.taken(document, of: document, name: name, url: file.url)) }
             } else if let made = NewPages.pages(from: NewPages.pageImages(from: file.data)) {
                 taken.append(TakenFile(name: name, pages: made.pages, holder: made.holder))
             } else {
@@ -144,9 +148,13 @@ final class OrganizePagesSession {
         }
     }
 
-    /// Copies the pages of a document, and notes where its bookmarks and links lead among them.
-    private func taken(_ document: PDFDocument, name: String, url: URL?) -> TakenFile {
+    /// Copies the pages of a document, and notes where its bookmarks and links lead among them. `holder` is the document
+    /// itself where `document` is what was written of it.
+    private func taken(_ document: PDFDocument, of holder: PDFDocument, name: String, url: URL?) -> TakenFile {
         let pages = document.pageCopies
+        if document !== holder { holder.keepAlive(document) }
+        // An open document that could not be written is not what was read any more.
+        if document === holder, document.fileAsRead != nil { pages.forEach { $0.source = nil } }
         func copied(_ page: PDFPage?) -> PDFPage? {
             guard let page, page.document === document else { return nil }
             let index = document.index(for: page)
@@ -165,7 +173,7 @@ final class OrganizePagesSession {
                 return KeptLink(page: copy, annotationIndex: index, target: target, point: place.point)
             }
         }
-        return TakenFile(name: name, pages: pages, holder: document, bookmarks: document.outlineRoot.map(kept) ?? [],
+        return TakenFile(name: name, pages: pages, holder: holder, bookmarks: document.outlineRoot.map(kept) ?? [],
                          links: links, url: url, fieldNames: (0..<document.pageCount).compactMap(document.page).map { $0.annotations.map(\.fieldName) })
     }
 
@@ -247,6 +255,14 @@ final class OrganizePagesSession {
         let copies = zip(laidOutPages, model.document.pageCopies).map { ($0, $1) }
         let copyOf = Dictionary(uniqueKeysWithValues: copies.map { (ObjectIdentifier($0), $1) })
         let made = PDFDocument()
+        // Written as pages inserted into a document without any, out of the bytes each comes from.
+        made.fileAsRead = FileAsRead(contents: PDFFileDocument.emptyPDFData)
+        made.fileAsRead?.pagesWillChange(in: made, replaced: [])
+        made.fileAsRead?.bookmarksWillChange(in: made)
+        for (page, copy) in copies {
+            copy.source = page.source
+            copy.removePopupsOfCopy()
+        }
         for (_, copy) in copies { made.insert(copy, at: made.pageCount) }
         restoreLinks { copyOf[ObjectIdentifier($0)] }
         restoreFieldNames { copyOf[ObjectIdentifier($0)] }
@@ -266,11 +282,11 @@ final class OrganizePagesSession {
             if parent !== root { parent.isOpen = false }
         }
         if root.numberOfChildren > 0 { made.outlineRoot = root }
-        guard made.pageCount > 0, let data = made.writtenAnew() else {
+        guard made.pageCount > 0, let data = made.fileAsRead?.writtenAnew(for: made, protection: .unchanged) ?? made.writtenAnew().map({ PageObjectFile.drawnIntoPages($0) }) else {
             notice = ShortcutsActions.Failure.notWritten.localizedDescription
             return nil
         }
-        return ExportedFile(data: PageObjectFile.drawnIntoPages(data), name: suggestedName(listed), contentType: .pdf)
+        return ExportedFile(data: data, name: suggestedName(listed), contentType: .pdf)
     }
 
     /// Not the name of one of the files, which the new PDF would then be saved over.

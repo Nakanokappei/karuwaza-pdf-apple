@@ -74,7 +74,7 @@ extension UIViewController {
     func mayClose(_ document: UIDocument?) async -> Bool {
         guard let document, let file = document.openFile, file.unsavedChanges.hasChangedSinceSave, file.isOnlyWrittenAnew else { return true }
         let name = document.fileURL.deletingPathExtension().lastPathComponent
-        switch await askAboutNewFile(for: name, protection: file.passwordProtection.noticeForNewFile) {
+        switch await askAboutNewFile(for: name, protection: file.noticeForNewFile) {
         case .cancel: return false
         case .saveAs:
             do {

@@ -6,7 +6,8 @@ import PDFKit
 ///
 /// Only what belongs to the page itself comes along: what it draws, its size, and its annotations. What belongs to the
 /// other document stays behind: its layers, its structure (tags), scripts, attached files, and what apps keep for
-/// themselves. A page that draws with layers is drawn again by Quartz, so that what they hide does not come to light.
+/// themselves. Form fields become fields of the form of this document (`addForms`). A page that draws with layers is drawn
+/// again by Quartz, so that what they hide does not come to light.
 struct InsertedPage {
     /// The boxes of a page, and how large its unit is.
     private static let boxKeys = ["MediaBox", "CropBox", "BleedBox", "TrimBox", "ArtBox"]
@@ -33,6 +34,17 @@ struct InsertedPage {
         private var copiers: [ObjectIdentifier: ObjectCopier] = [:]
         /// What the PDFs Quartz wrote have in common, such as their color space.
         private var parts: [Data: PDFStructure.Reference] = [:]
+        /// The forms the fields on inserted pages are from, in the order they come in.
+        fileprivate var forms: [Form] = []
+
+        /// What is taken over of the form of one file.
+        fileprivate struct Form {
+            let file: PageSourceFile
+            /// The fields that have others below them, by their place in that file: the ones here, with those copied so far.
+            var groups: [PDFStructure.Reference: (copy: PDFStructure.Reference, dictionary: PDFRawDictionary, kids: [Data])] = [:]
+            /// The fields at the top.
+            var fields: [PDFStructure.Reference] = []
+        }
 
         /// Says where a page of a file will be, before anything that may lead to it is copied.
         mutating func willCopy(_ source: PageSource, to reference: PDFStructure.Reference) {
@@ -84,6 +96,40 @@ struct InsertedPage {
         }
     }
 
+    /// What is not taken over with a field: its place in the form, and scripts.
+    private static let leftOfFields: Set<String> = ["Kids", "Parent", "AA"]
+
+    /// Puts a field on a page into the form: below copies of those it is below in its own, or at the top. False when they do
+    /// not hold together.
+    private static func addField(_ annotation: Annotation, as new: PDFStructure.Reference, _ result: inout PDFRawDictionary, of file: PageSourceFile,
+                                 to forms: inout [Copiers.Form], with copier: inout ObjectCopier, _ save: inout AppendedSave) -> Bool {
+        guard let structure = file.structure, let old = annotation.reference, let chain = AppendedForms.fields(above: old, in: structure) else { return false }
+        // A signature is one of the other document.
+        if chain.lazy.compactMap({ $0.dictionary.name("FT") }).first == "Sig" { result.remove(["V"]) }
+        let index = forms.firstIndex { $0.file === file } ?? forms.count
+        if index == forms.count { forms.append(.init(file: file)) }
+        var kid = new
+        for (place, field) in chain.dropFirst().enumerated() {
+            guard field.dictionary.name("FT") != "Sig" else { return false }
+            let isKnown = forms[index].groups[field.reference] != nil
+            if !isKnown {
+                var dictionary = PDFRawDictionary()
+                for (key, writtenKey, value) in field.dictionary.entries where !leftOfFields.contains(key) {
+                    guard copier.canCopy(value), let copied = copier.copy(value, to: &save) else { return false }
+                    dictionary.append(key: key, writtenKey: writtenKey, value: copied)
+                }
+                forms[index].groups[field.reference] = (save.newReference(), dictionary, [])
+            }
+            guard let group = forms[index].groups[field.reference]?.copy else { return false }
+            if place == 0 { result.set("Parent", to: group.written) } else { forms[index].groups[chain[place].reference]?.dictionary.set("Parent", to: group.written) }
+            forms[index].groups[field.reference]?.kids.append(kid.written)
+            if isKnown { return true }
+            kid = group
+        }
+        forms[index].fields.append(kid)
+        return true
+    }
+
     /// The page as it is in the document now, and where it comes from. Without that, what Quartz and PDFKit tell of the
     /// page is all there is.
     let page: PDFPage
@@ -109,7 +155,9 @@ struct InsertedPage {
         }
 
         if !annotations.isEmpty, let file = origin.source?.file {
-            guard let references = copiers.withCopier(for: file, { copyAnnotations(from: file, onto: reference, with: &$0, to: &save) }) else { return false }
+            var forms = copiers.forms
+            guard let references = copiers.withCopier(for: file, { copyAnnotations(from: file, onto: reference, with: &$0, forms: &forms, to: &save) }) else { return false }
+            copiers.forms = forms
             result.set("Annots", to: Data("[".utf8) + Data(references.map(\.written).joined(separator: Data(" ".utf8))) + Data("]".utf8))
         }
         return save.set(reference, to: result.written)
@@ -135,7 +183,7 @@ struct InsertedPage {
     }
 
     private func copyAnnotations(from file: PageSourceFile, onto page: PDFStructure.Reference, with copier: inout ObjectCopier,
-                                 to save: inout AppendedSave) -> [PDFStructure.Reference]? {
+                                 forms: inout [Copiers.Form], to save: inout AppendedSave) -> [PDFStructure.Reference]? {
         // They lead to each other, so each gets its reference first.
         let references = annotations.map { annotation in
             let new = save.newReference()
@@ -147,6 +195,7 @@ struct InsertedPage {
             for (key, writtenKey, value) in annotation.dictionary.entries where !AnnotationEntries.ofItsDocument.contains(key) {
                 var value = value
                 switch key {
+                case "Parent" where annotation.read.type == "Widget": continue
                 case "Popup", "Parent", "IRT":
                     guard PDFStructure.Reference(value).map({ copier.copies[$0] != nil }) ?? false else { continue }
                 case "Dest":
@@ -167,6 +216,9 @@ struct InsertedPage {
                 }
             }
             result.set("P", to: page.written)
+            if annotation.read.type == "Widget" {
+                guard Self.addField(annotation, as: reference, &result, of: file, to: &forms, with: &copier, &save) else { return nil }
+            }
             guard save.set(reference, to: result.written) else { return nil }
         }
         return copier.finish(&save) ? references : nil
@@ -204,5 +256,73 @@ struct InsertedPage {
             }
         }
         return result.written
+    }
+}
+
+extension InsertedPage.Copiers {
+    /// Adds the fields that came with the pages to the form of the document. A field with a name that is there already gets
+    /// another one, as two of one name would be one field. False when it cannot be done.
+    mutating func addForms(to save: inout AppendedSave) -> Bool {
+        guard !forms.isEmpty else { return true }
+        guard AppendedForms.canBeAdded(to: save.file), let root = save.file.trailer.reference("Root"), var catalog = save.dictionary(of: root) else { return false }
+        let place = catalog.reference("AcroForm") ?? save.newReference()
+        var form = save.resolved(catalog["AcroForm"]).flatMap(PDFRawDictionary.init) ?? PDFRawDictionary()
+        var fields = save.resolved(form["Fields"]).flatMap(PDFScanner.elements) ?? []
+        var names = AppendedForms.names(of: fields, in: save)
+        var resources = save.resolved(form["DR"]).flatMap(PDFRawDictionary.init) ?? PDFRawDictionary()
+        var fonts = save.resolved(resources["Font"]).flatMap(PDFRawDictionary.init) ?? PDFRawDictionary()
+
+        for taken in forms {
+            for group in taken.groups.values {
+                var dictionary = group.dictionary
+                dictionary.set("Kids", to: Data("[".utf8) + Data(group.kids.joined(separator: Data(" ".utf8))) + Data("]".utf8))
+                guard save.set(group.copy, to: dictionary.written) else { return false }
+            }
+            let catalog = taken.file.structure.flatMap { file in file.trailer.reference("Root").flatMap(file.dictionary) }
+            let source = taken.file.structure?.resolved(catalog?["AcroForm"]).flatMap(PDFRawDictionary.init)
+            for field in taken.fields {
+                guard var dictionary = save.dictionary(of: field) else { return false }
+                // What its own form said for all fields, it says itself.
+                for key in ["DA", "Q"] where dictionary[key] == nil {
+                    if let value = taken.file.structure?.resolved(source?[key]) { dictionary.set(key, to: value) }
+                }
+                if let name = AppendedForms.names(of: [field.written], in: save).first {
+                    var (new, number) = (name, 2)
+                    while !names.insert(new).inserted { (new, number) = ("\(name) \(number)", number + 1) }
+                    if new != name { dictionary.set("T", to: AppendedSave.text(new)) }
+                }
+                guard save.set(field, to: dictionary.written) else { return false }
+                fields.append(field.written)
+            }
+            // The fonts texts are typed in, by the names the fields have for them.
+            let list = taken.file.structure?.resolved(source?["DR"]).flatMap(PDFRawDictionary.init)?["Font"]
+            for (key, writtenKey, value) in taken.file.structure?.resolved(list).flatMap(PDFRawDictionary.init)?.entries ?? [] where fonts[key] == nil {
+                let copied = withCopier(for: taken.file) { copier -> Data? in
+                    guard copier.canCopy(value), let copied = copier.copy(value, to: &save), copier.finish(&save) else { return nil }
+                    return copied
+                }
+                if let copied { fonts.set(key, writtenKey: writtenKey, to: copied) }
+            }
+        }
+        if !fonts.entries.isEmpty {
+            resources.set("Font", to: fonts.written)
+            form.set("DR", to: resources.written)
+        }
+        form.set("Fields", to: Data("[".utf8) + Data(fields.joined(separator: Data(" ".utf8))) + Data("]".utf8))
+        catalog.set("AcroForm", to: place.written)
+        return save.set(place, to: form.written) && save.set(root, to: catalog.written)
+    }
+}
+
+extension PDFPage {
+    /// Takes off the pop-ups PDFKit gave the notes when it made this copy of an inserted page, so that its annotations are
+    /// those in the file it comes from, in the same order. A page with other annotations is left as it is.
+    func removePopupsOfCopy() {
+        guard let kinds = source.flatMap(InsertedPage.annotations)?.map(\.read.type), kinds.count < annotations.count else { return }
+        var made: [PDFAnnotation] = [], place = 0
+        for annotation in annotations {
+            if place < kinds.count, annotation.type == kinds[place] { place += 1 } else if annotation.type == "Popup" { made.append(annotation) } else { return }
+        }
+        if place == kinds.count { made.forEach(removeAnnotation) }
     }
 }

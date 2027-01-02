@@ -292,7 +292,7 @@ extension ViewerModel {
     /// must be gone from the saved file, as Black Out needs. The person has to be told of it before: see
     /// `blackOutConsequences`.
     func replacePages(_ redrawn: PageRedraw.Result, for originals: [PDFPage], removesContent: Bool = false, actionName: String) {
-        if removesContent, permitsChangingPages() { document.fileAsRead?.otherChangeWasMade() }
+        if removesContent, permitsChangingPages() { document.fileAsRead?.contentWillBeRemoved(by: redrawn.pages) }
         document.keepAlive(redrawn.holder)
         apply(.replace(zip(originals, redrawn.pages).map { PageReplacement(old: $0, new: $1) }), actionName: actionName)
     }

@@ -1089,8 +1089,12 @@ final class ViewerModel {
 
     /// The pages, in page order, as the bytes of a PDF of their own, keeping each page's
     /// rotation, comments and form entries; shared by Extract Page and Split File.
-    /// Nil when no page is left or PDFKit cannot write them.
-    func pdfData(ofPagesAt indices: [Int]) -> Data? {
+    /// Nil when no page is left or they cannot be written. `source` is the document made ready for that, which takes its
+    /// time and is the same for all parts of a file.
+    func pdfData(ofPagesAt indices: [Int], from source: ExtractedPages? = nil) -> Data? {
+        let places = indices.sorted().filter { (0..<pageCount).contains($0) }
+        if !places.isEmpty, let data = (source ?? ExtractedPages(of: document))?.data(ofPagesAt: places) { return data }
+        // A file that cannot be read to the end here, or a document of none, is left to PDFKit.
         // Copies, because a page belongs to one document at a time.
         let pages = indices.sorted().compactMap { document.page(at: $0)?.copy() as? PDFPage }
         guard !pages.isEmpty else { return nil }
@@ -1122,7 +1126,7 @@ final class ViewerModel {
     /// annotations, bookmarks, Document Info, Password Protection, Clear Form) comes through
     /// here. The undo usually makes the opposite edit through the same function, which
     /// registers its own undo in turn, so Redo walks forward again. Save takes every edit for one
-    /// that PDFKit has to write, except one that says Save adds it to the file (FileAsRead.swift).
+    /// that only PDFKit can write, except one that says Save adds it to the file (FileAsRead.swift).
     func registerUndo(actionName: String, isAddedToFile: Bool = false,
                       _ undo: @escaping @MainActor (ViewerModel) -> Void) {
         undoManager?.registerUndo(withTarget: self) { model in
@@ -1251,6 +1255,8 @@ enum PageEdit {
     @MainActor
     func applyIfAllowed(to document: PDFDocument) throws(PageEditError) -> PageEdit {
         try Self.checkAllowed(in: document)
+        let replaced: [PageReplacement] = if case let .replace(replacements) = self { replacements } else { [] }
+        document.fileAsRead?.pagesWillChange(in: document, replaced: replaced)
         return apply(to: document)
     }
 

@@ -42,6 +42,7 @@ enum ShortcutsActions {
     static func openPDF(_ data: Data, fileName: String) throws(Failure) -> PDFDocument {
         guard let document = PDFFileDocument.parsedPDF(from: data) else { throw .notAPDF(fileName: fileName) }
         guard !document.isLocked else { throw .locked(fileName: fileName) }
+        document.fileAsRead = FileAsRead(contents: data)
         return document
     }
 
@@ -50,6 +51,8 @@ enum ShortcutsActions {
     static func savedData(of document: PDFDocument) throws(Failure) -> Data {
         // A document with no pages is saved as an empty page tree, as Save does.
         if document.pageCount == 0 { return PDFFileDocument.emptyPDFData }
+        // With its changes added to the file, as Save does, or written anew here.
+        if let file = document.fileAsRead, let data = file.savedData(of: document) ?? file.writtenAnew(for: document, protection: .unchanged) { return data }
         guard let data = PasswordProtection.unchanged.savedData(of: document) else { throw .notWritten }
         // PDFKit writes some encrypted files (AES-256 with only a permissions password) without
         // their encryption. A shortcut hands the file on unseen, so an unprotected copy of a
