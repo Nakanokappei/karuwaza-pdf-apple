@@ -162,6 +162,7 @@
 		819BD2947B5DC4C0D5093DCE /* PagePicture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BD0B746580E9B3CFE26DAAE /* PagePicture.swift */; };
 		820540A013AB1FD2FBA9E925 /* ThumbnailToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92260C57F68A41B3BC666660 /* ThumbnailToolsTests.swift */; };
 		83968884A4460E372BE3C6FD /* LoungeSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6FEBE28D8B0B41AC15869F3 /* LoungeSearch.swift */; };
+		83A4776D31187F8937B71330 /* PageContentFont.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F94092CE35F1A4EC8400748 /* PageContentFont.swift */; };
 		85C5551210FFA98E64079B3F /* LoungeSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAC7AA2B7AAD60B2754456FC /* LoungeSelection.swift */; };
 		867D4336132DDA168093C0E0 /* LoungeGreeting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 196AC487DED3CD5489681D2E /* LoungeGreeting.swift */; };
 		873886885DC25DE6FA531BBB /* OCRDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36208AE8C43197503F0A4B2E /* OCRDialog.swift */; };
@@ -344,6 +345,7 @@
 		1B2CC673F9AE2DD1EDCC728D /* PDFLayersTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFLayersTests.swift; sourceTree = "<group>"; };
 		1B5FA0E2F965A7EB01C204BC /* FolderAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderAccess.swift; sourceTree = "<group>"; };
 		1BF10EE95D372472168E6D1F /* OpenHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenHistory.swift; sourceTree = "<group>"; };
+		1F94092CE35F1A4EC8400748 /* PageContentFont.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageContentFont.swift; sourceTree = "<group>"; };
 		20B2BC09691F96BD0EF6658C /* AppendedAnnotations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppendedAnnotations.swift; sourceTree = "<group>"; };
 		22105E3A1786A08C30F6E855 /* CompressPDFSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompressPDFSession.swift; sourceTree = "<group>"; };
 		221E570EF398A3A795A12028 /* AppIconMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconMenu.swift; sourceTree = "<group>"; };
@@ -837,6 +839,7 @@
 				6E75E82DD95CC725C3DDBF7E /* OrganizePagesSession.swift */,
 				843F1C3DECD472C518FC9243 /* PageBookmarkMark.swift */,
 				5E404561F615C6914D0A8FB7 /* PageCommands.swift */,
+				1F94092CE35F1A4EC8400748 /* PageContentFont.swift */,
 				AB0063F815A2A698B7DE6520 /* PageContentTree.swift */,
 				B20EE371433F229215678539 /* PageDestinations.swift */,
 				61840E38DF6580AE5B1A4E74 /* PageDisplay.swift */,
@@ -1164,6 +1167,7 @@
 				F53AF25F3C0E9CC0BE39EB3B /* PDFVersion.swift in Sources */,
 				5ED9DEA7B508D1339A390D3A /* PageBookmarkMark.swift in Sources */,
 				5A584205EE8A441D4CD7915B /* PageCommands.swift in Sources */,
+				83A4776D31187F8937B71330 /* PageContentFont.swift in Sources */,
 				915CA4F3038548D3855BD3FE /* PageContentTree.swift in Sources */,
 				D46FBDDA72E411DBFE181702 /* PageDestinations.swift in Sources */,
 				F0CD5496E6CB3A64D62E4747 /* PageDisplay.swift in Sources */,

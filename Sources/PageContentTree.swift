@@ -17,8 +17,9 @@ struct PageContentPart: Identifiable, Sendable {
         case pdfLayer(name: String)
         /// A drawing within the drawing (form XObject). Not called a form, which is what one fills in.
         case drawing
-        /// Text, however many operators show it one after the other: each may be a word or a single letter.
-        case text
+        /// Text that lies together, however many operators show it: each may be a word or a single letter. With its first
+        /// words, or none where the font does not tell them.
+        case text(words: String?)
         /// A picture, with its size in pixels.
         case image(width: Int, height: Int)
         /// Lines and areas drawn one after the other.
@@ -33,7 +34,7 @@ struct PageContentPart: Identifiable, Sendable {
     /// The topmost first, as in the rest of the panel: what is drawn last.
     fileprivate(set) var parts: [PageContentPart] = []
     /// What it takes up in the page's own space, as far as it is not clipped away: null for what is not seen at all, and
-    /// infinite for a gradient that nothing bounds. Nil when that is not known, as for text, and for what has text in it.
+    /// infinite for a gradient that nothing bounds. Nil when that is not known, as for text whose font is missing.
     fileprivate(set) var area: CGRect?
 
     /// The area of everything in it, or nil when that is not known of all.
@@ -95,6 +96,12 @@ private final class PageContentReader {
         var toPage = CGAffineTransform.identity
         /// What is not clipped away, as a rectangle around it.
         var clip = CGRect.infinite
+        // How text is shown, which belongs to what q keeps.
+        var font: PageContentFont?
+        var textSize: CGFloat = 0
+        var letterSpacing: CGFloat = 0, wordSpacing: CGFloat = 0, lineSpacing: CGFloat = 0, rise: CGFloat = 0
+        /// How wide letters are made, 1 for as they are.
+        var stretch: CGFloat = 1
     }
     private var space = Space()
     private var keptSpaces: [Space] = []
@@ -104,6 +111,13 @@ private final class PageContentReader {
     /// are drawn by, which may lie a little outside.
     private var path = CGRect.null
     private var clipsToPath = false
+    /// Where the next letter goes, and where its line began.
+    private var textPlace = CGAffineTransform.identity, lineStart = CGAffineTransform.identity
+    /// Where the text shown last ended and how large it was, in the page's space, to tell what goes on from it.
+    private var textEnd: (point: CGPoint, size: CGFloat)?
+    private var fonts: [CGPDFDictionaryRef: PageContentFont] = [:]
+    /// More of a text than this is not kept: a row shows its beginning.
+    private static let mostLetters = 200
 
     init(mostParts: Int, mostOperators: Int) { (self.mostParts, self.mostOperators) = (mostParts, mostOperators) }
 
@@ -139,7 +153,47 @@ private final class PageContentReader {
             reader.openContainer(scanner)
         }
         on(["EMC"]) { scanner, info in PageContentReader.reading(scanner, info)?.closeContainer() }
-        on(["Tj", "TJ", "'", "\""]) { scanner, info in PageContentReader.reading(scanner, info)?.add(.text) }
+        on(["BT"]) { scanner, info in PageContentReader.reading(scanner, info)?.moveText(to: .identity) }
+        on(["Tm"]) { scanner, info in
+            guard let reader = PageContentReader.reading(scanner, info), let m = PageContentReader.matrix(scanner) else { return }
+            reader.moveText(to: m)
+        }
+        on(["Td"]) { scanner, info in
+            guard let reader = PageContentReader.reading(scanner, info), let by = PageContentReader.numbers(2, scanner) else { return }
+            reader.startLine(x: by[0], y: by[1])
+        }
+        on(["TD"]) { scanner, info in
+            guard let reader = PageContentReader.reading(scanner, info), let by = PageContentReader.numbers(2, scanner) else { return }
+            reader.space.lineSpacing = -by[1]
+            reader.startLine(x: by[0], y: by[1])
+        }
+        on(["T*"]) { scanner, info in PageContentReader.reading(scanner, info)?.startLine() }
+        on(["Tf"]) { scanner, info in PageContentReader.reading(scanner, info)?.takeFont(scanner) }
+        on(["Tc"]) { scanner, info in PageContentReader.reading(scanner, info)?.set(\.letterSpacing, scanner) }
+        on(["Tw"]) { scanner, info in PageContentReader.reading(scanner, info)?.set(\.wordSpacing, scanner) }
+        on(["TL"]) { scanner, info in PageContentReader.reading(scanner, info)?.set(\.lineSpacing, scanner) }
+        on(["Ts"]) { scanner, info in PageContentReader.reading(scanner, info)?.set(\.rise, scanner) }
+        on(["Tz"]) { scanner, info in
+            guard let reader = PageContentReader.reading(scanner, info), let percent = PageContentReader.numbers(1, scanner) else { return }
+            reader.space.stretch = percent[0] / 100
+        }
+        on(["Tj"]) { scanner, info in PageContentReader.reading(scanner, info)?.showString(scanner) }
+        on(["'"]) { scanner, info in
+            guard let reader = PageContentReader.reading(scanner, info) else { return }
+            reader.startLine()
+            reader.showString(scanner)
+        }
+        on(["\""]) { scanner, info in
+            guard let reader = PageContentReader.reading(scanner, info) else { return }
+            // The spacings are written before the text, so they come after it here.
+            var string: CGPDFStringRef?
+            guard CGPDFScannerPopString(scanner, &string), let string else { return }
+            reader.set(\.letterSpacing, scanner)
+            reader.set(\.wordSpacing, scanner)
+            reader.startLine()
+            reader.show([.letters(PageContentReader.bytes(of: string))])
+        }
+        on(["TJ"]) { scanner, info in PageContentReader.reading(scanner, info)?.showList(scanner) }
         on(["f", "F", "f*", "B", "B*", "b", "b*", "S", "s"]) { scanner, info in PageContentReader.reading(scanner, info)?.endPath(isDrawn: true) }
         on(["n"]) { scanner, info in PageContentReader.reading(scanner, info)?.endPath(isDrawn: false) }
         on(["W", "W*"]) { scanner, info in PageContentReader.reading(scanner, info)?.clipsToPath = true }
@@ -160,8 +214,8 @@ private final class PageContentReader {
             reader.space = reader.keptSpaces.removeLast()
         }
         on(["cm"]) { scanner, info in
-            guard let reader = PageContentReader.reading(scanner, info), let m = PageContentReader.numbers(6, scanner) else { return }
-            reader.space.toPage = CGAffineTransform(a: m[0], b: m[1], c: m[2], d: m[3], tx: m[4], ty: m[5]).concatenating(reader.space.toPage)
+            guard let reader = PageContentReader.reading(scanner, info), let m = PageContentReader.matrix(scanner) else { return }
+            reader.space.toPage = m.concatenating(reader.space.toPage)
         }
         on(["sh"]) { scanner, info in
             guard let reader = PageContentReader.reading(scanner, info) else { return }
@@ -198,6 +252,10 @@ private final class PageContentReader {
             guard CGPDFScannerPopNumber(scanner, &numbers[index]) else { return nil }
         }
         return numbers
+    }
+
+    private static func matrix(_ scanner: CGPDFScannerRef) -> CGAffineTransform? {
+        numbers(6, scanner).map { CGAffineTransform(a: $0[0], b: $0[1], c: $0[2], d: $0[3], tx: $0[4], ty: $0[5]) }
     }
 
     private func addPoints(_ count: Int, _ scanner: CGPDFScannerRef) {
@@ -240,7 +298,6 @@ private final class PageContentReader {
         let innermost = open.count - 1
         if let last = open[innermost].parts.last {
             switch (last.kind, kind) {
-            case (.text, .text): return
             case let (.paths(before), .paths(more)):
                 let index = open[innermost].parts.count - 1
                 open[innermost].parts[index].kind = .paths(count: before + more)
@@ -251,6 +308,123 @@ private final class PageContentReader {
         }
         if let part = newPart(kind, in: area) { open[innermost].parts.append(part) }
     }
+
+    // MARK: Text
+
+    /// What TJ shows: letters, and how far to go back between them, in thousandths of the text size.
+    private enum Shown { case letters([UInt8]), back(CGFloat) }
+
+    private func set(_ value: WritableKeyPath<Space, CGFloat>, _ scanner: CGPDFScannerRef) {
+        if let number = Self.numbers(1, scanner) { space[keyPath: value] = number[0] }
+    }
+
+    private func takeFont(_ scanner: CGPDFScannerRef) {
+        var name: UnsafePointer<CChar>?, entries: CGPDFDictionaryRef?
+        guard let size = Self.numbers(1, scanner), CGPDFScannerPopName(scanner, &name), let name else { return }
+        space.textSize = size[0]
+        space.font = nil
+        guard let object = resource("Font", name), CGPDFObjectGetValue(object, .dictionary, &entries), let entries else { return }
+        let font = fonts[entries] ?? PageContentFont(entries)
+        fonts[entries] = font
+        space.font = font
+    }
+
+    private func moveText(to place: CGAffineTransform) { (textPlace, lineStart) = (place, place) }
+
+    private func startLine(x: CGFloat = 0, y: CGFloat? = nil) {
+        moveText(to: CGAffineTransform(translationX: x, y: y ?? -space.lineSpacing).concatenating(lineStart))
+    }
+
+    private static func bytes(of string: CGPDFStringRef) -> [UInt8] {
+        CGPDFStringGetBytePtr(string).map { Array(UnsafeBufferPointer(start: $0, count: CGPDFStringGetLength(string))) } ?? []
+    }
+
+    private func showString(_ scanner: CGPDFScannerRef) {
+        var string: CGPDFStringRef?
+        if CGPDFScannerPopString(scanner, &string), let string { show([.letters(Self.bytes(of: string))]) }
+    }
+
+    private func showList(_ scanner: CGPDFScannerRef) {
+        var list: CGPDFArrayRef?
+        guard CGPDFScannerPopArray(scanner, &list), let list else { return }
+        show((0..<CGPDFArrayGetCount(list)).compactMap { index in
+            var string: CGPDFStringRef?, number: CGFloat = 0
+            if CGPDFArrayGetString(list, index, &string), let string { return .letters(Self.bytes(of: string)) }
+            return CGPDFArrayGetNumber(list, index, &number) ? .back(number) : nil
+        })
+    }
+
+    private func show(_ shown: [Shown]) {
+        guard let font = space.font else {
+            textEnd = nil
+            return addText(nil, letterCount: 0, in: nil, from: .zero, size: 0)
+        }
+        let size = space.textSize, toPage = textPlace.concatenating(space.toPage)
+        // How far along the line, and how far what is shown reaches there.
+        var along: CGFloat = 0, reach: ClosedRange<CGFloat>?, words = "", letterCount = 0, unknownCount = 0
+        for part in shown {
+            switch part {
+            case let .back(distance):
+                let gap = -distance / 1000 * size
+                along += gap * (font.isVertical ? -1 : space.stretch)
+                // Many files have no space between words, but leave room.
+                if gap > abs(size) * 0.2 { Self.addSpace(to: &words) }
+            case let .letters(codes):
+                for letter in font.letters(of: codes) {
+                    let width = letter.advance * size * (font.isVertical ? -1 : space.stretch)
+                    reach = min(reach?.lowerBound ?? along, along, along + width)...max(reach?.upperBound ?? along, along, along + width)
+                    let spacing = space.letterSpacing + (letter.isSpaceCode ? space.wordSpacing : 0)
+                    along += width + spacing * (font.isVertical ? -1 : space.stretch)
+                    letterCount += 1
+                    if letter.text == nil { unknownCount += 1 }
+                    Self.add(letter.text ?? "\u{FFFD}", to: &words)
+                }
+            }
+        }
+        textPlace = (font.isVertical ? CGAffineTransform(translationX: 0, y: along) : CGAffineTransform(translationX: along, y: 0)).concatenating(textPlace)
+        guard let reach else { return }
+        let length = reach.upperBound - reach.lowerBound
+        let area = if font.isVertical {
+            // The line goes through the middle of the letters.
+            CGRect(x: -size / 2, y: reach.lowerBound, width: size, height: length).standardized
+        } else {
+            CGRect(from: CGPoint(x: reach.lowerBound, y: space.rise + font.descent * size), to: CGPoint(x: reach.upperBound, y: space.rise + font.ascent * size))
+        }
+        // A few letters that are not known are marked among the others; with more there is nothing to read.
+        addText(unknownCount * 2 > letterCount ? nil : words, letterCount: letterCount, in: area.applying(toPage),
+                from: CGPoint.zero.applying(toPage), size: abs(size) * hypot(toPage.c, toPage.d))
+        textEnd = (CGPoint.zero.applying(textPlace.concatenating(space.toPage)), abs(size) * hypot(toPage.c, toPage.d))
+    }
+
+    /// Adds text that was shown to the one before when they lie together, as the words and lines of a paragraph do.
+    private func addText(_ words: String?, letterCount: Int, in area: CGRect?, from start: CGPoint, size: CGFloat) {
+        let innermost = open.count - 1, seen = area?.intersection(space.clip)
+        guard let last = open[innermost].parts.last, case let .text(before) = last.kind,
+              area == nil && last.area == nil || area.map({ last.area?.insetBy(dx: -size, dy: -size).intersects($0) == true }) == true else {
+            return add(.text(words: words), in: seen)
+        }
+        let index = open[innermost].parts.count - 1
+        if let seen, let old = last.area { open[innermost].parts[index].area = old.union(seen) }
+        guard let words, !words.isEmpty else { return }
+        var all = before ?? ""
+        if let textEnd, hypot(start.x - textEnd.point.x, start.y - textEnd.point.y) > textEnd.size * 0.2 { Self.addSpace(to: &all) }
+        Self.add(words, to: &all)
+        open[innermost].parts[index].kind = .text(words: all)
+    }
+
+    private static func add(_ text: String, to words: inout String) {
+        // Some fonts have signs of their own where control characters are.
+        let text = text.filter { $0.unicodeScalars.allSatisfy { $0.properties.generalCategory != .control } }
+        if words.utf16.count < mostLetters { words += text }
+    }
+
+    /// Japanese and Chinese have no spaces between words, and a line that goes on needs none.
+    private static func addSpace(to words: inout String) {
+        guard let last = words.unicodeScalars.last, last.value < 0x2E80, !last.properties.isWhitespace else { return }
+        add(" ", to: &words)
+    }
+
+    // MARK: Containers, drawings and pictures
 
     /// BMC has a tag; BDC has a tag and then a dictionary, or the name of one among the resources.
     private func openContainer(_ scanner: CGPDFScannerRef) {

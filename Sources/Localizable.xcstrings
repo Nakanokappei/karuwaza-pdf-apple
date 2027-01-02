@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Text “%@”" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキスト「%@」"
+          }
+        }
+      }
+    },
     "Container <%@>" : {
       "localizations" : {
         "ja" : {

@@ -354,7 +354,7 @@ private struct PageContentRow: View {
     }
 
     private func label(_ title: String, _ kind: PageContentPart.Kind) -> some View {
-        Label { Text(verbatim: title) } icon: { Image(systemName: Self.systemImage(of: kind)) }
+        Label { Text(verbatim: Self.shortTitle(of: kind) ?? title).accessibilityLabel(Text(verbatim: title)) } icon: { Image(systemName: Self.systemImage(of: kind)) }
             .labelStyle(PanelLabelStyle())
             .font(.callout)
             .foregroundStyle(.secondary)
@@ -365,11 +365,28 @@ private struct PageContentRow: View {
         case let .container(tag): String(localized: "Container <\(tag)>")
         case let .pdfLayer(name): String(localized: "PDF Layer “\(name)”")
         case .drawing: String(localized: "Drawing")
-        case .text: String(localized: "Text")
+        case let .text(words): Self.words(ofText: words).map { String(localized: "Text “\($0)”") } ?? String(localized: "Text")
         case let .image(width, height): String(localized: "Image, \(String(width)) × \(String(height))")
         case let .paths(count): count == 1 ? String(localized: "Path") : String(localized: "\(count) Paths")
         case .gradient: String(localized: "Gradient")
         }
+    }
+
+    /// What tells a part from others of its kind, which the icon shows already: the panel is narrow, and the whole title
+    /// would be cut off before it.
+    private static func shortTitle(of kind: PageContentPart.Kind) -> String? {
+        switch kind {
+        case let .container(tag): "<\(tag)>"
+        case let .pdfLayer(name): name.isEmpty ? nil : name
+        case let .text(words): Self.words(ofText: words)
+        default: nil
+        }
+    }
+
+    /// The words on one line. Nil when there is nothing to read.
+    private static func words(ofText words: String?) -> String? {
+        let line = words?.split(whereSeparator: \.isWhitespace).joined(separator: " ") ?? ""
+        return line.isEmpty ? nil : line
     }
 
     private static func systemImage(of kind: PageContentPart.Kind) -> String {

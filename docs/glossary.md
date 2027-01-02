@@ -54,6 +54,7 @@ A stamp another app put on a page is listed as "Stamp" too. A signature, mark or
 | PDF Layers | PDF レイヤー | `PDFLayers`: the layers of the PDF itself, which the standard calls optional content. Not `Layer`, which is an annotation or an object |
 | Page Content | ページの内容 | `PageContentTree`, `PageContentPart`: what the page itself is made of, to look at only. The one clicked is framed on the page: `framedContentPart` |
 | Container | コンテナー | `PageContentPart.Kind.container`: marked content |
+| Text | テキスト | `PageContentPart.Kind.text`: words that lie together. Not the Text of the vertical toolbar, which is an object |
 | Drawing | 図 | `PageContentPart.Kind.drawing`: a form XObject. Not "form", which is what one fills in |
 | Show as in the File | ファイルのとおりに表示 | `showPDFLayersAsInFile()` |
 | Bring to Front, Bring Forward, Send Backward, Send to Back | 最前面へ移動, 前面へ移動, 背面へ移動, 最背面へ移動 | `moveLayer(_:toPlace:)`, `StackingOrder` |

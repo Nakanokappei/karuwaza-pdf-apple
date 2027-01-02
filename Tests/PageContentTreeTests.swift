@@ -11,13 +11,14 @@ final class PageContentTreeTests: XCTestCase {
 
     /// A page with this content. /X is a drawing that holds /Y, which has no resources of its own, draws a picture of
     /// the page's and itself; /I is a picture; /L names a layer, and /M what depends on one.
-    private func page(_ content: String) throws -> PDFPage {
+    /// `fonts` are further fonts by name, as the PDF writes them, and `more` the objects from 11 on they need.
+    private func page(_ content: String, fonts: String = "", more: [String] = []) throws -> PDFPage {
         func stream(_ entries: String, _ content: String) -> String { "<< \(entries) /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream" }
         let data = Fixtures.handWrittenPDF(objects: [
             "<< /Type /Catalog /Pages 2 0 R /OCProperties << /OCGs [9 0 R] /D << /Order [9 0 R] >> >> >>",
             "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             """
-            << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F 5 0 R >>
+            << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 4 0 R /Resources << /Font << /F 5 0 R \(fonts) >>
             /XObject << /X 6 0 R /Y 7 0 R /I 8 0 R >> /Properties << /L 9 0 R /M 10 0 R >> >> >>
             """,
             stream("", content),
@@ -27,7 +28,7 @@ final class PageContentTreeTests: XCTestCase {
             stream("/Type /XObject /Subtype /Image /Width 2 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8", "ab"),
             "<< /Type /OCG /Name <FEFF914D7BA1> >>",
             "<< /Type /OCMD /OCGs [9 0 R] >>",
-        ])
+        ] + more)
         file = try Fixtures.open(data).2
         return try XCTUnwrap(file?.pdf.page(at: 0))
     }
@@ -106,8 +107,80 @@ final class PageContentTreeTests: XCTestCase {
         // /X draws a square of 5, and a P with a picture in a corner of it. Its clip and space end with it.
         XCTAssertEqual(try areas("q 2 0 0 2 100 100 cm /X Do Q 0 0 3 3 re f"), [CGRect(x: 0, y: 0, width: 3, height: 3), CGRect(x: 100, y: 100, width: 100, height: 100)])
         XCTAssertEqual(try areas("/A BMC 0 0 3 3 re f /B BMC 10 10 3 3 re f EMC EMC"), [CGRect(x: 0, y: 0, width: 13, height: 13)])
-        XCTAssertEqual(try areas("/A BMC 0 0 3 3 re f BT /F 9 Tf (a) Tj ET EMC"), [nil], "the place of text is not known")
+        XCTAssertEqual(try areas("/A BMC 0 0 3 3 re f BT /None 9 Tf (a) Tj ET EMC"), [nil], "without its font the place of text is not known")
     }
+
+    // MARK: Text
+
+    /// The words of the texts on the top level, the lowest first.
+    private func words(_ content: String, fonts: String = "", more: [String] = []) throws -> [String?] {
+        try PageContentTree(of: XCTUnwrap(page(content, fonts: fonts, more: more).pageRef)).parts.reversed().compactMap {
+            if case let .text(words) = $0.kind { .some(words) } else { nil }
+        }
+    }
+
+    private func table(_ content: String) -> String { "<< /Length \(content.utf8.count) >>\nstream\n\(content)\nendstream" }
+
+    func testWordsThatLieTogetherAreOneText() throws {
+        XCTAssertEqual(try words("BT /F 10 Tf 12 TL 20 180 Td (First) Tj 24 0 Td (line) Tj -24 -12 Td [(sec) 20 (ond) -300 (one)] TJ (third) ' ET"), ["First line second one third"])
+        XCTAssertEqual(try words("BT /F 10 Tf 20 180 Td (Here) Tj 0 -100 Td (there) Tj ET"), ["Here", "there"])
+        let long = try XCTUnwrap(words("BT /F 1 Tf (\(String(repeating: "word ", count: 500))) Tj ET").first ?? nil)
+        XCTAssertEqual(long.count, 200)
+    }
+
+    func testThePlaceOfText() throws {
+        // Helvetica leaves its widths to the reader: a is 0.556 wide.
+        func check(_ content: String, _ expected: CGRect, line: UInt = #line) throws {
+            let area = try XCTUnwrap(areas(content).first ?? nil)
+            for (is_, should) in [(area.minX, expected.minX), (area.minY, expected.minY), (area.width, expected.width), (area.height, expected.height)] {
+                XCTAssertEqual(is_, should, accuracy: 0.05, line: line)
+            }
+        }
+        try check("BT /F 10 Tf 50 60 Td (aa) Tj ET", CGRect(x: 50, y: 57.5, width: 11.12, height: 10))
+        try check("BT /F 10 Tf 2 Tc 200 Tz 50 60 Td (aa) Tj ET", CGRect(x: 50, y: 57.5, width: 26.24, height: 10))
+        try check("2 0 0 2 0 0 cm BT /F 5 Tf 0 1 -1 0 30 20 Tm (aa) Tj ET", CGRect(x: 52.5, y: 40, width: 10, height: 11.12))
+        // The size belongs to what q keeps.
+        try check("/F 10 Tf q /F 90 Tf Q BT 50 60 Td (aa) Tj ET", CGRect(x: 50, y: 57.5, width: 11.12, height: 10))
+        try check("50 50 5 50 re W n BT /F 10 Tf 50 60 Td (aa) Tj ET", CGRect(x: 50, y: 57.5, width: 5, height: 10))
+    }
+
+    func testWordsFromTheEncodingOfTheFont() throws {
+        let fonts = "/D << /Type /Font /Subtype /TrueType /BaseFont /A /Encoding << /BaseEncoding /WinAnsiEncoding /Differences [65 /eacute /uni3042 /g12] >> /FirstChar 65 /Widths [500 500 500 500] >>"
+        XCTAssertEqual(try words("BT /D 9 Tf (ABCD\\223) Tj ET", fonts: fonts), ["éあ\u{FFFD}D“"])
+        XCTAssertEqual(try words("BT /D 9 Tf (CC) Tj ET", fonts: fonts), [nil], "a name that says nothing")
+    }
+
+    func testWordsFromTheTableOfTheFont() throws {
+        let map = "/CMapName /X def 1 begincodespacerange <0000> <FFFF> endcodespacerange 1 beginbfchar <0003> <65E5672C> endbfchar 2 beginbfrange <0010> <0012> <0041> <0020> <0021> [<8A9E> <D83DDE00>] endbfrange"
+        let fonts = "/T << /Type /Font /Subtype /Type0 /BaseFont /A /Encoding /Identity-H /ToUnicode 11 0 R /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /A /DW 900 /W [3 [2000] 16 18 500] >>] >>"
+        let content = "BT /T 10 Tf 20 60 Td <0003001000120020002100FF> Tj ET"
+        XCTAssertEqual(try words(content, fonts: fonts, more: [table(map)]), ["日本AC語😀\u{FFFD}"])
+        let area = try XCTUnwrap(PageContentTree(of: XCTUnwrap(page(content, fonts: fonts, more: [table(map)]).pageRef)).parts.first?.area)
+        XCTAssertEqual(area.width, 20 + 5 + 5 + 27, accuracy: 0.01)
+    }
+
+    func testJapaneseFontsThatAreNotInTheFile() throws {
+        func font(_ encoding: String) -> String {
+            "/J << /Type /Font /Subtype /Type0 /BaseFont /Ryumin-Light /Encoding /\(encoding) /DescendantFonts [<< /Type /Font /Subtype /CIDFontType0 /BaseFont /Ryumin-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (Japan1) /Supplement 2 >> >>] >>"
+        }
+        XCTAssertEqual(try words("BT /J 9 Tf <93FA967B41> Tj ET", fonts: font("90ms-RKSJ-H")), ["日本A"])
+        XCTAssertEqual(try words("BT /J 9 Tf <65E5672C> Tj ET", fonts: font("UniJIS-UTF16-H")), ["日本"])
+        XCTAssertEqual(try words("BT /J 9 Tf <0022034B0CD40E8A0108> Tj ET", fonts: font("Identity-H")), ["Aあ日本A"], "by Adobe's numbers")
+        XCTAssertEqual(try words("BT /J 9 Tf <0022034B> Tj ET", fonts: font("Identity-H").replacingOccurrences(of: "Japan1", with: "Identity")), [nil])
+        // Vertical text goes down from its place.
+        let page = try page("BT /J 10 Tf 100 150 Td <93FA967B> Tj ET", fonts: font("90ms-RKSJ-V"))
+        XCTAssertEqual(PageContentTree(of: try XCTUnwrap(page.pageRef)).parts.first?.area, CGRect(x: 95, y: 130, width: 10, height: 20))
+    }
+
+    func testTablesThatMakeNoSense() {
+        for text in ["", "beginbfrange <00>", "beginbfrange <0000> <FFFFFFFF> <0041>", "beginbfrange <05> <01> [", "begincodespacerange <> <>", "beginbfchar <41> <> <", "[[[]]] << >> %"] {
+            let map = CharacterMap(Data(text.utf8))
+            _ = map.codeLength(at: [65])
+            _ = map.text(of: [65])
+        }
+    }
+
+    // MARK: Framing
 
     func testFramingAndNotFraming() throws {
         let page = try page("0 0 5 5 re f /I Do"), parts = PageContentTree(of: try XCTUnwrap(page.pageRef)).parts
