@@ -103,7 +103,7 @@ extension ViewerModel {
             placePicture(picture, on: page, centeredAt: CGPoint(x: area.midX, y: area.midY), keepsTool: !isLast)
         case .page:
             drawPicture(picture, on: page, in: area)
-            if isLast { annotationTool = .selectText }
+            if isLast { endAnnotationTool() }
         }
         guard !isLast else { return }
         stampInHand?.losesInk()

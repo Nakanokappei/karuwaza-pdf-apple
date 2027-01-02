@@ -55,10 +55,13 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
     var tools: [AnnotationTool] { AnnotationTool.allCases.filter { $0.category == self && !$0.placesPicture } }
 }
 
-/// The tools of the Annotate menu. Select Text leaves the page to PDFKit (scrolling and text
-/// selection); the others turn it into a drawing area where a tap or drag adds an annotation.
+/// The tools of the Annotate menu. The Hand Tool, which is in use until another is picked, moves the
+/// pages and selects nothing, so that nothing is changed by mistake (HandTool.swift). Select Text leaves
+/// the page to PDFKit (scrolling and text selection); the others turn it into a drawing area where a tap
+/// or drag adds an annotation.
 /// Select Annotation picks an annotation already on the page, to move, resize, recolor or delete it.
 enum AnnotationTool: String, CaseIterable, Identifiable {
+    case hand = "Hand Tool"
     case selectText = "Select Text"
     case selectAnnotation = "Select Annotation"
     case note = "Note"
@@ -97,10 +100,10 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     /// The tools that serve every category, listed before them.
     static let selecting = allCases.filter { $0.category == nil }
 
-    /// The category it is listed in; nil for the two that select.
+    /// The category it is listed in; nil for the Hand Tool and the two that select.
     var category: AnnotationCategory? {
         switch self {
-        case .selectText, .selectAnnotation: nil
+        case .hand, .selectText, .selectAnnotation: nil
         case .note, .paperStickyNote, .arrowStickyNote, .filmStickyNote, .callout: .stickyNotes
         case .insertText: .proofreading
         case .freehand, .rectangle, .oval, .line, .arrow: .shapes
@@ -114,7 +117,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
     var options: [AnnotationToolOption] {
         switch self {
         // A picture has the colors chosen in its sheet.
-        case .selectText, .selectAnnotation, .signature, .seal: []
+        case .hand, .selectText, .selectAnnotation, .signature, .seal: []
         case .note, .paperStickyNote, .filmStickyNote, .callout: [.stickyNoteColor]
         case .arrowStickyNote: [.stickyNoteColor, .pattern]
         case .insertText, .freehand, .rectangle, .oval, .line, .arrow, .check, .fillSquare, .fillCircle,
@@ -122,6 +125,8 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Whether the clicks and drags go to the page view itself, with nothing of the app laid over it.
+    var isForReading: Bool { self == .hand || self == .selectText }
     /// The mark this tool makes, or nil for another tool.
     var mark: FillMark? { FillMark(rawValue: rawValue) }
     /// Whether the tool fills in the document, which is Viewing's, rather than annotating it.
@@ -138,6 +143,7 @@ enum AnnotationTool: String, CaseIterable, Identifiable {
 
     var systemImage: String {
         switch self {
+        case .hand: "hand.raised"
         case .selectText: "character.cursor.ibeam"
         case .selectAnnotation: "hand.point.up.left"
         case .note: "note.text"
@@ -701,7 +707,7 @@ extension ViewerModel {
         let keptPoints = points.map { Self.point($0, keptInside: box) }
         let annotation: PDFAnnotation
         switch annotationTool {
-        case .selectText, .selectAnnotation:
+        case .hand, .selectText, .selectAnnotation:
             return
         case .check, .fillSquare, .fillCircle, .circleAround, .roundedBoxAround, .strikeLine, .oneLineText, .textInBoxes,
              .signature, .seal:
@@ -747,7 +753,7 @@ extension ViewerModel {
         selectPlaced(placed)
         // A new note asks for its text right away; then the person is back to reading.
         if annotationTool == .note {
-            annotationTool = .selectText
+            endAnnotationTool()
             editingComment = CommentEditing(annotation: annotation)
         }
     }
@@ -972,7 +978,7 @@ extension ViewerModel {
 
     /// What a click with Select Text at a point of the page view selects: what Select Annotation
     /// would, so that something placed can be deleted without looking for that tool first. A form
-    /// field drawn over it, or under a mark, is still the page view's.
+    /// field drawn over it, or under a mark, is still the page view's. The Hand Tool selects nothing.
     func annotationToSelectWithClick(atView point: CGPoint) -> PlacedAnnotation? {
         guard annotationTool == .selectText, pageObjectTool == nil, !isMarkingBlackOut, let placed = selectableAnnotation(atView: point),
               let (page, pagePoint) = pagePoint(fromView: point),

@@ -311,7 +311,7 @@ final class SealTests: XCTestCase {
                     XCTAssertEqual(model.annotationTool, .seal, "it waits for its place")
                     // Dragged from elsewhere, it goes where the drag ends, no larger for it.
                     Fixtures.asOneStep(undoManager) { model.fillIn(on: page, from: CGPoint(x: 20, y: 30), to: center) }
-                    XCTAssertEqual(model.annotationTool, .selectText)
+                    XCTAssertEqual(model.annotationTool, .hand)
                     XCTAssertNil(model.pictureToPlace)
                 }
                 XCTAssertNil(model.editFailure)

@@ -5,7 +5,7 @@ import SwiftUI
 // selecting and changing them, taking a color from the page and measuring on it. Page objects belong to
 // Editing, as they become part of the page.
 
-/// A tool of the vertical toolbar. While one is picked, the Annotate menu's tool is Select Text.
+/// A tool of the vertical toolbar. While one is picked, the Annotate menu's tool is the Hand Tool.
 enum PageObjectTool: String, CaseIterable, Identifiable {
     /// Selects page objects, to move, resize, restyle or delete them.
     case selection = "Selection Tool"
@@ -141,7 +141,7 @@ extension ViewerModel {
         guard canUse(tool) else { return }
         // The eyedropper also colors the object that is selected.
         let kept = tool == .eyedropper || tool == .selection ? selectedAnnotation.flatMap { $0.annotation.isPageObject ? $0 : nil } : nil
-        annotationTool = .selectText
+        endAnnotationTool()
         pageObjectTool = tool
         selectedAnnotation = kept
     }

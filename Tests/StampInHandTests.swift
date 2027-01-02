@@ -119,7 +119,7 @@ final class StampInHandTests: XCTestCase {
         let (editing, _) = Fixtures.model(for: Fixtures.document(pages: [{ _ in }]), mode: .editing)
         editing.pickUp(StampInHand(stamp(), mode: .once))
         XCTAssertNil(editing.stampInHand)
-        XCTAssertEqual(editing.annotationTool, .selectText)
+        XCTAssertEqual(editing.annotationTool, .hand)
     }
 
     /// For those who cannot point at a place.

@@ -183,7 +183,7 @@ final class DocumentModeTests: XCTestCase {
         let (model, _, _) = model(in: .reviewing)
         model.annotationTool = .rectangle
         model.choose(.viewing)
-        XCTAssertEqual(model.annotationTool, .selectText)
+        XCTAssertEqual(model.annotationTool, .hand)
     }
 
     // MARK: - Permissions

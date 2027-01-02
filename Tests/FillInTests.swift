@@ -173,7 +173,7 @@ final class FillInTests: XCTestCase {
             model.choose(.viewing)
             model.annotationTool = .check
             model.choose(mode)
-            XCTAssertEqual(model.annotationTool, .selectText, "the mark's tool is put away")
+            XCTAssertEqual(model.annotationTool, .hand, "the mark's tool is put away")
             mark(.check, in: area, on: page, model, undoManager)
             XCTAssertEqual(page.annotations.count, 2, mode.rawValue)
         }
@@ -255,7 +255,7 @@ final class FillInTests: XCTestCase {
             Fixtures.asOneStep(undoManager) {
                 model.fillIn(on: file.pdf.page(at: 0)!, from: CGPoint(x: 200, y: 100), to: CGPoint(x: 290, y: 190))
             }
-            XCTAssertEqual(model.annotationTool, .selectText)
+            XCTAssertEqual(model.annotationTool, .hand)
             XCTAssertNil(model.pictureToPlace)
             let signed = try XCTUnwrap(file.pdf.page(at: 0))
             try assertShows(kind, on: signed, "with a signature")

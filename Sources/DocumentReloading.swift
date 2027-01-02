@@ -294,7 +294,7 @@ extension ViewerModel {
         if showsCoverPageAlone != place.showsCoverPageAlone { showsCoverPageAlone = place.showsCoverPageAlone }
         hidesMargins = place.hidesMargins
         // A signature or seal waiting for its place belonged to the file as it was.
-        annotationTool = place.annotationTool.placesPicture ? .selectText : place.annotationTool
+        annotationTool = place.annotationTool.placesPicture ? .hand : place.annotationTool
         annotationColor = place.annotationColor
         paperStickyNoteSize = place.paperStickyNoteSize
         stickyNoteColor = place.stickyNoteColor

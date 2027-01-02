@@ -180,7 +180,7 @@ extension ViewerModel {
         } else if let pictureToPlace {
             drawPicture(pictureToPlace, on: page, in: area)
             // One picture is placed at a time, as when it is an annotation.
-            annotationTool = .selectText
+            endAnnotationTool()
         }
     }
 

@@ -114,7 +114,7 @@ final class OneLineTextTests: XCTestCase {
         XCTAssertNotNil(model.fillInTextEntry)
         model.choose(.editing)
         XCTAssertNil(model.fillInTextEntry)
-        XCTAssertEqual(model.annotationTool, .selectText)
+        XCTAssertEqual(model.annotationTool, .hand)
         fill("編集", in: area, on: page, model, undoManager)
         XCTAssertEqual(page.annotations.count, 1)
     }

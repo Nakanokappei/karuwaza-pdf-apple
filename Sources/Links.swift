@@ -76,13 +76,14 @@ class LinkCheckingPDFView: PDFView {
     /// A click on a form field outside Viewing does nothing: the form is filled in Viewing only
     /// (DocumentMode.swift), and PDFKit has no switch to stop it, so the click never reaches it.
     /// A click on the tab of an arrow sticky note goes to its arrow, and one on an annotation that
-    /// can be changed selects it.
+    /// can be changed selects it. With the Hand Tool a press moves the pages instead (HandTool.swift).
     override func mouseDown(with event: NSEvent) {
         if let model, let tab = model.pressableTab(at: convert(event.locationInWindow, from: nil), in: self) {
             window?.makeFirstResponder(self)
             model.goToArrow(ofTab: tab)
             return
         }
+        if let model, model.annotationTool == .hand, useHand(for: event) { return }
         if let model, !model.canFillForms, isFormField(at: convert(event.locationInWindow, from: nil)) {
             window?.makeFirstResponder(self)
             return
@@ -96,6 +97,10 @@ class LinkCheckingPDFView: PDFView {
             return
         }
         super.mouseDown(with: event)
+    }
+
+    override func setCursorFor(_ area: PDFAreaOfInterest) {
+        if !setHandCursor(for: area) { super.setCursorFor(area) }
     }
 
     /// Whether the button pressed goes up again on the spot. Otherwise the drag is given back to

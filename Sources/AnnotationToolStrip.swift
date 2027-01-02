@@ -10,8 +10,8 @@ extension ViewerModel {
     /// selected text and not picked.
     var toolStripCategory: AnnotationCategory? { isMarkingBlackOut ? nil : annotationTool.category }
 
-    /// Ends the picked tool: the page scrolls and its text can be selected again.
-    func endAnnotationTool() { annotationTool = .selectText }
+    /// Ends the picked tool: the Hand Tool, which changes nothing, is in use again.
+    func endAnnotationTool() { annotationTool = .hand }
 }
 
 #if os(iOS)

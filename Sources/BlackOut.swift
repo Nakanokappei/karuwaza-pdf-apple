@@ -63,7 +63,7 @@ extension ViewerModel {
         guard canBlackOut else { return }
         guard permitsChangingPages() else { return }
         // The drawing tools would take the same drags.
-        annotationTool = .selectText
+        endAnnotationTool()
         blackOutAreas = []
     }
 

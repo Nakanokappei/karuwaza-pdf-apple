@@ -81,17 +81,17 @@ extension ViewerModel {
     /// Out under way, and typing in a form field. Called as the mode changes.
     func leaveWhatModeDisallows() {
         if !documentMode.allowsFillingIn {
-            if annotationTool.isFillIn { annotationTool = .selectText }
+            if annotationTool.isFillIn { endAnnotationTool() }
             fillInTextEntry = nil
         }
         if !documentMode.allowsAnnotating {
-            annotationTool = .selectText
+            if !annotationTool.isForReading || pageObjectTool != nil { endAnnotationTool() }
             editingComment = nil
             proofreadingEntry = nil
         }
         if !documentMode.allowsEditingDocument {
             if isMarkingBlackOut { cancelBlackOut() }
-            if pageObjectTool?.needsEditing == true { annotationTool = .selectText }
+            if pageObjectTool?.needsEditing == true { endAnnotationTool() }
             pageObjectTextEntry = nil
         }
         if !documentMode.allowsFillingForms { endFormFieldTyping() }

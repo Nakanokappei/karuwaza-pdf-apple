@@ -56,8 +56,9 @@ final class ViewerModel {
     /// The document's bookmarks (outline), read once the document is unlocked.
     private(set) var bookmarks: [BookmarkItem] = []
 
-    /// The tool picked in the Annotate menu; anything but Select Text turns the page into a drawing area.
-    var annotationTool: AnnotationTool = .selectText {
+    /// The tool picked in the Annotate menu; anything but the Hand Tool and Select Text turns the page into a
+    /// drawing area.
+    var annotationTool: AnnotationTool = .hand {
         didSet {
             // One tool at a time; `pick` puts one of the vertical toolbar's in its place.
             pageObjectTool = nil
