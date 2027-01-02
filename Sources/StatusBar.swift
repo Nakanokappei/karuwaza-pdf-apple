@@ -4,11 +4,12 @@ import SwiftUI
 /// The status bar along the bottom of a document, as Word has one. On the Mac and on an iPad's wide window; an iPhone has no room for it and
 /// keeps its page menu.
 ///
-/// On the left, where the pages are: Previous Page, the page number field and Next Page; then what
-/// the document is: its protection and permissions, its form or digital signature, and the size of
-/// the page shown. On the right, how they are shown and what may be done to them: Focus, the mode
-/// (Viewing, Reviewing, Editing), Page Display, then Zoom Out, the zoom slider, Zoom In and the
-/// zoom in percent, which takes a typed zoom.
+/// On the left, from the abstract to the concrete to the detail: what the document is (its
+/// protection and permissions, its form or digital signature), the size of the page shown, and
+/// then where the pages are: Previous Page, the page number field and Next Page. On the right,
+/// how they are shown and what may be done to them: Focus, the mode (Viewing, Reviewing, Editing),
+/// Page Display, then Zoom Out, the zoom slider, Zoom In and the zoom in percent, which takes a
+/// typed zoom.
 struct StatusBar<PageNumber: View>: View {
     let model: ViewerModel
     /// The page number field, whose typing the document's view holds.
@@ -19,6 +20,9 @@ struct StatusBar<PageNumber: View>: View {
 
     var body: some View {
         HStack(spacing: 4) {
+            if !model.isLocked {
+                DocumentProperties(model: model)
+            }
             Group {
                 Button("Previous Page", systemImage: "chevron.up") { model.goToPreviousPage() }
                     .disabled(!model.canGoToPreviousPage)
@@ -29,9 +33,6 @@ struct StatusBar<PageNumber: View>: View {
                     .help(Text("Next Page"))
             }
             .disabled(!hasPages)
-            if !model.isLocked {
-                DocumentProperties(model: model)
-            }
             Spacer(minLength: 8)
             FocusButton(model: model)
             DocumentModeMenu(model: model)
@@ -233,12 +234,12 @@ private struct ZoomEntry: View {
 /// What the document is, in the status bar: whether it is protected and what its permissions
 /// allow (pressed: Password Protection), whether it has a form to fill or a digital signature
 /// (pressed: the first field, or what the signature means here), and the size of the page shown.
+/// A line at its end sets it apart from the page controls.
 private struct DocumentProperties: View {
     let model: ViewerModel
     @AppStorage(LengthUnit.key) private var lengthUnit = LengthUnit.usual
 
     var body: some View {
-        Divider().frame(height: 16)
         permissionsButton
         if model.hasFormFields {
             Button("Form", systemImage: "list.bullet.rectangle") { model.goToFirstFormField() }
@@ -249,12 +250,20 @@ private struct DocumentProperties: View {
                 .help(Text("Digital Signature"))
         }
         if let page = model.document.page(at: model.currentPageIndex) {
-            Text(verbatim: PageSize.description(of: page, in: lengthUnit))
+            // As wide on every page, so the page controls on its right do not move while the person
+            // goes through pages of different sizes. A longer size is written smaller to fit.
+            Text(verbatim: PageSize.longUsualDescription(in: lengthUnit))
+                .hidden()
+                .overlay(alignment: .leading) {
+                    Text(verbatim: PageSize.description(of: page, in: lengthUnit))
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("Page Size: \(PageSize.description(of: page, in: lengthUnit))"))
+                }
                 .monospacedDigit()
                 .lineLimit(1)
-                .foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Page Size: \(PageSize.description(of: page, in: lengthUnit))"))
         }
+        Divider().frame(height: 16)
     }
 
     /// A closed lock while the document is protected by a password, an open one otherwise; its
@@ -348,6 +357,13 @@ enum PageSize: String, CaseIterable {
         let isSideways = page.rotation % 180 != 0
         let shown = isSideways ? CGSize(width: box.height, height: box.width) : box
         return description(ofSize: shown, in: unit)
+    }
+
+    /// As long a description as pages usually have, which the status bar keeps room for: two sides
+    /// of 999 mm, with all the digits a side below a meter has in any of the units.
+    static func longUsualDescription(in unit: LengthUnit) -> String {
+        let side = 999 * LengthUnit.millimeters.points
+        return description(ofSize: CGSize(width: side, height: side), in: unit)
     }
 
     /// The description of a size in points: see `description(of:in:)`.
