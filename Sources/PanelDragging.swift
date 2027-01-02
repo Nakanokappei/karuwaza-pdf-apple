@@ -1,8 +1,7 @@
 #if os(macOS)
 import AppKit
 
-// What the toolbars (ToolbarDocking.swift), the annotation panels (FloatingAnnotationPanels.swift) and the
-// sidebar's panels (SidebarPanels.swift) share: they float over the document in front, and are dragged
+// What the toolbars (ToolbarDocking.swift) and the panels (Panels.swift) share: they float over the document in front, and are dragged
 // from one window into another.
 
 /// Follows the pointer through one drag, until the button goes up or Escape is pressed. A monitor and not

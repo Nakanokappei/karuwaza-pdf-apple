@@ -1,9 +1,8 @@
 #if os(macOS)
 import SwiftUI
 
-// What every panel has alike, whether it is an annotation panel (AnnotationDock.swift), a group of the
-// sidebar's panels (SidebarDocks.swift) or a toolbar (ToolbarDocking.swift): the button at the left that
-// closes it, the menu at the right with its options, and the look it has while it floats. A panel that was
+// What every group of panels (PanelDocks.swift) and toolbar (ToolbarDocking.swift) has alike: the button at the left
+// that closes it, the menu at the right with its options, and the look it has while it floats. A panel that was
 // closed comes back to its place from View > Panels, or from the same submenu in the options of another.
 
 /// The heading of a panel: the close button, what the panel puts between, and its options. The horizontal
@@ -14,7 +13,7 @@ struct PanelHeading<Middle: View, Options: View>: View {
     let model: ViewerModel
     /// The panel's name, for VoiceOver: there are buttons like these in each.
     let name: String
-    /// Nil where there is nothing to close, as in the panel that an icon of the dock opens.
+    /// Nil where there is nothing to close, as in the panel that an icon opens.
     var close: (() -> Void)?
     @ViewBuilder let middle: Middle
     /// What can be done with this panel. Closing it and the other panels are added here.
@@ -84,30 +83,22 @@ struct PanelsMenu: View {
     let model: ViewerModel
     /// The View menu has the toolbars beside this submenu.
     var hasToolbars = true
-    @AppStorage(AnnotationDock.isOpenKey) private var isDockOpen = false
 
     var body: some View {
-        let sidebar = SidebarPanels.shared, annotations = AnnotationPanels.shared
+        let panels = Panels.shared
         Menu("Panels") {
-            ForEach(SidebarPanel.allCases) { panel in
+            ForEach(Panel.allCases) { panel in
+                // The lists of the document, the tools, and what is on the page.
+                if panel == .markers || panel == .elements { Divider() }
                 Toggle(panel.title, isOn: Binding {
-                    model.isSidebarShown && sidebar.arrangement.group(of: panel) != nil
+                    model.arePanelsShown && panels.arrangement.group(of: panel) != nil
                 } set: { isOpen in
                     if isOpen {
-                        sidebar.open(panel)
-                        model.isSidebarShown = true
+                        panels.open(panel)
+                        model.arePanelsShown = true
                     } else {
-                        sidebar.close([panel])
+                        panels.close([panel])
                     }
-                })
-            }
-            Divider()
-            ForEach(AnnotationCategory.allCases) { category in
-                Toggle(category.title, isOn: Binding {
-                    annotations.arrangement.floating[category] != nil
-                        || isDockOpen && annotations.arrangement.docked.contains(category)
-                } set: { isOpen in
-                    if isOpen { annotations.open(category) } else { annotations.close(category) }
                 })
             }
             if hasToolbars {

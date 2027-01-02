@@ -41,15 +41,16 @@ These names are written into files and must not change, or what people have kept
 
 - the folder `Seals` in Application Support, and the names of the properties and cases of `Seal`; `texture` is what versions before the materials had instead, and is still written for them, and `resin` is what buffalo horn was called at first, and `blue` indigo
 - `/KaruwazaSeal`, the key that marks a placed stamp in a PDF
-- `"Signature & Seal"`, the raw value of `AnnotationCategory.signatureAndSeal`, kept with where its panel is
+- `"Signature & Seal"`, the raw value of `Panel.signatureAndSeal`, kept with where the panel is
 
 A stamp another app put on a page is listed as "Stamp" too. A signature, mark or text placed here is listed by its own name.
 
-## Layers
+## Elements and Layers
 
 | Interface (English) | Interface (Japanese) | Code |
 |---|---|---|
-| Layers | レイヤー | `AnnotationCategory.layers`, `LayerList`, `Layer` |
+| Elements | 要素 | `Panel.elements`, `ElementList`, `ElementKind`: the same `Layer`s by what they are. Not the structure elements of a tagged PDF |
+| Layers | レイヤー | `Panel.layers`, `LayerList`, `Layer` |
 | PDF Layers | PDF レイヤー | `PDFLayers`: the layers of the PDF itself, which the standard calls optional content. Not `Layer`, which is an annotation or an object |
 | Page Content | ページの内容 | `PageContentTree`, `PageContentPart`: what the page itself is made of, to look at only. The one clicked is framed on the page: `framedContentPart` |
 | Container | コンテナー | `PageContentPart.Kind.container`: marked content |

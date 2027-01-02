@@ -592,8 +592,7 @@ struct DocumentView: View {
             #if os(macOS)
             // The panels come and go beside the page view, which stays the same view.
             pageView
-                .modifier(SidebarDocks(model: model))
-                .modifier(AnnotationDockBeside(model: model, sidebarWidth: model.isSidebarShown ? SidebarPanels.shared.dockedWidth : 0))
+                .modifier(PanelDocks(model: model))
             #else
             pagesWithSidebar
             #endif

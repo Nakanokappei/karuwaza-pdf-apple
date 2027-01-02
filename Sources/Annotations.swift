@@ -22,11 +22,9 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
     case signatureAndSeal = "Signature & Seal"
     /// The color of annotations added from now on, whatever their tool; it has no tools itself.
     case color = "Color"
-    /// What lies on the page and in which order (LayersPanel.swift); it has no tools either.
-    case layers = "Layers"
 
-    /// Those that a menu lists; the others are panels only, or a menu of their own.
-    static let withTools = allCases.filter { $0 != .color && $0 != .layers }
+    /// Those that a menu lists; the color is a panel, or a menu of its own.
+    static let withTools = allCases.filter { $0 != .color }
     /// Whether it fills in the document, which is Viewing's, rather than annotating it.
     var isFillingIn: Bool { self == .fillIn || self == .signatureAndSeal }
 
@@ -48,7 +46,6 @@ enum AnnotationCategory: String, CaseIterable, Identifiable {
         case .fillIn: "square.and.pencil"
         case .signatureAndSeal: "signature"
         case .color: "paintpalette"
-        case .layers: "square.3.layers.3d"
         }
     }
 
@@ -615,7 +612,7 @@ extension ViewerModel {
         switch category {
         case .markers, .stickyNotes, .proofreading, .shapes: canAnnotate
         case .fillIn, .signatureAndSeal: fillInPlacement != nil
-        case .color, .layers: true
+        case .color: true
         }
     }
 }

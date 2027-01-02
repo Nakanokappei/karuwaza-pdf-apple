@@ -234,7 +234,7 @@ struct FileTabDragArea: NSViewRepresentable {
 }
 
 /// A view that tells a click from a drag, for what is dragged by AppKit: a file tab, or the heading of
-/// an annotation panel (FloatingAnnotationPanels.swift).
+/// a panel (Panels.swift).
 class ClickOrDragView: NSView {
     /// Where the mouse went down, until the drag starts or the mouse goes up.
     private var mouseDownEvent: NSEvent?

@@ -3,17 +3,15 @@ import SwiftUI
 import XCTest
 @testable import KaruwazaPDF
 
-/// Annotation panels put in another order and out of the dock: what is kept, what a drag does, and
-/// that a floating panel acts on the document in front without keeping the keys or the document.
+/// Panels with tools out of the columns: a floating one acts on the document in front without keeping the keys or
+/// the document.
 @MainActor
-final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
-    private typealias Arrangement = AnnotationPanelArrangement
-
-    /// A window with a document's pages and its dock, too faint to be seen, so that it can be on the
+final class FloatingToolPanelsTests: PanelTestCase {
+    /// A window with a document's pages and its panels, too faint to be seen, so that it can be on the
     /// screen without getting in the way.
-    private func makeWindow(_ model: ViewerModel, _ panels: AnnotationPanels, at origin: CGPoint = CGPoint(x: 300, y: 100)) -> NSWindow {
+    private func makeWindow(_ model: ViewerModel, _ panels: Panels, at origin: CGPoint = CGPoint(x: 300, y: 100)) -> NSWindow {
         let host = NSHostingView(rootView: PDFKitView(model: model)
-            .modifier(AnnotationDockBeside(model: model, panels: panels))
+            .modifier(PanelDocks(model: model, panels: panels))
             .defaultAppStorage(panels.defaults))
         let window = NSWindow(contentRect: CGRect(origin: origin, size: CGSize(width: 700, height: 900)),
                               styleMask: [.titled], backing: .buffered, defer: false)
@@ -24,10 +22,9 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
     }
 
     /// Panels of a test's own, following a menu target of its own, and let go of afterwards.
-    private func makePanels(_ defaults: UserDefaults? = nil) throws -> (AnnotationPanels, KeyDocumentWindow) {
+    private func makePanels() throws -> (Panels, KeyDocumentWindow) {
         let keyDocument = KeyDocumentWindow()
-        let panels = AnnotationPanels(defaults: try defaults ?? defaultsOfItsOwn(), keyDocument: keyDocument)
-        panels.defaults.set(true, forKey: AnnotationDock.isOpenKey)
+        let panels = Panels(defaults: try defaultsOfItsOwn(), keyDocument: keyDocument)
         panels.start()
         addTeardownBlock { @MainActor in
             keyDocument.model = nil
@@ -36,140 +33,24 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         return (panels, keyDocument)
     }
 
-    private func area(in window: NSWindow) -> AnnotationDockArea? {
-        func find(_ view: NSView) -> AnnotationDockArea? {
-            view as? AnnotationDockArea ?? view.subviews.lazy.compactMap(find).first
-        }
-        return window.contentView.flatMap(find)
+    /// The window a panel floats in.
+    private func floatingWindow(of panel: Panel, _ panels: Panels) -> PanelWindow? {
+        panels.arrangement.group(of: panel).flatMap { panels.windows[$0.id] }
     }
 
-    // MARK: What is kept
-
-    func testArrangementIsKept() {
-        var arrangement = Arrangement()
-        XCTAssertEqual(arrangement.docked, AnnotationCategory.allCases)
-        arrangement.dock(.color, at: 0)
-        arrangement.float(.signatureAndSeal, at: CGPoint(x: -120.5, y: 800))
-        arrangement.float(.shapes, at: CGPoint(x: 5, y: 6))
-        arrangement.close(.shapes)
-        arrangement.close(.markers)
-        var read = Arrangement(rawValue: arrangement.rawValue)
-        XCTAssertEqual(read, arrangement)
-        XCTAssertEqual(read.closed, [.shapes, .markers])
-        XCTAssertEqual(read.order.first, .color)
-        XCTAssertEqual(read.floating, [.signatureAndSeal: CGPoint(x: -120.5, y: 800)])
-        XCTAssertFalse(read.docked.contains(.signatureAndSeal))
-        XCTAssertFalse(read.docked.contains(.markers))
-        read.open(.shapes)
-        XCTAssertEqual(read.floating[.shapes], CGPoint(x: 5, y: 6))
-    }
-
-    /// Whatever the defaults hold, every panel is there once.
-    func testArrangementReadsAnyText() {
-        let read = Arrangement(rawValue: "Shapes,Unknown@1 2,Shapes@5 5,Color@10 20,Markers@nan 3,Fill In@7,,@,Proofreading@a b")
-        XCTAssertEqual(read.order, [.shapes, .color, .markers, .fillIn, .proofreading, .stickyNotes, .signatureAndSeal, .layers])
-        XCTAssertEqual(read.floating, [.color: CGPoint(x: 10, y: 20)])
-        XCTAssertEqual(Arrangement(rawValue: ""), Arrangement())
-    }
-
-    func testAnotherOrder() {
-        var arrangement = Arrangement()
-        arrangement.dock(.markers, at: 2)
-        XCTAssertEqual(arrangement.docked.prefix(3), [.stickyNotes, .proofreading, .markers])
-        arrangement.dock(.markers, at: 7)
-        XCTAssertEqual(arrangement.docked.last, .markers)
-        // Returned with the button, a panel goes to where it was.
-        let before = arrangement
-        arrangement.float(.shapes, at: .zero)
-        arrangement.dock(.shapes)
-        XCTAssertEqual(arrangement, before)
-        // The only one in the dock.
-        for category in AnnotationCategory.allCases { arrangement.float(category, at: .zero) }
-        arrangement.dock(.fillIn, at: 0)
-        XCTAssertEqual(arrangement.docked, [.fillIn])
-        XCTAssertEqual(Set(arrangement.order).count, AnnotationCategory.allCases.count)
-    }
+    private static let withTools = Panel.allCases.filter { $0.category != nil }
 
     /// A panel kept on a display that is gone comes onto the nearest one.
     func testPanelsStayOnAScreen() {
         let screen = CGRect(x: 0, y: 0, width: 1000, height: 700), size = CGSize(width: 210, height: 100)
         func place(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            AnnotationPanels.placeOnScreen(CGPoint(x: x, y: y), size: size, visibleFrames: [screen])
+            Panels.placeOnScreen(CGPoint(x: x, y: y), size: size, visibleFrames: [screen])
         }
         XCTAssertEqual(place(500, 300), CGPoint(x: 500, y: 300))
         XCTAssertEqual(place(500, 50), CGPoint(x: 500, y: 50))
         XCTAssertEqual(place(2500, 900), CGPoint(x: 790, y: 700))
         XCTAssertEqual(place(-900, -300), CGPoint(x: 0, y: 100))
-        XCTAssertEqual(AnnotationPanels.placeOnScreen(CGPoint(x: 5, y: 5), size: size, visibleFrames: []), CGPoint(x: 5, y: 5))
-    }
-
-    // MARK: Dragging
-
-    /// By dragging: to another place in the dock, out of it, along the screen, and back into it.
-    func testDraggingAPanel() throws {
-        let (panels, keyDocument) = try makePanels()
-        let model = model(mode: .editing)
-        let window = makeWindow(model, panels)
-        window.orderFront(nil)
-        defer { window.close() }
-        keyDocument.model = model
-        wait { (self.area(in: window)?.rows.count ?? 0) == AnnotationCategory.allCases.count }
-        let area = try XCTUnwrap(area(in: window)), dock = try XCTUnwrap(area.frameOnScreen)
-        func topLeft(_ category: AnnotationCategory) throws -> CGPoint { try XCTUnwrap(area.topLeftOnScreen(of: category)) }
-        func grab(_ category: AnnotationCategory, at topLeft: CGPoint) {
-            panels.beginDragging(category, at: CGPoint(x: topLeft.x + 20, y: topLeft.y - 10), panelTopLeft: topLeft)
-        }
-
-        // Over the lower half of the second panel: after it.
-        grab(.markers, at: try topLeft(.markers))
-        let second = try XCTUnwrap(area.rows[.stickyNotes]), secondTop = try topLeft(.stickyNotes)
-        panels.dragMoved(to: CGPoint(x: dock.midX, y: secondTop.y - second.height + 3))
-        XCTAssertTrue(panels.dropTarget?.dock === area)
-        XCTAssertEqual(panels.dropTarget?.index, 1)
-        XCTAssertTrue(panels.windows.isEmpty)
-        panels.endDragging()
-        XCTAssertEqual(panels.arrangement.docked.prefix(2), [.stickyNotes, .markers])
-        XCTAssertNil(panels.draggedPanel)
-        XCTAssertNil(panels.dropTarget)
-
-        // Out of the dock: it floats at once, under the pointer where it was taken hold of.
-        wait { area.rows[.stickyNotes]?.minY == 0 }
-        grab(.shapes, at: try topLeft(.shapes))
-        panels.dragMoved(to: CGPoint(x: dock.minX - 100, y: dock.midY))
-        let floating = try XCTUnwrap(panels.windows[.shapes])
-        XCTAssertTrue(floating.isVisible)
-        XCTAssertEqual(floating.frame.minX, dock.minX - 120, accuracy: 1)
-        XCTAssertEqual(floating.frame.maxY, dock.midY + 10, accuracy: 1)
-        panels.dragMoved(to: CGPoint(x: dock.minX - 200, y: dock.midY - 50))
-        panels.endDragging()
-        XCTAssertFalse(panels.arrangement.docked.contains(.shapes))
-        XCTAssertEqual(Arrangement(rawValue: try XCTUnwrap(panels.defaults.string(forKey: AnnotationPanels.arrangementKey))),
-                       panels.arrangement)
-        let place = try XCTUnwrap(panels.arrangement.floating[.shapes])
-        XCTAssertEqual(place.x, dock.minX - 220, accuracy: 1)
-
-        // Escape puts it back where it was.
-        grab(.shapes, at: place)
-        panels.dragMoved(to: CGPoint(x: place.x - 30, y: place.y))
-        panels.cancelDragging()
-        panels.updateWindows()
-        XCTAssertEqual(panels.arrangement.floating[.shapes], place)
-        XCTAssertEqual(try XCTUnwrap(panels.windows[.shapes]).frame.minX, place.x, accuracy: 1)
-        grab(.shapes, at: place)
-        panels.dragMoved(to: CGPoint(x: dock.midX, y: dock.midY))
-        XCTAssertLessThan(floating.alphaValue, 1)
-        panels.cancelDragging()
-        XCTAssertEqual(floating.alphaValue, 1)
-
-        // Back into the dock, at its top.
-        grab(.shapes, at: place)
-        panels.dragMoved(to: CGPoint(x: dock.midX, y: dock.maxY - 2))
-        XCTAssertEqual(panels.dropTarget?.index, 0)
-        panels.endDragging()
-        wait { panels.windows.isEmpty }
-        XCTAssertEqual(panels.arrangement.docked.first, .shapes)
-        XCTAssertTrue(panels.windows.isEmpty)
-        XCTAssertFalse(floating.isVisible)
+        XCTAssertEqual(Panels.placeOnScreen(CGPoint(x: 5, y: 5), size: size, visibleFrames: []), CGPoint(x: 5, y: 5))
     }
 
     // MARK: The document in front
@@ -184,17 +65,16 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         weak var closed: ViewerModel?
         closed = first
         let second = model(mode: .viewing)
-        panels.defaults.set("", forKey: AnnotationDock.foldedPanelsKey)
         keyDocument.model = first
-        panels.float(.shapes, from: AnnotationDockArea())
-        wait { panels.windows[.shapes]?.isVisible == true }
+        panels.float(.shapes)
+        wait { floatingWindow(of: .shapes, panels)?.isVisible == true }
 
         func pressRectangle() throws {
             // The elements hold the document's model; they go before it is looked whether it went.
             try autoreleasepool {
                 var button: NSObject?
                 wait {
-                    button = panels.windows[.shapes]?.contentView.flatMap { view in
+                    button = floatingWindow(of: .shapes, panels)?.contentView.flatMap { view in
                         Self.buttons(in: view).first { $0.name == String(localized: "Rectangle") }?.element
                     }
                     return button != nil
@@ -207,11 +87,11 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         XCTAssertNotEqual(second.annotationTool, .rectangle)
 
         // Another window or tab comes to the front; for a moment there is none, and the panel stays.
-        let window = panels.windows[.shapes]
+        let floating = floatingWindow(of: .shapes, panels)
         keyDocument.model = nil
         keyDocument.model = second
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
-        XCTAssertTrue(panels.windows[.shapes] === window)
+        XCTAssertTrue(floatingWindow(of: .shapes, panels) === floating)
         second.documentMode = .editing
         first?.annotationTool = .selectText
         try pressRectangle()
@@ -227,14 +107,14 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         wait { panels.windows.isEmpty }
         XCTAssertTrue(panels.windows.isEmpty)
         second.exitFocus()
-        wait { panels.windows[.shapes]?.isVisible == true }
-        XCTAssertNotNil(panels.windows[.shapes])
+        wait { floatingWindow(of: .shapes, panels)?.isVisible == true }
+        XCTAssertNotNil(floatingWindow(of: .shapes, panels))
 
         // The Lounge's tab, or no window at all.
         keyDocument.model = nil
         wait { panels.windows.isEmpty }
         XCTAssertTrue(panels.windows.isEmpty)
-        XCTAssertNotNil(panels.arrangement.floating[.shapes])
+        XCTAssertEqual(panels.arrangement.floating.map(\.group.panels), [[.shapes]])
     }
 
     /// The window of a document that closes takes its model off the panels too.
@@ -245,8 +125,8 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
             let model = model(mode: .editing)
             closed = model
             keyDocument.model = model
-            panels.float(.markers, from: AnnotationDockArea())
-            wait { panels.windows[.markers]?.isVisible == true }
+            panels.float(.markers)
+            wait { floatingWindow(of: .markers, panels)?.isVisible == true }
             keyDocument.model = nil
         }
         wait { closed == nil }
@@ -281,14 +161,14 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         controller.showWindow(nil)
         try saysItIsMain(window)
         wait { documents.allSatisfy { $0.tab.model != nil } }
-        let panels = AnnotationPanels(defaults: try defaultsOfItsOwn())
+        let panels = Panels(defaults: try defaultsOfItsOwn())
         panels.start()
-        panels.float(.markers, from: AnnotationDockArea())
+        panels.float(.markers)
         for document in documents {
             controller.select(document.tab)
-            wait { KeyDocumentWindow.shared.model === document.tab.model && panels.windows[.markers] != nil }
+            wait { KeyDocumentWindow.shared.model === document.tab.model && floatingWindow(of: .markers, panels) != nil }
             XCTAssertTrue(KeyDocumentWindow.shared.model === document.tab.model)
-            XCTAssertNotNil(panels.windows[.markers])
+            XCTAssertNotNil(floatingWindow(of: .markers, panels))
         }
         controller.select(nil)
         wait { panels.windows.isEmpty }
@@ -312,13 +192,13 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         wait { model.pdfView != nil }
         let pdfView = try XCTUnwrap(model.pdfView)
         keyDocument.model = model
-        for category in AnnotationCategory.allCases { panels.float(category, from: AnnotationDockArea()) }
-        wait { panels.windows.count == AnnotationCategory.allCases.count }
+        for panel in Self.withTools { panels.float(panel) }
+        wait { panels.windows.count == Self.withTools.count }
         var pressed = 0
-        for category in AnnotationCategory.allCases {
+        for panel in Self.withTools {
             var names: [String] = []
             wait {
-                names = panels.windows[category]?.contentView.map { Self.buttons(in: $0).map(\.id) } ?? []
+                names = floatingWindow(of: panel, panels)?.contentView.map { Self.buttons(in: $0).map(\.id) } ?? []
                 return !names.isEmpty
             }
             for name in names {
@@ -326,7 +206,7 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
                 XCTAssertTrue(window.firstResponder === thumbnails)
                 var button: NSObject?
                 wait {
-                    button = panels.windows[category]?.contentView.flatMap { view in
+                    button = floatingWindow(of: panel, panels)?.contentView.flatMap { view in
                         Self.buttons(in: view).first { $0.id == name }?.element
                     }
                     return button != nil
@@ -334,14 +214,14 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
                 Self.press(try XCTUnwrap(button, name))
                 var pagesHaveKeys: Bool { (window.firstResponder as? NSView)?.isDescendant(of: pdfView) == true }
                 wait { pagesHaveKeys }
-                XCTAssertTrue(pagesHaveKeys, "\(category) \(name)")
+                XCTAssertTrue(pagesHaveKeys, "\(panel) \(name)")
                 pressed += 1
                 // Closed, it is brought back for the next button.
-                panels.open(category)
+                panels.open(panel)
             }
         }
         // A button to close in each, and six colors.
-        XCTAssertGreaterThanOrEqual(pressed, 8 + 6)
+        XCTAssertGreaterThanOrEqual(pressed, 7 + 6)
     }
 
     /// A click on a dimmed button acts on nothing, but gives the keys back as well.
@@ -357,9 +237,9 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         let pdfView = try XCTUnwrap(model.pdfView)
         keyDocument.model = model
         // With no text selected, both of its buttons are dimmed.
-        panels.float(.markers, from: AnnotationDockArea())
-        wait { panels.windows[.markers]?.isVisible == true }
-        let panel = try XCTUnwrap(panels.windows[.markers])
+        panels.float(.markers)
+        wait { floatingWindow(of: .markers, panels)?.isVisible == true }
+        let panel = try XCTUnwrap(floatingWindow(of: .markers, panels))
         window.makeFirstResponder(thumbnails)
         for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             let event = NSEvent.mouseEvent(with: type, location: CGPoint(x: 60, y: 20), modifierFlags: [],
@@ -372,8 +252,7 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
         XCTAssertTrue(pagesHaveKeys)
     }
 
-    /// The button in the heading closes a panel, in the dock and floating. Opened again it is where it was, and
-    /// the dock opens for it.
+    /// The button in the heading closes a panel, in a column and floating. Opened again it is where it was.
     func testClosingWithTheButton() throws {
         let (panels, keyDocument) = try makePanels()
         setScreenReader(true)
@@ -392,35 +271,28 @@ final class FloatingAnnotationPanelsTests: AnnotationPanelTestCase {
             }
             Self.press(try XCTUnwrap(button))
         }
+        let before = panels.arrangement.right.map(\.panels)
         try pressClose { window.contentView }
-        XCTAssertEqual(panels.arrangement.docked, AnnotationCategory.allCases.filter { $0 != .markers })
-        panels.defaults.set(false, forKey: AnnotationDock.isOpenKey)
+        XCTAssertNil(panels.arrangement.group(of: .markers))
         panels.open(.markers)
-        XCTAssertEqual(panels.arrangement.docked, AnnotationCategory.allCases)
-        XCTAssertTrue(panels.defaults.bool(forKey: AnnotationDock.isOpenKey))
+        XCTAssertEqual(panels.arrangement.right.map(\.panels), before)
 
-        panels.float(.markers, from: AnnotationDockArea())
-        let place = try XCTUnwrap(panels.arrangement.floating[.markers])
-        try pressClose { panels.windows[.markers]?.contentView }
+        panels.float(.markers)
+        let place = try XCTUnwrap(panels.arrangement.floating.first?.frame)
+        try pressClose { floatingWindow(of: .markers, panels)?.contentView }
         wait { panels.windows.isEmpty }
         XCTAssertTrue(panels.windows.isEmpty)
-        XCTAssertTrue(panels.defaults.bool(forKey: AnnotationDock.isOpenKey))
         panels.open(.markers)
-        XCTAssertEqual(panels.arrangement.floating, [.markers: place])
-        panels.returnToDock(.markers)
-        XCTAssertEqual(panels.arrangement.docked, AnnotationCategory.allCases)
-
-        for category in AnnotationCategory.allCases { panels.close(category) }
-        XCTAssertFalse(panels.defaults.bool(forKey: AnnotationDock.isOpenKey), "the dock closes with its last panel")
+        XCTAssertEqual(panels.arrangement.floating.map(\.frame), [place])
     }
 
     /// A click leaves the document's window in front, with its keys.
     func testFloatingPanelDoesNotTakeTheFront() throws {
         let (panels, keyDocument) = try makePanels()
         keyDocument.model = model(mode: .editing)
-        panels.float(.markers, from: AnnotationDockArea())
-        wait { panels.windows[.markers] != nil }
-        let panel = try XCTUnwrap(panels.windows[.markers])
+        panels.float(.markers)
+        wait { floatingWindow(of: .markers, panels) != nil }
+        let panel = try XCTUnwrap(floatingWindow(of: .markers, panels))
         XCTAssertTrue(panel.becomesKeyOnlyIfNeeded)
         XCTAssertFalse(panel.canBecomeMain)
         XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))

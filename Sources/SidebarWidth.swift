@@ -41,10 +41,10 @@ private struct SidebarGrip: View {
 /// The handle on the edge of a column of panels that is toward the pages. Beside the thumbnails, not over
 /// them: a scroll bar may be there.
 struct SidebarHandle: View {
-    let side: SidebarSide
+    let side: PanelSide
     /// How wide the column is now.
     let width: CGFloat
-    let panels: SidebarPanels
+    let panels: Panels
     @State private var isHovering = false
     /// The width when the drag began.
     @State private var widthAtStart: CGFloat = 0
@@ -61,9 +61,9 @@ struct SidebarHandle: View {
                 }
             }
             .onHover { isHovering = $0 }
-            .help(Text("Drag to change the width of the sidebar"))
+            .help(Text("Drag to change the width of the panels"))
             .accessibilityElement()
-            .accessibilityLabel(Text("Sidebar Width"))
+            .accessibilityLabel(Text("Width of the Panels"))
             .accessibilityValue(Text(verbatim: "\(Int(width))"))
             .accessibilityAdjustableAction { direction in
                 switch direction {
