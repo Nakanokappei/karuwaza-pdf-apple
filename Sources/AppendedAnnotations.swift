@@ -193,7 +193,7 @@ enum AppendedAnnotations {
             guard list != inFile else { continue }
             // The list is written into the page, also where it was an object, which pages may share.
             var result = page
-            result.set("Annots", to: Data("[".utf8) + Data(list.joined(separator: Data(" ".utf8))) + Data("]".utf8))
+            result.set("Annots", to: PDFScanner.array(list))
             guard save.set(pages[index], to: result.written) else { return false }
         }
         return true
@@ -335,8 +335,7 @@ final class Spelling {
             return result + Data("]".utf8)
         }
         if let reference = PDFStructure.Reference(value) { return digest(reference) }
-        var scanner = PDFScanner(value, at: 0)
-        return scanner.string().map(PDFScanner.literal) ?? value
+        return PDFScanner.string(of: value).map(PDFScanner.literal) ?? value
     }
 
     /// The same for two objects that say the same, with all they refer to. Nil when that cannot be told.
@@ -352,7 +351,7 @@ final class Spelling {
         defer { open.remove(reference) }
         guard var content = spelled(object.value) else { return nil }
         if let stream = object.stream { content += Data(SHA256.hash(data: stream)) }
-        let digest = Data("(\(SHA256.hash(data: content).map(PDFScanner.hexadecimal).joined()))".utf8)
+        let digest = Data("(\(PDFScanner.hexadecimal(SHA256.hash(data: content))))".utf8)
         digests[reference] = digest
         return digest
     }
@@ -374,8 +373,7 @@ struct ObjectCopier {
 
     init(source: PDFStructure) {
         (self.source, spelling) = (source, nil)
-        let catalog = source.trailer.reference("Root").flatMap(source.dictionary)
-        let properties = source.resolved(catalog?["OCProperties"]).flatMap(PDFRawDictionary.init)
+        let properties = source.resolved(source.catalog?["OCProperties"]).flatMap(PDFRawDictionary.init)
         layers = Set(source.resolved(properties?["OCGs"]).flatMap(PDFScanner.elements)?.compactMap(PDFStructure.Reference.init) ?? [])
     }
 

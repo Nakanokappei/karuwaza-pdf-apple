@@ -7,8 +7,9 @@ import Foundation
 ///
 /// In an encrypted file, what is added is encrypted as the rest is (PDFEncryption.swift).
 ///
-/// The version before stays readable in the file. That is why this is never used where something has to
-/// be gone from it: not for Black Out, and not for a field of Document Info that was emptied. A deleted
+/// The version before stays readable in the file. That is why a file is never saved like this where
+/// something has to be gone from it: not after Black Out, and not after a field of Document Info was emptied.
+/// Changes are then added in memory only, and the file is written anew from that (WrittenAnew.swift). A deleted
 /// annotation is no longer in the document, but its bytes are still in the file.
 struct AppendedSave {
     /// What belongs to one cross-reference section or stream alone and is not taken into a new one.
@@ -170,6 +171,9 @@ struct AppendedSave {
         return String(data: bytes, encoding: .windowsCP1252) ?? String(data: bytes, encoding: .isoLatin1) ?? ""
     }
 
+    /// The text a value in a file says when it is a string; nil for any other value.
+    static func decodedString(_ value: Data) -> String? { PDFScanner.string(of: value).map(decoded) }
+
     /// A time as it is written in a file.
     static func date(_ time: Date) -> String {
         let formatter = DateFormatter()
@@ -183,7 +187,11 @@ struct AppendedSave {
     /// second is a new one for each version. Nil for one that is not two strings.
     static func renewed(_ identifier: Data) -> Data? {
         guard let halves = PDFScanner.elements(of: identifier), halves.count == 2 else { return nil }
-        let new = withUnsafeBytes(of: UUID().uuid) { $0.map(PDFScanner.hexadecimal).joined() }
-        return Data("[".utf8) + halves[0] + Data(" <\(new)>]".utf8)
+        return PDFScanner.array([halves[0], newIdentifier()])
+    }
+
+    /// One half of a file's identifier, as no other file has it.
+    static func newIdentifier() -> Data {
+        withUnsafeBytes(of: UUID().uuid) { PDFScanner.hexadecimalString($0) }
     }
 }

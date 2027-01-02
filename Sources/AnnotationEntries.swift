@@ -82,7 +82,7 @@ struct AnnotationEntries {
             // Places on the page are written as their numbers, one after another.
             if let points = array as? [NSValue], !(array is [NSNumber]) { return Data(numbers(points.map(\.quadPoint).flatMap { [$0.x, $0.y] }).utf8) }
             let elements = array.compactMap { written($0, isText: false) }
-            return elements.count == array.count ? Data("[".utf8) + Data(elements.joined(separator: Data(" ".utf8))) + Data("]".utf8) : nil
+            return elements.count == array.count ? PDFScanner.array(elements) : nil
         case let dictionary as [AnyHashable: Any]:
             var result = PDFRawDictionary()
             for (key, value) in dictionary {

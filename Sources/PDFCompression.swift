@@ -194,47 +194,7 @@ struct PDFImage {
     /// The bytes of a string or a stream.
     private static func bytes(of object: PDFObject, in file: PDFObjects) -> [UInt8]? {
         if let id = object.reference, file.streams[id] != nil { return file.contents(ofStream: id).map([UInt8].init) }
-        guard case let .string(written) = file.resolve(object) else { return nil }
-        let inside = [UInt8](written.dropFirst().dropLast())
-        if written.first == UInt8(ascii: "<") {
-            var digits = inside.compactMap { Character(UnicodeScalar($0)).hexDigitValue }
-            if digits.count % 2 == 1 { digits.append(0) }
-            return stride(from: 0, to: digits.count, by: 2).map { UInt8(digits[$0] * 16 + digits[$0 + 1]) }
-        }
-        var bytes: [UInt8] = [], index = 0
-        while index < inside.count {
-            var byte = inside[index]
-            index += 1
-            if byte == UInt8(ascii: "\\"), index < inside.count {
-                byte = inside[index]
-                index += 1
-                switch byte {
-                case UInt8(ascii: "n"): byte = 10
-                case UInt8(ascii: "r"): byte = 13
-                case UInt8(ascii: "t"): byte = 9
-                case UInt8(ascii: "b"): byte = 8
-                case UInt8(ascii: "f"): byte = 12
-                case UInt8(ascii: "0")...UInt8(ascii: "7"):
-                    var code = Int(byte - UInt8(ascii: "0"))
-                    for _ in 0..<2 where index < inside.count && (UInt8(ascii: "0")...UInt8(ascii: "7")).contains(inside[index]) {
-                        code = code * 8 + Int(inside[index] - UInt8(ascii: "0"))
-                        index += 1
-                    }
-                    byte = UInt8(truncatingIfNeeded: code)
-                case 10: continue
-                case 13:
-                    if index < inside.count, inside[index] == 10 { index += 1 }
-                    continue
-                default: break
-                }
-            } else if byte == 13 {
-                // A line end of any kind counts as this one.
-                if index < inside.count, inside[index] == 10 { index += 1 }
-                byte = 10
-            }
-            bytes.append(byte)
-        }
-        return bytes
+        return file.resolve(object)?.string.map([UInt8].init)
     }
 
     // MARK: JPEG

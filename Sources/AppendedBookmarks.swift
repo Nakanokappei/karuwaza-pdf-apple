@@ -11,7 +11,7 @@ enum AppendedBookmarks {
     /// The object of each bookmark in the file, by its path, with the outline itself at the empty path (missing
     /// when there is none). Nil when the bookmarks do not hold together.
     private static func references(in file: PDFStructure) -> [[Int]: PDFStructure.Reference]? {
-        guard let catalog = file.trailer.reference("Root").flatMap(file.dictionary) else { return nil }
+        guard let catalog = file.catalog else { return nil }
         guard catalog["Outlines"] != nil else { return [:] }
         guard let root = catalog.reference("Outlines") else { return nil }
         var references: [[Int]: PDFStructure.Reference] = [[]: root]

@@ -6,7 +6,7 @@ import SwiftUI
 /// than an annotation: other apps show and print it, and it cannot be moved or deleted as a
 /// comment. Recognize Text adds its invisible text this way, and Page Numbers & Watermark its
 /// text. The copies keep the page's boxes, rotation and annotations; swap them in with
-/// ViewerModel.replacePages(_:actionName:), which also carries bookmarks and links over.
+/// ViewerModel.replacePages(_:for:removesContent:actionName:), which also carries bookmarks and links over.
 ///
 /// The drawing callback is handed the page as written in the file and decides what to draw, so
 /// a caller can also draw something in place of the original content (a picture of the page,

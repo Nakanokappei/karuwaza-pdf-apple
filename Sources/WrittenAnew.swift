@@ -65,8 +65,7 @@ extension PDFObject {
     /// The bytes a string says.
     var string: Data? {
         guard case let .string(written) = self else { return nil }
-        var scanner = PDFScanner(written, at: 0)
-        return scanner.string()
+        return PDFScanner.string(of: written)
     }
 
     private var withPlainNames: PDFObject {
@@ -245,9 +244,8 @@ extension AppendedSave {
             objects.catalog?["Extensions"] = .dictionary(extensions)
         }
         // The first half of the identifier says which file it is, and older kinds of encryption depend on it.
-        func identifier() -> PDFObject { .string(Data("<\(withUnsafeBytes(of: UUID().uuid) { $0.map(PDFScanner.hexadecimal).joined() })>".utf8)) }
         let first = objects.resolve(objects.trailer["ID"])?.array?.first
-        objects.trailer["ID"] = .array([first ?? identifier(), identifier()])
+        objects.trailer["ID"] = .array([first ?? .string(AppendedSave.newIdentifier()), .string(AppendedSave.newIdentifier())])
         return objects.fileData(version: version?.text ?? PDFVersion.written.text, protection: fileProtection)
     }
 }

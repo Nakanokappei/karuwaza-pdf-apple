@@ -238,6 +238,9 @@ struct PDFStructure {
         return Reference(value).map { object($0)?.value } ?? value
     }
 
+    /// The dictionary at the root of the file, from which everything else in it is reached.
+    var catalog: PDFRawDictionary? { trailer.reference("Root").flatMap(dictionary) }
+
     /// How far up a page's entries are looked for, against a tree that leads back to itself.
     private static let deepestPage = 64
 
@@ -254,7 +257,7 @@ struct PDFStructure {
 
     /// The pages in their order, or nil when the page tree does not hold together.
     func pages() -> [Reference]? {
-        guard let root = trailer.reference("Root"), let first = dictionary(of: root)?.reference("Pages") else { return nil }
+        guard let first = catalog?.reference("Pages") else { return nil }
         var pages: [Reference] = []
         var visited: Set<Int> = []
         // What is still to look at, the next one last.
@@ -499,9 +502,7 @@ struct PDFRawDictionary {
     func signedInteger(_ key: String) -> Int? { self[key].flatMap { Int(String(decoding: $0, as: UTF8.self)) } }
 
     func string(_ key: String) -> Data? {
-        guard let value = self[key] else { return nil }
-        var scanner = PDFScanner(value, at: 0)
-        return scanner.string()
+        self[key].flatMap(PDFScanner.string)
     }
 
     func dictionary(_ key: String) -> PDFRawDictionary? {
@@ -718,6 +719,12 @@ struct PDFScanner {
         return result
     }
 
+    /// The bytes a value says when it is a string; nil for any other value.
+    static func string(of value: Data) -> Data? {
+        var scanner = PDFScanner(value, at: 0)
+        return scanner.string()
+    }
+
     /// The characters between the parentheses, with what is written after a backslash read.
     private static func unescaped(_ written: [UInt8]) -> Data {
         var result = Data()
@@ -773,6 +780,11 @@ struct PDFScanner {
         }
     }
 
+    /// An array of these values, each as it is written.
+    static func array(_ elements: [Data]) -> Data {
+        Data("[".utf8) + Data(elements.joined(separator: Data(" ".utf8))) + Data("]".utf8)
+    }
+
     /// The value with every string in it, and every reference, also in arrays and dictionaries, replaced by
     /// what the closures give for it, from what it says and how it is written. Nil when one of them gives nil.
     static func rewriting(_ written: Data, string: (Data, _ written: Data) -> Data? = { $1 },
@@ -814,12 +826,19 @@ struct PDFScanner {
     /// A PDF string of these bytes: readable where it is plain text, otherwise in hexadecimal digits.
     static func literal(_ string: Data) -> Data {
         guard string.allSatisfy({ (0x20...0x7E).contains($0) }) else {
-            return Data("<\(string.map(hexadecimal).joined())>".utf8)
+            return hexadecimalString(string)
         }
         let escaped = String(decoding: string, as: UTF8.self)
             .replacing("\\", with: "\\\\").replacing("(", with: "\\(").replacing(")", with: "\\)")
         return Data("(\(escaped))".utf8)
     }
+
+    /// A PDF string of these bytes in hexadecimal digits, also where they could be read.
+    static func hexadecimalString(_ bytes: some Sequence<UInt8>) -> Data {
+        Data("<\(hexadecimal(bytes))>".utf8)
+    }
+
+    static func hexadecimal(_ bytes: some Sequence<UInt8>) -> String { bytes.map { hexadecimal($0) }.joined() }
 
     static func hexadecimal(_ byte: UInt8) -> String {
         (byte < 16 ? "0" : "") + String(byte, radix: 16, uppercase: true)

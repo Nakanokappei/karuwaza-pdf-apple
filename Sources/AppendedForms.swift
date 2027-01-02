@@ -27,7 +27,7 @@ enum AppendedForms {
     /// Whether what is filled in can be added. A form that is in the file a second time as XFA cannot: other apps
     /// would go on showing what that says.
     static func canBeAdded(to file: PDFStructure) -> Bool {
-        guard let catalog = file.trailer.reference("Root").flatMap(file.dictionary) else { return false }
+        guard let catalog = file.catalog else { return false }
         guard let form = catalog["AcroForm"] else { return true }
         return file.resolved(form).flatMap(PDFRawDictionary.init).map { $0["XFA"] == nil } ?? false
     }
@@ -59,10 +59,7 @@ enum AppendedForms {
                 guard save.set(reference, to: result.written), var dictionary = save.dictionary(of: field) else { return false }
                 if text.isEmpty {
                     // PDFKit writes what a field holds as its default as well. Any other default is the form's own.
-                    func said(_ key: String) -> Data? {
-                        var scanner = PDFScanner(save.file.resolved(dictionary[key]) ?? Data(), at: 0)
-                        return scanner.string()
-                    }
+                    func said(_ key: String) -> Data? { save.file.resolved(dictionary[key]).flatMap(PDFScanner.string) }
                     if said("DV") == said("V") { dictionary.remove(["DV"]) }
                     dictionary.remove(["V", "RV", "I"])
                     guard save.set(field, to: dictionary.written), !(fields(above: field, in: save.file)?.dropFirst().contains { $0.dictionary["V"] != nil } ?? true)
@@ -128,10 +125,7 @@ enum AppendedForms {
 
     /// The texts of all fields at the top of the form, by which they are told apart.
     static func names(of fields: [Data], in save: AppendedSave) -> Set<String> {
-        Set(fields.compactMap { save.resolved($0).flatMap(PDFRawDictionary.init)?["T"] }.compactMap { name in
-            var scanner = PDFScanner(save.resolved(name) ?? name, at: 0)
-            return scanner.string().map(AppendedSave.decoded)
-        })
+        Set(fields.compactMap { save.resolved($0).flatMap(PDFRawDictionary.init)?["T"] }.compactMap { AppendedSave.decodedString(save.resolved($0) ?? $0) })
     }
 
     /// A field on a page and those above it, from the innermost out. Nil when they do not hold together.
@@ -158,10 +152,7 @@ enum AppendedForms {
               let choices = file.resolved(options).flatMap(PDFScanner.elements) else { return nil }
         for (place, choice) in choices.enumerated() {
             // Either the text alone, or what is stored and what is shown.
-            let texts = (file.resolved(choice).flatMap(PDFScanner.elements) ?? [choice]).map { value -> String? in
-                var scanner = PDFScanner(file.resolved(value) ?? value, at: 0)
-                return scanner.string().map(AppendedSave.decoded)
-            }
+            let texts = (file.resolved(choice).flatMap(PDFScanner.elements) ?? [choice]).map { AppendedSave.decodedString(file.resolved($0) ?? $0) }
             if texts.last == text, let stored = texts.first { return stored.map { (place, $0) } }
         }
         return nil

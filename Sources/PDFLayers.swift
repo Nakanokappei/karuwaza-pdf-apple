@@ -73,7 +73,7 @@ final class PDFLayers {
 
     /// Nil when the file has no layers to list.
     init?(file: PDFStructure, password: String) {
-        guard let root = file.trailer.reference("Root"), let catalog = file.dictionary(of: root),
+        guard let catalog = file.catalog,
               let properties = file.resolved(catalog["OCProperties"]).flatMap(PDFRawDictionary.init),
               let settings = file.resolved(properties["D"]).flatMap(PDFRawDictionary.init) else { return nil }
         func references(_ value: Data?) -> [Reference] {
@@ -103,7 +103,7 @@ final class PDFLayers {
             // An array that holds itself would never end.
             guard depth < 20, rows.count < 10_000 else { return }
             var elements = elements[...], depth = depth
-            if let first = elements.first.flatMap(file.resolved), let heading = PDFRawDictionary.text(first) {
+            if let first = elements.first.flatMap(file.resolved), let heading = AppendedSave.decodedString(first) {
                 rows.append(.init(id: rows.count, depth: depth, title: heading, layer: nil))
                 elements = elements.dropFirst()
                 depth += 1
@@ -114,7 +114,7 @@ final class PDFLayers {
                     rows.append(.init(id: rows.count, depth: depth, title: name, layer: layer))
                     hasLayerBefore = true
                 } else if let under = file.resolved(element).flatMap(PDFScanner.elements) {
-                    let hasHeading = under.first.flatMap(file.resolved).flatMap(PDFRawDictionary.text) != nil
+                    let hasHeading = under.first.flatMap(file.resolved).flatMap(AppendedSave.decodedString) != nil
                     add(under, depth: hasLayerBefore && !hasHeading ? depth + 1 : depth)
                 }
             }
@@ -166,7 +166,7 @@ final class PDFLayers {
         let unseen = dependents.conditions.filter { !isMet($0.condition, hiding: hidden) }.map(\.reference)
         settings.set("BaseState", to: Data("/ON".utf8))
         settings.remove(["ON", "AS"])
-        settings.set("OFF", to: Data("[".utf8) + Data((Array(hidden) + unseen).map(\.written).joined(separator: Data(" ".utf8))) + Data("]".utf8))
+        settings.set("OFF", to: PDFScanner.array((Array(hidden) + unseen).map(\.written)))
         properties.set("D", to: settings.written)
         catalog.set("OCProperties", to: properties.written)
         var save = AppendedSave(to: file)
@@ -263,14 +263,6 @@ final class PDFLayers {
         }
         method_setImplementation(method, imp_implementationWithBlock(replacement))
     }()
-}
-
-private extension PDFRawDictionary {
-    /// The text a value is; nil for any other value.
-    static func text(_ value: Data) -> String? {
-        var scanner = PDFScanner(value, at: 0)
-        return scanner.string().map(AppendedSave.decoded)
-    }
 }
 
 extension PDFDocument {

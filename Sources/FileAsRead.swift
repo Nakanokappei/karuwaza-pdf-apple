@@ -164,7 +164,7 @@ final class FileAsRead {
 
     /// What one form field holds. PDFKit puts what is typed into a field into the document by itself, and
     /// `ViewerModel.registerUndo` does not hear of it, so the fields are compared with the file.
-    private struct FieldContent: Equatable {
+    private struct FieldContent {
         let isButton: Bool
         let text: String
         let state: PDFWidgetCellState
@@ -173,6 +173,9 @@ final class FileAsRead {
             isButton = field.widgetFieldType == .button
             (text, state) = (field.widgetStringValue ?? "", field.buttonWidgetState)
         }
+
+        /// Whether both hold the same. The text PDFKit gives for a button says nothing.
+        func holdsTheSame(as other: FieldContent) -> Bool { isButton ? state == other.state : text == other.text }
     }
 
     /// The form fields that hold something else than in the file, or nil when they cannot be told apart.
@@ -184,7 +187,7 @@ final class FileAsRead {
                 // The fields of an inserted page come along as they were in its file.
                 let now = page.page.annotations.filter { $0.type == "Widget" }.map(FieldContent.init)
                 let brought = page.annotationsBrought?.map(\.read).filter { $0.type == "Widget" }.map(FieldContent.init) ?? []
-                guard now.count == brought.count, zip(now, brought).allSatisfy({ $0.isButton ? $0.state == $1.state : $0.text == $1.text }) else { return nil }
+                guard now.count == brought.count, zip(now, brought).allSatisfy({ $0.holdsTheSame(as: $1) }) else { return nil }
                 continue
             }
             let annotations = page.page.annotations, fields = annotations.filter { $0.type == "Widget" }
@@ -193,7 +196,7 @@ final class FileAsRead {
             for (field, before) in zip(fields, fieldsAsRead[place]) {
                 let now = FieldContent(field)
                 // The other buttons of a choice are told of the change, but do not look otherwise.
-                guard now.isButton ? now.state != before.state : now.text != before.text else { continue }
+                guard !now.holdsTheSame(as: before) else { continue }
                 guard let placeInFile = asRead.firstIndex(where: { $0 === field }) else { return nil }
                 changes.append((.init(pageInFile: place, placeInFile: placeInFile, content: now.isButton ? .button(isOn: now.state == .onState) : .text(now.text),
                                       look: FormFieldLook(of: field)), !now.isButton && now.text.isEmpty))
@@ -390,7 +393,7 @@ final class FileAsRead {
     private static func fieldsAreAlike(_ document: PDFDocument, _ written: PDFDocument) -> Bool {
         (0..<document.pageCount).allSatisfy { index in
             let fields = [document, written].map { $0.page(at: index)?.annotations.filter { $0.type == "Widget" }.map(FieldContent.init) ?? [] }
-            return fields[0].count == fields[1].count && zip(fields[0], fields[1]).allSatisfy { $0.isButton ? $0.state == $1.state : $0.text == $1.text }
+            return fields[0].count == fields[1].count && zip(fields[0], fields[1]).allSatisfy { $0.holdsTheSame(as: $1) }
         }
     }
 }
