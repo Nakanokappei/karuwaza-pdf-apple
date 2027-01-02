@@ -322,17 +322,6 @@
         }
       }
     },
-    "Kinds" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "種類"
-          }
-        }
-      }
-    },
     "Lock on This Screen" : {
       "localizations" : {
         "ja" : {
@@ -393,66 +382,12 @@
         }
       }
     },
-    "Stacking Order" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重なり順"
-          }
-        }
-      }
-    },
-    "Show By" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "並べ方"
-          }
-        }
-      }
-    },
-    "Form Fields" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "フォームの欄"
-          }
-        }
-      }
-    },
     "Form Field" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "フォームの欄"
-          }
-        }
-      }
-    },
-    "Other Annotations" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他の注釈"
-          }
-        }
-      }
-    },
-    "Digital Signatures" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電子署名"
           }
         }
       }

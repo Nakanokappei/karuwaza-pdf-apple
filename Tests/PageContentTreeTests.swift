@@ -222,7 +222,7 @@ final class PageContentTreeTests: XCTestCase {
         let inFile = PageContentTree(of: try XCTUnwrap(PDFDocument(data: saved)?.page(at: 0)?.pageRef))
         XCTAssertNotEqual(written(inFile.parts), written(before.parts), "for any other app it is content")
         let (again, _, reopened) = try Fixtures.open(saved)
-        XCTAssertEqual(again.layers(onPage: 0).map(\.group), [.objects])
+        XCTAssertEqual(again.layers(onPage: 0).map(\.isObject), [true])
         let here = await PageContentTree.read(try XCTUnwrap(reopened.pdf.page(at: 0)))
         XCTAssertEqual(written(here.parts), written(before.parts))
     }

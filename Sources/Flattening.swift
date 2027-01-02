@@ -10,7 +10,7 @@ extension ViewerModel {
     /// Whether a layer can be made part of its page: an annotation that can be changed and is seen now. One that
     /// is hidden, here or in the file, would come to light.
     func canFlatten(_ layer: Layer) -> Bool {
-        canEditDocument && layer.group != .objects && layer.isChangedHere && canChange(layer.annotation)
+        canEditDocument && !layer.isObject && layer.isChangedHere && canChange(layer.annotation)
             && !layer.annotation.isHiddenInFile && layer.annotation.shouldDisplay && layer.annotation.page != nil
     }
 
