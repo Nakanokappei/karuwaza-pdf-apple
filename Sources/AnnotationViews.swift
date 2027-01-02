@@ -408,7 +408,7 @@ struct PlacedAnnotationSelection: View {
 }
 
 /// The dashed outline of the selected annotation, in the page view's coordinates.
-private struct SelectionOutline: View {
+struct SelectionOutline: View {
     let rect: CGRect
 
     var body: some View {

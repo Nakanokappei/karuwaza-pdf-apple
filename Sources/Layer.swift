@@ -7,41 +7,11 @@ import PDFKit
 /// One row of the Layers panel: an annotation, a form field or a page object.
 @MainActor
 struct Layer: Identifiable {
-    /// The kinds the panel divides the layers into, in the order it lists them. They say nothing about which
-    /// lies over which, and are no layers of the PDF itself (PDFLayers.swift).
-    enum Group: String, CaseIterable, Identifiable {
-        /// Signature fields that have been signed. A drawn signature is a picture, and with the stamps.
-        case digitalSignatures = "Digital Signatures"
-        case signatureAndStamp = "Signature & Stamp"
-        case fillIn = "Fill In"
-        case annotations = "Annotations"
-        case formFields = "Form Fields"
-        case objects = "Objects"
-        /// Links, and the kinds of annotations this app has no name for.
-        case otherAnnotations = "Other Annotations"
-
-        var id: Self { self }
-
-        var systemImage: String {
-            switch self {
-            case .digitalSignatures: "checkmark.seal"
-            case .signatureAndStamp: AnnotationCategory.signatureAndSeal.systemImage
-            case .fillIn: AnnotationCategory.fillIn.systemImage
-            case .annotations: "text.bubble"
-            case .formFields: "rectangle.and.pencil.and.ellipsis"
-            case .objects: "square.on.circle"
-            case .otherAnnotations: "ellipsis.circle"
-            }
-        }
-    }
-
-    /// The kinds of annotations `CommentItem.kindName` has a name for, besides stamps.
-    private static let namedKinds: Set<String> = [
-        "Highlight", "Underline", "StrikeOut", "Caret", "Text", "Ink", "Square", "Circle", "Line", "FreeText",
-    ]
-
     let item: CommentItem
-    let group: Group
+    /// Drawn with the vertical toolbar. In the file it is part of the page, under every annotation.
+    let isObject: Bool
+    /// A signature field that has been signed. A drawn signature is a picture.
+    let isSignedField: Bool
 
     nonisolated let id: ObjectIdentifier
     var annotation: PDFAnnotation { item.annotation }
@@ -51,19 +21,12 @@ struct Layer: Identifiable {
         self.item = item
         id = item.id
         let annotation = item.annotation
-        group = switch annotation.type {
-        case _ where annotation.isPageObject: .objects
-        case "Widget":
-            annotation.widgetFieldType == .signature && signedFieldNames.contains(annotation.fieldName ?? "")
-                ? .digitalSignatures : .formFields
-        // A stamp of another app is one too. What it was made with is not known, and not guessed.
-        case "Stamp": FillInStamp.drawing(of: annotation) != nil ? .fillIn : .signatureAndStamp
-        case let kind? where Self.namedKinds.contains(kind): .annotations
-        default: .otherAnnotations
-        }
+        isObject = annotation.isPageObject
+        isSignedField = annotation.type == "Widget" && annotation.widgetFieldType == .signature
+            && signedFieldNames.contains(annotation.fieldName ?? "")
     }
 
-    var kindName: String { group == .digitalSignatures ? String(localized: "Digital Signature") : item.kindName }
+    var kindName: String { isSignedField ? String(localized: "Digital Signature") : item.kindName }
 
     /// The name the person gave it. Else the kind, and the first words of what is written in it, or the name of
     /// a field.
@@ -78,11 +41,9 @@ struct Layer: Identifiable {
     /// What it is in the saved file. An object is a Stamp only while the document is open here
     /// (PageObjectFile.swift).
     var formInFile: String {
-        switch group {
-        case .objects: String(localized: "Page Content")
-        case .digitalSignatures, .formFields: String(localized: "Form Field")
-        default: String(localized: "Annotation (\(annotation.type ?? ""))")
-        }
+        if isObject { return String(localized: "Page Content") }
+        if annotation.type == "Widget" { return String(localized: "Form Field") }
+        return String(localized: "Annotation (\(annotation.type ?? ""))")
     }
 
     /// Whether it is one of the annotations and objects that can be changed here. A form field belongs to its form,
@@ -95,7 +56,7 @@ struct Layer: Identifiable {
     var canBeLockedHere: Bool { isChangedHere && !annotation.isLockedInFile }
 
     /// An object is printed as the page is, which it becomes part of.
-    var isPrinted: Bool { group == .objects || annotation.isPrintedFromFile }
+    var isPrinted: Bool { isObject || annotation.isPrintedFromFile }
 }
 
 extension ViewerModel {
@@ -111,7 +72,7 @@ extension ViewerModel {
                 ?? (annotation.isPageObject || others.contains(annotation.type ?? "") ? CommentItem(annotation: annotation, pageIndex: index) : nil)
         }
         let layers = items.map { Layer($0, signedFieldNames: signedFieldNames) }
-        return layers.filter { $0.group == .objects } + layers.filter { $0.group != .objects }
+        return layers.filter(\.isObject) + layers.filter { !$0.isObject }
     }
 
     /// Whether a click on a layer does something: selects it, where the mode lets it be changed, or goes to
@@ -185,7 +146,7 @@ extension ViewerModel {
 
     /// The layers one can be moved among: the objects, or everything that lies over them. The lowest first.
     private func layersAround(_ layer: Layer) -> [Layer] {
-        layers(onPage: layer.item.pageIndex).filter { ($0.group == .objects) == (layer.group == .objects) }
+        layers(onPage: layer.item.pageIndex).filter { $0.isObject == layer.isObject }
     }
 
     /// The places a layer can be moved to among the other layers around it, counted from the lowest, and the

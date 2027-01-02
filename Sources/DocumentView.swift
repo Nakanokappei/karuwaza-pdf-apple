@@ -693,6 +693,9 @@ struct DocumentView: View {
                         }
                     }
                 }
+                #if os(macOS)
+                .overlay { PageContentFrame(model: model).allowsHitTesting(false) }
+                #endif
                 .ignoresSafeArea(edges: .bottom)
         }
         #if os(iOS)
