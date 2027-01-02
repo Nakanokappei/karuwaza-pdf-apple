@@ -72,8 +72,6 @@ final class OCRSession: FilesSession {
     /// What was read of the files in the list, in their order.
     var readPages: [ReadPage] { sources.flatMap { source in results.filter { $0.sourceID == source.id } } }
     var format: OCRTextFormat = .plainText
-    /// True while the person is asked whether to change to Editing to embed the text.
-    var isAskingToEdit = false
 
     private static let primaryLanguageKey = "OCRPrimaryLanguage"
     private static let otherLanguagesKey = "OCROtherLanguages"
@@ -280,11 +278,6 @@ final class OCRSession: FilesSession {
             notice = String(localized: "The pages already have text, so nothing was embedded.")
             return []
         }
-        // Only Editing changes pages. A document opens in Viewing, so the person is asked.
-        if toEmbed.contains(where: { source, _ in source.model.map { source.isStillOpen() && !$0.canEditDocument && $0.permits(.editing) } ?? false }) {
-            isAskingToEdit = true
-            return []
-        }
         var notices: [String] = [], embeddedIn: Set<SourceFile.ID> = [], embeddedCount = 0
         for (source, pages) in toEmbed {
             guard let model = source.model else { continue }
@@ -318,12 +311,6 @@ final class OCRSession: FilesSession {
             }
             return pages.isEmpty ? nil : (source, pages)
         }
-    }
-
-    /// Embeds after the person agreed to change to Editing.
-    func embedTextInEditing() -> [ExportedFile] {
-        for (source, _) in pagesToEmbed where source.isStillOpen() { source.model?.choose(.editing) }
-        return embedText()
     }
 
     /// Says how many pages got text, and that the others kept their own.

@@ -25,7 +25,7 @@ struct ToolCommands: Commands {
                     Divider()
                     AnnotationToolOptionPicker(model: model, option: .color).pickerStyle(.menu)
                 }
-                // Viewing fills in the document, which is no annotating.
+                // Filling in the document is no annotating.
                 AnnotationCategorySubmenus(model: model, categories: AnnotationCategory.withTools.filter(\.isFillingIn))
             } else {
                 Button("Select Text") {}.disabled(true)
@@ -40,7 +40,6 @@ struct AnnotationActions: View {
     let model: ViewerModel
 
     var body: some View {
-        // Never dimmed: Viewing needs Select Annotation too, for what was filled in.
         ForEach(AnnotationTool.selecting) { AnnotationToolToggle(model: model, tool: $0) }
         Divider()
         AnnotationCategorySubmenus(model: model, categories: AnnotationCategory.withTools)
@@ -227,8 +226,9 @@ struct AnnotationToolOptionPicker: View {
     }
 }
 
-/// Picks a tool. One toggle per tool rather than an inline `Picker`, as in `DocumentModeOptions`: a
-/// menu draws a toggle's check mark and its disabled state on both platforms.
+/// Picks a tool. One toggle per tool rather than an inline `Picker`, as an iOS menu draws
+/// a picker's items enabled even when they are disabled. A menu draws a toggle's check mark and its disabled state
+/// on both platforms.
 struct AnnotationToolToggle: View {
     let model: ViewerModel
     let tool: AnnotationTool
@@ -617,7 +617,7 @@ private struct SelectedAnnotationBar: View {
             .keyboardShortcut(.delete, modifiers: [])
             #endif
         }
-        // What the mode does not let be changed (DocumentMode.swift).
+        // What cannot be changed (PermittedChanges.swift).
         .disabled(!model.canChange(annotation))
         .labelStyle(.iconOnly)
         .padding(.horizontal, 16)
@@ -700,7 +700,7 @@ struct CommentList: View {
                                 model.deleteComment(comment.annotation)
                             }
                         }
-                        // What the mode does not let be changed (DocumentMode.swift).
+                        // What cannot be changed (PermittedChanges.swift).
                         .disabled(!model.canChange(comment.annotation))
                     }
             }

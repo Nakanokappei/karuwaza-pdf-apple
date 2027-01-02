@@ -18,7 +18,6 @@ final class LayersOnThisScreenTests: XCTestCase {
 
     private func open(_ data: Data = data) throws -> (ViewerModel, UndoManager, PDFFileDocument, PDFPage) {
         let (model, undoManager, file) = try Fixtures.open(data)
-        model.documentMode = .editing
         return (model, undoManager, file, try XCTUnwrap(file.pdf.page(at: 0)))
     }
 
@@ -173,12 +172,6 @@ final class LayersOnThisScreenTests: XCTestCase {
         let (model, undoManager, file, _) = try open()
         let blue = try layer("Blue", model)
         XCTAssertEqual(blue.annotation.flagsInFile.rawValue, 708)
-        for mode in [DocumentMode.viewing] {
-            model.documentMode = mode
-            model.unlockInFile(blue)
-            XCTAssertTrue(blue.annotation.isLockedInFile, "filling in does not unlock")
-        }
-        model.documentMode = .reviewing
         Fixtures.asOneStep(undoManager) { model.unlockInFile(blue) }
         XCTAssertEqual(blue.annotation.flagsInFile.rawValue, 4)
         XCTAssertTrue(model.canChange(blue.annotation))

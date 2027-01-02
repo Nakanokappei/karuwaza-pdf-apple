@@ -48,7 +48,6 @@ final class WrittenAnewTests: XCTestCase {
 
     func testADeletedPageIsNowhereInTheFile() throws {
         let (model, undoManager, file) = try Fixtures.open(Fixture.contents)
-        model.documentMode = .editing
         Fixtures.asOneStep(undoManager) { model.apply(.remove(pageIndices: [0]), actionName: "Delete") }
         let data = try saved(file)
         keep(data, "Deleted page.pdf")
@@ -81,7 +80,6 @@ final class WrittenAnewTests: XCTestCase {
 
     func testTheOtherPageCanBeDeletedAndOnlyNewPagesLeft() throws {
         let (model, undoManager, file) = try Fixtures.open(Fixture.contents)
-        model.documentMode = .editing
         let blank = try XCTUnwrap(PDFDocument(contents: Fixtures.handWrittenPDF(objects: [
             "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 90 80] >>",
         ])))
@@ -98,7 +96,6 @@ final class WrittenAnewTests: XCTestCase {
 
     func testABlackedOutPageIsNowhereInTheFile() throws {
         let (model, undoManager, file) = try Fixtures.open(Fixture.contents)
-        model.documentMode = .editing
         try blackOut(model, undoManager, page: 0)
         let data = try saved(file)
         keep(data, "Blacked out.pdf")
@@ -133,7 +130,6 @@ final class WrittenAnewTests: XCTestCase {
     /// A page that was inserted and then blacked out was never in the file.
     func testAnInsertedPageIsBlackedOut() throws {
         let (model, undoManager, file) = try Fixtures.open(InformationFixture.withTable)
-        model.documentMode = .editing
         let other = try XCTUnwrap(PDFDocument(contents: Fixtures.handWrittenPDF(objects: [
             "<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Annots [5 0 R] >>", "<< /Length 12 >>\nstream\n(KZ-text) pop\nendstream",
@@ -148,11 +144,9 @@ final class WrittenAnewTests: XCTestCase {
     func testAProtectedFileIsBlackedOut() throws {
         let password = UUID().uuidString
         let (first, steps, firstFile) = try Fixtures.open(Fixture.contents)
-        first.documentMode = .editing
         Fixtures.asOneStep(steps) { first.setPasswordProtection(.protected(PasswordSettings(openPassword: password))) }
         let (model, undoManager, file) = try Fixtures.open(try saved(firstFile))
         XCTAssertTrue(model.unlock(password: password))
-        model.documentMode = .editing
         try blackOut(model, undoManager, page: 0)
         XCTAssertNil(file.noticeForNewFile)
         let data = try saved(file)
@@ -175,7 +169,6 @@ final class WrittenAnewTests: XCTestCase {
         ])
         contents.replaceSubrange(0..<8, with: Data("%PDF-1.3".utf8))
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 0))
         let highlight = PDFAnnotation(bounds: CGRect(x: 150, y: 120, width: 100, height: 30), forType: .highlight, withProperties: nil)
         highlight.color = NSColor(srgbRed: 1, green: 0.9, blue: 0, alpha: 0.5)
@@ -209,7 +202,6 @@ final class WrittenAnewTests: XCTestCase {
 
     func testAnEmptiedFieldIsNowhereInTheFile() throws {
         let (model, undoManager, file) = try Fixtures.open(Fixture.contents)
-        model.documentMode = .viewing
         let field = try XCTUnwrap(file.pdf.page(at: 1)?.annotations.first { $0.type == "Widget" })
         Fixtures.asOneStep(undoManager) { model.clearForm() }
         XCTAssertEqual(field.widgetStringValue ?? "", "")
@@ -234,7 +226,6 @@ final class WrittenAnewTests: XCTestCase {
     func testEmptiedDocumentInfoIsNowhereInTheFile() throws {
         for contents in [InformationFixture.withTable, InformationFixture.withStreams, Fixture.contents] {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .editing
             var info = model.documentInfo
             let title = info.title
             info.title = ""
@@ -254,7 +245,6 @@ final class WrittenAnewTests: XCTestCase {
     func testPasswordsAreSetAndRemovedWithEverythingKept() throws {
         for contents in [InformationFixture.withTable, InformationFixture.withStreams] {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .editing
             let open = "あけて\(UUID().uuidString)", owner = UUID().uuidString
             let settings = PasswordSettings(openPassword: open, permissionsPassword: owner, allowsPrinting: false, allowsCopying: true, allowsEditing: false)
             Fixtures.asOneStep(undoManager) { model.setPasswordProtection(.protected(settings)) }
@@ -275,7 +265,6 @@ final class WrittenAnewTests: XCTestCase {
 
             // Opened with the password and freed of it again, the file has all it had.
             let (second, undo, secondFile) = try Fixtures.open(data)
-            second.documentMode = .editing
             XCTAssertTrue(second.unlock(password: open))
             XCTAssertTrue(second.unlockPermissions(password: owner))
             Fixtures.asOneStep(undo) { second.setPasswordProtection(.removed) }
@@ -293,13 +282,14 @@ final class WrittenAnewTests: XCTestCase {
 
     /// Written anew for another reason, a file keeps its own protection, with passwords that were never typed here.
     func testAnotherPasswordKeepsOpeningTheFile() throws {
+        // Everything but copying is allowed, as pages are changed here.
         let owner = UUID().uuidString, open = UUID().uuidString
-        let aes256 = AES256Fixture.data(openPassword: open, permissionsPassword: owner, permissions: 1 << 2 | 1 << 10)
+        let aes256 = AES256Fixture.data(openPassword: open, permissionsPassword: owner, permissions: 1 << 2 | 1 << 3 | 1 << 5 | 1 << 10)
         let aes128 = try XCTUnwrap(Fixtures.document(pages: [{ _ in }]).dataRepresentation(options: [
-            PDFDocumentWriteOption.userPasswordOption: open, PDFDocumentWriteOption.ownerPasswordOption: owner, PDFDocumentWriteOption.accessPermissionsOption: PDFAccessPermissions.allowsLowQualityPrinting.rawValue | PDFAccessPermissions.allowsDocumentAssembly.rawValue]))
+            PDFDocumentWriteOption.userPasswordOption: open, PDFDocumentWriteOption.ownerPasswordOption: owner, PDFDocumentWriteOption.accessPermissionsOption: PDFAccessPermissions.allowsLowQualityPrinting.rawValue | PDFAccessPermissions.allowsDocumentAssembly.rawValue
+                | PDFAccessPermissions.allowsDocumentChanges.rawValue | PDFAccessPermissions.allowsCommenting.rawValue]))
         for contents in [aes256, aes128] {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .editing
             XCTAssertTrue(model.unlock(password: open))
             let other = try XCTUnwrap(PDFDocument(contents: InformationFixture.withTable)), page = try XCTUnwrap(other.pageCopies.last)
             Fixtures.asOneStep(undoManager) { model.apply(.insert(pages: [page], at: [0]), actionName: "Insert") }
@@ -325,7 +315,6 @@ final class WrittenAnewTests: XCTestCase {
         let place = try XCTUnwrap(contents.range(of: Data("57 0 obj".utf8)))
         contents.replaceSubrange(place, with: Data("99 0 obj".utf8))
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .editing
         Fixtures.asOneStep(undoManager) { model.apply(.remove(pageIndices: [0]), actionName: "Delete") }
         let data = try file.savedData(keepingFile: false)
         XCTAssertTrue(file.isWrittenByPDFKit)
@@ -337,7 +326,6 @@ final class WrittenAnewTests: XCTestCase {
     func testTagsThatDoNotHoldTogetherAllGo() throws {
         let text = String(decoding: Fixture.contents, as: UTF8.self).replacing("/K << /Type /MCR /Pg 4 0 R /MCID 1 >>", with: "/K 41 0 R                             ")
         let (model, undoManager, file) = try Fixtures.open(Data(text.utf8))
-        model.documentMode = .editing
         Fixtures.asOneStep(undoManager) { model.apply(.remove(pageIndices: [0]), actionName: "Delete") }
         let data = try saved(file)
         XCTAssertNil(try catalog(data).1["StructTreeRoot"])

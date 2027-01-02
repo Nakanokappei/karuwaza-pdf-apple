@@ -297,7 +297,7 @@ extension ViewerModel {
     }
 
     /// The tab of an arrow sticky note at a point of the page view (its own coordinates), where a
-    /// press goes to the arrow: while no tool is picked, in every mode.
+    /// press goes to the arrow: while no tool is picked.
     func pressableTab(at point: CGPoint, in view: PDFView) -> PDFAnnotation? {
         guard annotationTool == .selectText, let page = view.page(for: point, nearest: false),
               let annotation = page.annotation(at: view.convert(point, to: page)),

@@ -248,7 +248,7 @@ final class PanelsTests: PanelTestCase {
 
     func testDraggingFromPlaceToPlace() throws {
         let (panels, keyDocument) = try makePanels()
-        let model = model(mode: .editing)
+        let model = model()
         let window = makeWindow(model, panels)
         defer { window.close() }
         keyDocument.model = model
@@ -293,7 +293,7 @@ final class PanelsTests: PanelTestCase {
     /// Nothing moves before the button is let go, so Escape has nothing to bring back.
     func testEscapeLeavesEverythingAsItWas() throws {
         let (panels, keyDocument) = try makePanels()
-        let model = model(mode: .viewing)
+        let model = model()
         let window = makeWindow(model, panels)
         defer { window.close() }
         keyDocument.model = model
@@ -311,7 +311,7 @@ final class PanelsTests: PanelTestCase {
 
     func testFloatingPanelsAreHiddenWithTheOthersAndTheDocument() throws {
         let (panels, keyDocument) = try makePanels()
-        var model: ViewerModel? = model(mode: .viewing)
+        var model: ViewerModel? = model()
         weak let shown = model
         keyDocument.model = model
         panels.float(.bookmarks, from: PanelGroupArea())
@@ -335,7 +335,7 @@ final class PanelsTests: PanelTestCase {
     /// has come to the front.
     func testUndoInAFloatingPanelIsTheDocuments() throws {
         let (panels, keyDocument) = try makePanels()
-        let (first, second) = (model(mode: .editing), model(mode: .editing))
+        let (first, second) = (model(), model())
         for model in [first, second] {
             // The last page cannot be deleted.
             model.document.insert(PDFPage(), at: model.pageCount)
@@ -388,7 +388,7 @@ final class PanelsTests: PanelTestCase {
     /// Tools go to the left, among the tabs of the thumbnails and below them, as lists go among the tools.
     func testToolsAndListsShareColumnsAndTabs() throws {
         let (panels, keyDocument) = try makePanels(all: true)
-        let model = model(mode: .viewing)
+        let model = model()
         let window = makeWindow(model, panels)
         defer { window.close() }
         keyDocument.model = model
@@ -411,7 +411,7 @@ final class PanelsTests: PanelTestCase {
     /// another one can be put.
     func testFoldedGroups() throws {
         let (panels, keyDocument) = try makePanels()
-        let model = model(mode: .viewing)
+        let model = model()
         let window = makeWindow(model, panels)
         defer { window.close() }
         keyDocument.model = model
@@ -451,7 +451,7 @@ final class PanelsTests: PanelTestCase {
     /// Hiding and showing the panels, Focus and a narrow window keep the same PDFView, and with it the place.
     func testThePagesStayTheSameView() throws {
         let (panels, _) = try makePanels(all: true)
-        let model = model(mode: .viewing)
+        let model = model()
         let window = makeWindow(model, panels)
         defer { window.close() }
         wait { model.pdfView != nil && model.pdfView!.frame.width < 700 }

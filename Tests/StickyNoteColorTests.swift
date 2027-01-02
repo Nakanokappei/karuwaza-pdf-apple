@@ -13,7 +13,6 @@ final class StickyNoteColorTests: XCTestCase {
         for tool in Self.tools {
             let blank = Fixtures.document(pages: [{ _ in }], mediaBox: CGRect(x: 0, y: 0, width: 595, height: 842))
             let (model, undoManager, file) = try Fixtures.open(try XCTUnwrap(blank.dataRepresentation()))
-            model.documentMode = .reviewing
             let view = PDFView(frame: CGRect(x: 0, y: 0, width: 600, height: 850))
             view.document = file.pdf
             view.layoutDocumentView()

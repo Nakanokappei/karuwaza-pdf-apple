@@ -90,7 +90,6 @@ private struct RotateAndDeleteButtons: View {
                 .disabled(!model.canDeletePages(at: pageIndices))
         }
         .buttonStyle(ThumbnailToolButtonStyle())
-        // Changing pages is Editing's.
         .disabled(!model.canEditDocument)
     }
 }
@@ -200,7 +199,7 @@ struct InsertionGap: View {
         .accessibilityHidden(true)
     }
 
-    /// Pages are inserted in Editing only; the gap keeps its size in the other modes.
+    /// The gap keeps its size where pages cannot be inserted.
     private var isShowingMenu: Bool { Self.isPointerExpected && isHovering && model.canEditDocument }
 
     private var menu: some View {

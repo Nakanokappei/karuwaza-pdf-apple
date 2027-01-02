@@ -72,7 +72,7 @@ struct ToolbarToggleStyle: ToggleStyle {
 }
 
 /// The label of a toolbar or status bar menu whose icon changes with what is chosen (the
-/// page display, the mode). A symbol image with no description is read out by its symbol name
+/// page display). A symbol image with no description is read out by its symbol name
 /// ("rectangle.portrait"), so the icon here carries the menu's name as its description.
 struct ToolbarMenuLabel: View {
     let title: String.LocalizationValue

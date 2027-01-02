@@ -25,7 +25,7 @@ final class SignatureTests: XCTestCase {
     func testPlacedSignatureSurvivesSavingAndUndoRemovesIt() throws {
         let document = Fixtures.document(pages: [{ _ in }], mediaBox: Self.pageBox)
         let page = try XCTUnwrap(document.page(at: 0))
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let image = try signatureImage()
 
         Fixtures.asOneStep(undoManager) { model.placePicture(.signature(image), on: page, centeredAt: CGPoint(x: 200, y: 300)) }
@@ -105,7 +105,7 @@ final class SignatureTests: XCTestCase {
         XCTAssertNil((CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])?[kCGImagePropertyGPSDictionary])
 
         let document = Fixtures.document(pages: [{ _ in }], mediaBox: Self.pageBox), page = try XCTUnwrap(document.page(at: 0))
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         Fixtures.asOneStep(undoManager) { model.placePicture(.signature(kept), on: page, centeredAt: CGPoint(x: 200, y: 200)) }
         let saved = try XCTUnwrap(document.dataRepresentation().flatMap { PDFDocument(data: $0) })
         let placed = try XCTUnwrap(saved.page(at: 0)?.annotations.first)
@@ -129,7 +129,7 @@ final class SignatureTests: XCTestCase {
     func testRemovedStampIsHiddenOnThePageAndComesBackVisible() throws {
         let document = Fixtures.document(pages: [{ _ in }], mediaBox: Self.pageBox)
         let page = try XCTUnwrap(document.page(at: 0))
-        let (model, undoManager) = Fixtures.model(for: document, mode: .reviewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let stamp = RecordingStamp(bounds: CGRect(x: 100, y: 100, width: 120, height: 40), forType: .stamp,
                                    withProperties: nil)
         page.addAnnotation(stamp)
@@ -166,7 +166,7 @@ final class SignatureTests: XCTestCase {
         let document = Fixtures.document(pages: [{ _ in }], mediaBox: shifted)
         let page = try XCTUnwrap(document.page(at: 0))
         XCTAssertEqual(page.bounds(for: .mediaBox).origin, shifted.origin)
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let image = try signatureImage()
         var placed: PDFAnnotation?
         Fixtures.asOneStep(undoManager) { placed = model.placePicture(.signature(image), on: page, centeredAt: CGPoint(x: 150, y: 200)) }
@@ -202,7 +202,7 @@ final class SignatureTests: XCTestCase {
             let document = Fixtures.document(pages: [{ _ in }], mediaBox: CGRect(x: -12, y: 12, width: 300, height: 400))
             let page = try XCTUnwrap(document.page(at: 0))
             page.rotation = rotation
-            let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+            let (model, undoManager) = Fixtures.model(for: document)
             Fixtures.asOneStep(undoManager) { model.placePicture(.signature(image), on: page, centeredAt: CGPoint(x: 130, y: 220)) }
             try assertUpright(on: page, "turned \(rotation)")
 
@@ -261,7 +261,7 @@ final class SignatureTests: XCTestCase {
             page.rotation = rotation
             // Cropped as well, so that a place measured from the wrong box would show.
             page.setBounds(CGRect(x: 0, y: 30, width: 280, height: 370), for: .cropBox)
-            let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+            let (model, undoManager) = Fixtures.model(for: document)
             Fixtures.asOneStep(undoManager) { model.placePicture(.signature(image), on: page, centeredAt: CGPoint(x: 130, y: 220)) }
             let placed = try XCTUnwrap(page.annotations.first)
             placed.contents = "A comment"
@@ -286,7 +286,7 @@ final class SignatureTests: XCTestCase {
             let saved = try XCTUnwrap(document.dataRepresentation().flatMap(PDFDocument.init(data:)))
             let savedPage = try XCTUnwrap(saved.page(at: 0))
             try assertInk(redInk, on: savedPage, "turned \(rotation), saved")
-            let (savedModel, savedUndo) = Fixtures.model(for: saved, mode: .viewing)
+            let (savedModel, savedUndo) = Fixtures.model(for: saved)
             let savedStamp = try XCTUnwrap(savedPage.annotations.first)
             let enlarged = CGRect(x: 15, y: 40, width: savedStamp.bounds.width * 1.4, height: savedStamp.bounds.height * 1.4)
             Fixtures.asOneStep(savedUndo) { savedModel.setBounds(enlarged, of: savedStamp) }
@@ -308,7 +308,7 @@ final class SignatureTests: XCTestCase {
     func testStampsThatCannotBeRecoloredKeepTheirPicture() throws {
         let document = Fixtures.document(pages: [{ _ in }], mediaBox: Self.pageBox)
         let page = try XCTUnwrap(document.page(at: 0))
-        let (model, undoManager) = Fixtures.model(for: document, mode: .reviewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let made = try XCTUnwrap(FillInStamp.make(size: CGSize(width: 100, height: 100),
                                                   marker: PDFAnnotationKey(rawValue: "/OtherApp"), value: "Stamp") {
             $0.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
@@ -367,7 +367,7 @@ final class SignatureTests: XCTestCase {
     func testSignatureStaysOnThePage() throws {
         let document = Fixtures.document(pages: [{ _ in }], mediaBox: Self.pageBox)
         let page = try XCTUnwrap(document.page(at: 0))
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let image = try signatureImage()
         var placed: PDFAnnotation?
         Fixtures.asOneStep(undoManager) { placed = model.placePicture(.signature(image), on: page, centeredAt: .zero) }
@@ -380,7 +380,7 @@ final class SignatureTests: XCTestCase {
     func testResizedSignatureIsSavedStretched() throws {
         let document = Fixtures.document(pages: [{ _ in }], mediaBox: Self.pageBox)
         let page = try XCTUnwrap(document.page(at: 0))
-        let (model, undoManager) = Fixtures.model(for: document, mode: .viewing)
+        let (model, undoManager) = Fixtures.model(for: document)
         let image = try signatureImage()
         var placed: PDFAnnotation?
         Fixtures.asOneStep(undoManager) { placed = model.placePicture(.signature(image), on: page, centeredAt: CGPoint(x: 200, y: 300)) }
@@ -398,7 +398,7 @@ final class SignatureTests: XCTestCase {
     /// silently refuse to add it; one that allows them can.
     func testSignatureNeedsPermissionToComment() throws {
         let open = Fixtures.document(pages: [{ _ in }], mediaBox: Self.pageBox)
-        XCTAssertNotNil(Fixtures.model(for: open, mode: .viewing).0.fillInPlacement)
+        XCTAssertNotNil(Fixtures.model(for: open).0.fillInPlacement)
 
         let onlyReading = PDFAccessPermissions.allowsContentAccessibility.rawValue
             | PDFAccessPermissions.allowsHighQualityPrinting.rawValue
@@ -406,7 +406,7 @@ final class SignatureTests: XCTestCase {
                                                                     PDFDocumentWriteOption.accessPermissionsOption: onlyReading]))
         let restricted = try XCTUnwrap(PDFDocument(data: data))
         XCTAssertFalse(restricted.allowsCommenting)
-        XCTAssertNil(Fixtures.model(for: restricted, mode: .viewing).0.fillInPlacement)
+        XCTAssertNil(Fixtures.model(for: restricted).0.fillInPlacement)
     }
 
     /// The kept PNG reads back with its size and its transparency; deleting forgets it.

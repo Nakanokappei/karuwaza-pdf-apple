@@ -44,40 +44,36 @@ final class LayerTests: XCTestCase {
         XCTAssertTrue(new.isPrintedFromFile)
     }
 
-    /// Moving, recoloring, writing into and deleting a locked annotation are refused, in the mode that allows them.
+    /// Moving, recoloring, writing into and deleting a locked annotation are refused.
     func testLockedAnnotationsCannotBeChanged() throws {
-        for mode in [DocumentMode.reviewing, .editing] {
-            let (model, undoManager, file) = try Fixtures.open(Self.pdf())
-            model.documentMode = mode
-            let squares = try squares(model), page = try XCTUnwrap(squares[0].page), count = page.annotations.count
-            for locked in squares[1...3] {
-                let bounds = locked.bounds, color = locked.color
-                XCTAssertFalse(model.canChange(locked))
-                Fixtures.asOneStep(undoManager) {
-                    model.setBounds(bounds.offsetBy(dx: 0, dy: 40), of: locked)
-                    model.setColor(.blue, of: locked)
-                    model.setContents("Changed", of: locked)
-                    model.deleteComment(locked)
-                }
-                XCTAssertEqual(locked.bounds, bounds)
-                XCTAssertEqual(locked.color, color)
-                XCTAssertNotEqual(locked.contents, "Changed")
+        let (model, undoManager, file) = try Fixtures.open(Self.pdf())
+        let squares = try squares(model), page = try XCTUnwrap(squares[0].page), count = page.annotations.count
+        for locked in squares[1...3] {
+            let bounds = locked.bounds, color = locked.color
+            XCTAssertFalse(model.canChange(locked))
+            Fixtures.asOneStep(undoManager) {
+                model.setBounds(bounds.offsetBy(dx: 0, dy: 40), of: locked)
+                model.setColor(.blue, of: locked)
+                model.setContents("Changed", of: locked)
+                model.deleteComment(locked)
             }
-            XCTAssertEqual(page.annotations.count, count)
-            XCTAssertEqual(model.revision, 0)
-            XCTAssertEqual(try file.savedData(keepingFile: true), Self.pdf())
-            // The one beside them can still be moved and deleted.
-            Fixtures.asOneStep(undoManager) { model.setBounds(squares[0].bounds.offsetBy(dx: 0, dy: 40), of: squares[0]) }
-            XCTAssertEqual(squares[0].bounds.minY, 140, accuracy: 0.01)
-            Fixtures.asOneStep(undoManager) { model.deleteComment(squares[0]) }
-            XCTAssertEqual(page.annotations.count, count - 1)
+            XCTAssertEqual(locked.bounds, bounds)
+            XCTAssertEqual(locked.color, color)
+            XCTAssertNotEqual(locked.contents, "Changed")
         }
+        XCTAssertEqual(page.annotations.count, count)
+        XCTAssertEqual(model.revision, 0)
+        XCTAssertEqual(try file.savedData(keepingFile: true), Self.pdf())
+        // The one beside them can still be moved and deleted.
+        Fixtures.asOneStep(undoManager) { model.setBounds(squares[0].bounds.offsetBy(dx: 0, dy: 40), of: squares[0]) }
+        XCTAssertEqual(squares[0].bounds.minY, 140, accuracy: 0.01)
+        Fixtures.asOneStep(undoManager) { model.deleteComment(squares[0]) }
+        XCTAssertEqual(page.annotations.count, count - 1)
     }
 
     /// Only what can be seen and changed is selected by a click on the page.
     func testAClickSelectsNeitherLockedNorUnseenAnnotations() throws {
         let (model, _, _) = try Fixtures.open(Self.pdf())
-        model.documentMode = .editing
         let view = PDFView(frame: CGRect(x: 0, y: 0, width: 500, height: 400))
         view.document = model.document
         model.attach(view)
@@ -102,7 +98,6 @@ final class LayerTests: XCTestCase {
         let stamp = PDFAnnotation(bounds: area, forType: .stamp, withProperties: nil)
         model.document.keepAlive(mark.holder)
         model.document.keepAlive(object.holder)
-        model.documentMode = .editing
         for annotation in [mark.annotation, stamp, object.annotation] {
             Fixtures.asOneStep(undoManager) { model.apply(.add([PlacedAnnotation(annotation: annotation, page: page)]), actionName: "Add") }
         }
@@ -142,7 +137,6 @@ final class LayerTests: XCTestCase {
     /// Looking at the layers and choosing them writes nothing.
     func testChoosingLayersChangesNothing() throws {
         let (model, _, file) = try Fixtures.open(Self.pdf())
-        model.documentMode = .editing
         for layer in model.layers(onPage: 0) {
             _ = (layer.title, layer.formInFile, layer.isPrinted)
             XCTAssertEqual(model.canChooseLayer(layer), layer.annotation.shouldDisplay, layer.title)

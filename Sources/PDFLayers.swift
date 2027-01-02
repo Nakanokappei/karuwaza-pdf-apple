@@ -310,15 +310,4 @@ extension ViewerModel {
         pdfView?.drawPagesAgain()
     }
 }
-
-private extension PDFView {
-    /// Has the pages drawn again although nothing of them changed. PDFKit keeps what it has drawn until the box
-    /// shown changes, whatever it is told of the pages; a zoom changed and put back may bring back the old drawing
-    /// (seen on macOS 26).
-    func drawPagesAgain() {
-        let box = displayBox
-        displayBox = box == .mediaBox ? .trimBox : .mediaBox
-        displayBox = box
-    }
-}
 #endif

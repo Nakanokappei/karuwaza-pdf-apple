@@ -97,7 +97,6 @@ final class BlendingColorTests: XCTestCase {
         for state in [nil, "<< /ca 0.5 >>", Self.multiply] {
             for kind in PageNumbersAndWatermarkKind.allCases {
                 let (model, undoManager, file) = try Fixtures.open(Self.data(state: state))
-                model.documentMode = .editing
                 let before = try colors(file.pdf.page(at: 0))
                 var options = PageNumbersAndWatermarkOptions().reset(to: kind)
                 // Small, in the middle of the page, where no patch is.
@@ -113,7 +112,6 @@ final class BlendingColorTests: XCTestCase {
 
     func testRecognizedText() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.data(state: Self.multiply))
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 0)), before = try colors(page)
         let line = RecognizedLine(text: "Read", normalizedBox: CGRect(x: 0.1, y: 0.1, width: 0.3, height: 0.1))
         let (originals, redrawn) = try TextRecognition.pagesWithTextLayer(for: [(page, [line])], in: file.pdf)
@@ -155,7 +153,6 @@ final class BlendingColorTests: XCTestCase {
     /// What is drawn on a page for printing leaves the page's own colors in CMYK.
     func testDrawnOnAPageForPrinting() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.data(state: Self.multiply, group: "/Group << /S /Transparency /CS /DeviceCMYK /I true >>"))
-        model.documentMode = .editing
         let page = try XCTUnwrap(file.pdf.page(at: 0)), expected = Array(try colors(page).dropLast()) + [[255, 0, 0]]
         let source = try XCTUnwrap(PageRedraw.source(of: page)), picture = try seal()
         let redrawn = try XCTUnwrap(PageRedraw.redraw([source]) { source, context in

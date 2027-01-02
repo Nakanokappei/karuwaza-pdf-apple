@@ -156,7 +156,6 @@ final class QuartzLookTests: XCTestCase {
         for (name, box, rotation, version) in Self.pages {
             let contents = Self.page(box: box, rotation: rotation, version: version)
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .editing
             let firstPage = try XCTUnwrap(file.pdf.page(at: 0)), samples = try samples(on: firstPage)
             let annotations = try place(samples, on: firstPage, model, undoManager)
             let data = try file.savedData(keepingFile: false)
@@ -196,7 +195,6 @@ final class QuartzLookTests: XCTestCase {
     func testTheTextOfPageObjectsCanBeFound() throws {
         let contents = Self.page(box: "0 0 400 600", rotation: 0)
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .editing
         let firstPage = try XCTUnwrap(file.pdf.page(at: 0)), objects = Array(try samples(on: firstPage).prefix(9))
         _ = try place(objects, on: firstPage, model, undoManager)
         // As the file was written before: the looks PDFKit writes, drawn into the page.
@@ -219,7 +217,6 @@ final class QuartzLookTests: XCTestCase {
         let contents = Self.page(box: "0 0 400 600", rotation: 0)
         func saved(_ count: Int) throws -> Data {
             let (model, undoManager, file) = try Fixtures.open(contents)
-            model.documentMode = .reviewing
             let firstPage = try XCTUnwrap(file.pdf.page(at: 0))
             for index in 0..<count {
                 let note = PaperStickyNote(text: "同じ文", stickyNoteColor: .yellow, rotation: 0)
@@ -243,13 +240,11 @@ final class QuartzLookTests: XCTestCase {
     func testLooksAreDrawnAnewFromTheFile() throws {
         for (name, box, rotation, _) in Self.pages.suffix(1) {
             let (model, undoManager, file) = try Fixtures.open(Self.page(box: box, rotation: rotation))
-            model.documentMode = .editing
             let samples = try samples(on: try XCTUnwrap(file.pdf.page(at: 0)))
             _ = try place(samples, on: try XCTUnwrap(file.pdf.page(at: 0)), model, undoManager)
             let contents = try file.savedData(keepingFile: false), before = try savedLooks(in: contents)
 
             let (model2, undoManager2, file2) = try Fixtures.open(contents)
-            model2.documentMode = .editing
             let firstPage = try XCTUnwrap(file2.pdf.page(at: 0)), read = firstPage.annotations
             XCTAssertEqual(read.count, samples.count)
             var redrawn: Set<Int> = []
@@ -280,7 +275,6 @@ final class QuartzLookTests: XCTestCase {
     func testLooksStayOnAPageDrawnAgain() throws {
         let contents = Self.page(box: "100 200 500 800", rotation: 90)
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .editing
         let firstPage = try XCTUnwrap(file.pdf.page(at: 0)), samples = try samples(on: firstPage)
         _ = try place(samples, on: firstPage, model, undoManager)
         let before = try savedLooks(in: try file.savedData(keepingFile: false))
@@ -299,7 +293,6 @@ final class QuartzLookTests: XCTestCase {
         for fixture in EncryptedFixture.files {
             let (model, undoManager, file) = try Fixtures.open(fixture.contents)
             if model.isLocked { XCTAssertTrue(model.unlock(password: fixture.openPassword), fixture.kind) }
-            model.documentMode = .reviewing
             let firstPage = try XCTUnwrap(file.pdf.page(at: 0)), corner = firstPage.bounds(for: .mediaBox).origin
             let note = PaperStickyNote(text: "付箋 note", stickyNoteColor: .yellow, rotation: 0)
             let (annotation, holder) = try XCTUnwrap(note.stamp(bounds: CGRect(x: corner.x + 20, y: corner.y + 20, width: 90, height: 90), color: note.annotationColor))

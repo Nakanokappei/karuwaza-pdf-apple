@@ -136,7 +136,6 @@ final class FileFormatTests: XCTestCase {
 
     func testAnnotationsAreWrittenAsTheDocumentSays() throws {
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let pages = [try XCTUnwrap(file.pdf.page(at: 0)), try XCTUnwrap(file.pdf.page(at: 1))]
         let samples = [try uprightSamples(on: pages[0]), turnedSamples(on: pages[1])]
         for (page, samples) in zip(pages, samples) {
@@ -215,7 +214,6 @@ final class FileFormatTests: XCTestCase {
         XCTAssertEqual(again, try XCTUnwrap(JSONSerialization.jsonObject(with: Data(Self.star.utf8)) as? NSDictionary))
 
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let firstPage = try XCTUnwrap(file.pdf.page(at: 0))
         var line = PageObject(kind: .line)
         (line.stroke, line.strokeWidth, line.isFalling) = (.black, 3, true)
@@ -277,7 +275,6 @@ final class FileFormatTests: XCTestCase {
         let name = "Seal of the company", description = try document()
         XCTAssertTrue(description.contains("`\(name)`") && description.contains("`KaruwazaName`") && description.contains("| `name` |"))
         let (model, undoManager, file) = try Fixtures.open(Self.contents)
-        model.documentMode = .editing
         let firstPage = try XCTUnwrap(file.pdf.page(at: 0))
         try place(.init(mark(.check, on: firstPage), CGRect(x: 200, y: 200, width: 16, height: 16), key: "KaruwazaMark", value: "Check 0 Horizontal"),
                   on: firstPage, model, undoManager)
@@ -312,7 +309,6 @@ final class FileFormatTests: XCTestCase {
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 600] /Annots [\(values.indices.map { "\($0 + 4) 0 R" }.joined(separator: " "))] >>",
         ] + annotations)
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .editing
         let firstPage = try XCTUnwrap(file.pdf.page(at: 0))
         XCTAssertEqual(firstPage.annotations.count, values.count)
         for annotation in firstPage.annotations { XCTAssertNil(valueRead(from: annotation)) }
@@ -341,7 +337,6 @@ final class FileFormatTests: XCTestCase {
             "<< /Type /XObject /Subtype /Form /BBox [0 0 40 40] /Length 24 >>\nstream\n1 0 0 rg 0 0 40 40 re f \nendstream",
         ])
         let (model, undoManager, file) = try Fixtures.open(contents)
-        model.documentMode = .editing
         let firstPage = try XCTUnwrap(file.pdf.page(at: 0))
         let object = try XCTUnwrap(firstPage.annotations.first)
         XCTAssertTrue(object.isPageObject)

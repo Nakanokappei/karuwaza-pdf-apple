@@ -79,14 +79,6 @@ struct OCRDialog: View {
                 }
             }
             .noticeAlert("OCR", message: $session.notice)
-            .background {
-                Color.clear.alert("Change to Editing?", isPresented: $session.isAskingToEdit) {
-                    Button("Change and Embed") { save(session.embedTextInEditing()) }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("Text can be embedded in the document only in Editing.")
-                }
-            }
     }
 
     // MARK: Layout

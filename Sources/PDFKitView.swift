@@ -124,9 +124,7 @@ final class ScrollWheelForwarder {
     }
 }
 #else
-/// Takes the taps on the pages that are not for PDFKit. One on a form field outside Viewing does
-/// nothing, before PDFKit would open the field for typing: the form is filled in Viewing only
-/// (DocumentMode.swift), and PDFKit has no switch for it. One on the tab of an arrow sticky note
+/// Takes the taps on the pages that are not for PDFKit. One on the tab of an arrow sticky note
 /// goes to its arrow, and one on an annotation that can be changed selects it. Every other tap reaches PDFKit as before; PDFKit's own taps wait for this one
 /// to give up. It is a delegate of
 /// its own: the PDFView is already the delegate of PDFKit's gestures.
@@ -143,7 +141,7 @@ final class PageTapTaker: NSObject, UIGestureRecognizerDelegate {
         view.addGestureRecognizer(tap)
     }
 
-    /// Does nothing for a tap on a form field.
+    /// Goes to the arrow of the tab tapped, or selects the annotation tapped.
     @objc private func takeTap() {
         guard let pdfView, let model = pdfView.model else { return }
         let point = tap.location(in: pdfView)
@@ -159,12 +157,12 @@ final class PageTapTaker: NSObject, UIGestureRecognizerDelegate {
         guard let pdfView, let model = pdfView.model else { return false }
         let point = touch.location(in: pdfView)
         return model.pressableTab(at: point, in: pdfView) != nil
-            || model.annotationToSelectWithClick(atView: point) != nil || (!model.canFillForms && pdfView.isFormField(at: point))
+            || model.annotationToSelectWithClick(atView: point) != nil
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        // Only the taps: scrolling and zooming that start on a field or a tab go on as before.
+        // Only the taps: scrolling and zooming that start on a tab or an annotation go on as before.
         other is UITapGestureRecognizer && other !== tap
     }
 }
@@ -242,7 +240,7 @@ extension UIWindow {
 final class KeyboardlessPDFView: LinkCheckingPDFView {
     override var canBecomeFirstResponder: Bool { false }
 
-    /// Takes a tap on a form field outside Viewing, or on an arrow sticky note's tab.
+    /// Takes a tap on an arrow sticky note's tab, or on an annotation to select.
     private let pageTapTaker = PageTapTaker()
 
     override func didMoveToSuperview() {
@@ -670,3 +668,14 @@ extension PDFKitView: UIViewRepresentable {
     }
 }
 #endif
+
+extension PDFView {
+    /// Has the pages drawn again although nothing of them changed. PDFKit keeps what it has drawn until the box
+    /// shown changes, whatever it is told of the pages; a zoom changed and put back may bring back the old drawing
+    /// (seen on macOS 26).
+    func drawPagesAgain() {
+        let box = displayBox
+        displayBox = box == .mediaBox ? .trimBox : .mediaBox
+        displayBox = box
+    }
+}

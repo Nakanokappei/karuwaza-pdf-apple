@@ -23,7 +23,6 @@ final class FilmStickyNoteTests: XCTestCase {
 
     private func open(_ data: Data? = nil) throws -> (ViewerModel, UndoManager, PDFFileDocument) {
         let opened = try Fixtures.open(try data ?? XCTUnwrap(Fixtures.document(pages: [{ _ in }], mediaBox: a4).dataRepresentation()))
-        opened.0.documentMode = .reviewing
         return opened
     }
 
@@ -193,24 +192,15 @@ final class FilmStickyNoteTests: XCTestCase {
         _ = try film(on: page)
     }
 
-    /// Viewing neither places nor changes one, Reviewing and Editing do, and a file that forbids
-    /// comments says why, as for the other sticky notes.
-    func testFilmIsForReviewingAndEditing() throws {
+    /// A file that forbids comments says why none is placed, as for the other sticky notes.
+    func testFilmIsRefusedByThePermissions() throws {
         XCTAssertEqual(AnnotationTool.filmStickyNote.category, .stickyNotes)
-        for mode in [DocumentMode.reviewing, .editing] {
-            let (model, undoManager, file) = try open()
-            let page = try XCTUnwrap(file.pdf.page(at: 0))
-            model.documentMode = mode
-            try place(at: CGPoint(x: 200, y: 300), on: page, model, undoManager)
-            XCTAssertTrue(model.canChange(try film(on: page).annotation))
-            model.documentMode = .viewing
-            XCTAssertFalse(model.canChange(try film(on: page).annotation))
-            model.placeStickyNote(.filmStickyNote, on: page, from: CGPoint(x: 200, y: 500), to: CGPoint(x: 200, y: 500))
-            XCTAssertEqual(page.annotations.count, 1)
-            XCTAssertNil(model.editingComment)
-        }
+        let (model, undoManager, file) = try open()
+        let page = try XCTUnwrap(file.pdf.page(at: 0))
+        try place(at: CGPoint(x: 200, y: 300), on: page, model, undoManager)
+        XCTAssertTrue(model.canChange(try film(on: page).annotation))
         let restricted = Fixtures.restrictedLikeTheTaxForm(Fixtures.document(pages: [{ _ in }], mediaBox: a4))
-        let (refused, _) = Fixtures.model(for: restricted, mode: .reviewing)
+        let (refused, _) = Fixtures.model(for: restricted)
         refused.placeStickyNote(.filmStickyNote, on: try XCTUnwrap(restricted.page(at: 0)), from: CGPoint(x: 200, y: 300), to: CGPoint(x: 200, y: 300))
         XCTAssertNotNil(refused.editFailure)
         XCTAssertNil(refused.editingComment)

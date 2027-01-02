@@ -6,8 +6,8 @@ import XCTest
 /// What the tests of the panels share.
 @MainActor
 class PanelTestCase: XCTestCase {
-    func model(mode: DocumentMode) -> ViewerModel {
-        Fixtures.model(for: Fixtures.document(pages: [{ Fixtures.drawText("Text", in: $0) }]), mode: mode).0
+    func model() -> ViewerModel {
+        Fixtures.model(for: Fixtures.document(pages: [{ Fixtures.drawText("Text", in: $0) }])).0
     }
 
     /// Empty defaults that only the running test reads and writes. With one fixed name, two test runs

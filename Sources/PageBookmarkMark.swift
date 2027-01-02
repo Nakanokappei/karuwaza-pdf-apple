@@ -4,7 +4,7 @@ import SwiftUI
 /// The bookmark mark at the top right corner of a page or its thumbnail: blue when the page has a
 /// bookmark of its own, and nothing to see when it has none, as in Kindle. A click or tap in the
 /// corner adds or deletes the bookmark either way. The mark is only drawn on screen; what is saved is the PDF's bookmark.
-/// It works in every mode. Where the file's permissions forbid changing the document the mark is
+/// Where the file's permissions forbid changing the document the mark is
 /// only shown, and a click goes on to the page under it.
 struct PageBookmarkMark: View {
     let model: ViewerModel
