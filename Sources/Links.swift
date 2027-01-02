@@ -74,13 +74,14 @@ class LinkCheckingPDFView: PDFView {
 
     #if os(macOS)
     /// A click on the tab of an arrow sticky note goes to its arrow, and one on an annotation that
-    /// can be changed selects it.
+    /// can be changed selects it. With the Hand Tool a press moves the pages instead (HandTool.swift).
     override func mouseDown(with event: NSEvent) {
         if let model, let tab = model.pressableTab(at: convert(event.locationInWindow, from: nil), in: self) {
             window?.makeFirstResponder(self)
             model.goToArrow(ofTab: tab)
             return
         }
+        if let model, model.annotationTool == .hand, useHand(for: event) { return }
         let point = convert(event.locationInWindow, from: nil)
         if let model, let placed = model.annotationToSelectWithClick(
             atView: CGPoint(x: point.x, y: isFlipped ? point.y : bounds.height - point.y)), isClick(event) {
@@ -90,6 +91,10 @@ class LinkCheckingPDFView: PDFView {
             return
         }
         super.mouseDown(with: event)
+    }
+
+    override func setCursorFor(_ area: PDFAreaOfInterest) {
+        if !setHandCursor(for: area) { super.setCursorFor(area) }
     }
 
     /// Whether the button pressed goes up again on the spot. Otherwise the drag is given back to

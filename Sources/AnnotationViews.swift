@@ -1,7 +1,7 @@
 import PDFKit
 import SwiftUI
 
-/// The Tools menu in the menu bar, for the focused window: Select Text, on the Mac the tools of the vertical
+/// The Tools menu in the menu bar, for the focused window: the Hand Tool and Select Text, on the Mac the tools of the vertical
 /// toolbar, those that fill in, and a submenu Annotate with all that is for annotations only.
 struct ToolCommands: Commands {
     @MenuViewerModel private var model
@@ -10,6 +10,7 @@ struct ToolCommands: Commands {
         CommandMenu("Tools") {
             // Without a focused, unlocked document there is nothing to use them on.
             if let model, !model.isLocked {
+                AnnotationToolToggle(model: model, tool: .hand)
                 AnnotationToolToggle(model: model, tool: .selectText)
                 #if os(macOS)
                 ForEach(PageObjectTool.groups, id: \.self) { group in
@@ -28,13 +29,14 @@ struct ToolCommands: Commands {
                 // Filling in the document is no annotating.
                 AnnotationCategorySubmenus(model: model, categories: AnnotationCategory.withTools.filter(\.isFillingIn))
             } else {
+                Button("Hand Tool") {}.disabled(true)
                 Button("Select Text") {}.disabled(true)
             }
         }
     }
 }
 
-/// The tools that select, then a submenu for each category: the iOS annotate menu. The Mac's panels (ToolPanels.swift) list the same categories, and the iOS tool
+/// The Hand Tool and the tools that select, then a submenu for each category: the iOS annotate menu. The Mac's panels (ToolPanels.swift) list the same categories, and the iOS tool
 /// strip (AnnotationToolStrip.swift) the one of the picked tool.
 struct AnnotationActions: View {
     let model: ViewerModel
@@ -368,7 +370,7 @@ struct AnnotationCanvas: View {
             guard let start = points.first, let end = points.last else { return }
             switch model.annotationTool {
             // FillInPreview shows what fills in the document; the sticky notes have previews of their own.
-            case .selectText, .selectAnnotation, .note, .check, .fillSquare, .fillCircle, .circleAround,
+            case .hand, .selectText, .selectAnnotation, .note, .check, .fillSquare, .fillCircle, .circleAround,
                  .roundedBoxAround, .strikeLine, .oneLineText, .textInBoxes, .signature, .seal, .paperStickyNote,
                  .arrowStickyNote, .filmStickyNote, .callout, .insertText:
                 break

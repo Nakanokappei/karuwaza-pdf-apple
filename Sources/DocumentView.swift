@@ -676,7 +676,7 @@ struct DocumentView: View {
                 .overlay { PageBookmarkMarks(model: model) }
                 .overlay {
                     // Marking Black Out areas takes drags first; otherwise a drawing tool takes
-                    // taps and drags, and Select Text leaves them to PDFKit.
+                    // taps and drags, and the Hand Tool and Select Text leave them to the page view.
                     if model.isMarkingBlackOut {
                         BlackOutCanvas(model: model)
                     } else if let tool = model.pageObjectTool {
@@ -684,7 +684,7 @@ struct DocumentView: View {
                         if tool == .selection { AnnotationSelectionCanvas(model: model) } else { PageObjectCanvas(model: model) }
                     } else {
                         switch model.annotationTool {
-                        case .selectText: ArrowGoneToRing(model: model).allowsHitTesting(false)
+                        case .hand, .selectText: ArrowGoneToRing(model: model).allowsHitTesting(false)
                         case .selectAnnotation: AnnotationSelectionCanvas(model: model)
                         default: AnnotationCanvas(model: model)
                         }
@@ -788,7 +788,7 @@ struct DocumentView: View {
 
     /// Text markup and drawing tools; the icon shows the tool in use.
     private var annotateMenu: some View {
-        Menu("Annotate", systemImage: model.annotationTool == .selectText
+        Menu("Annotate", systemImage: model.annotationTool.isForReading
              ? "pencil.tip.crop.circle" : model.annotationTool.systemImage) {
             AnnotationActions(model: model)
         }

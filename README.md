@@ -13,6 +13,7 @@ This repository is for the Apple platforms. The current version is 0.5.0, still 
 **Reading**
 
 - Single page or two-up, continuous scrolling, zoom, Actual Size, rulers, and Hide Margins, which enlarges the content without changing the file
+- The Hand Tool, in use until another tool is picked: on the Mac a drag moves the page, and on all systems a click or tap selects no annotation, so nothing is changed by mistake
 - Find in the document, which ignores the difference between full-width and half-width characters and the spaces and line breaks beside Japanese text
 - Thumbnails, bookmarks and a list of comments in the sidebar, which on the Mac are panels like those with tools
 - Panels on the Mac: any of them can be a tab beside any other, stand above or below others at the left or right of the pages, be folded to its heading, or float. What cannot be used in the document is dimmed. View > Show Panels hides and shows them all at once. Where a window is narrow, those at the right are icons that open them
@@ -120,6 +121,7 @@ The tests run on macOS and make their own PDFs. A few also use PDFs that are not
 | `WrittenAnew`, `ContentRemoval` | Writing the whole file anew, without what was removed, and pages as files of their own |
 | `JPEG2000Palettes` | Showing pictures PDFKit leaves out |
 | `Annotations`, `AnnotationViews`, `ToolPanels`, `AnnotationToolStrip` | Annotation tools and their panels |
+| `HandTool` | The Hand Tool, which moves the pages and is in use until another tool is picked |
 | `Panel`, `Panels`, `PanelArrangement`, `PanelDocks` | The panels of the Mac: which there are, where each is, and the columns and tabs they are in |
 | `PanelHeading`, `PanelDragging`, `FloatingPanel` | What all panels and toolbars of the Mac share: closing, options, dragging and floating |
 | `ElementsPanel` | The Elements panel |

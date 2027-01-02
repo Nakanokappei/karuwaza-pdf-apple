@@ -244,6 +244,7 @@ final class AnnotationEditTests: XCTestCase {
         view.document = document
         view.layoutDocumentView()
         model.attach(view)
+        model.annotationTool = .selectText
         let rect = try XCTUnwrap(model.viewRect(of: square.bounds, on: page))
         let middle = CGPoint(x: rect.midX, y: rect.midY)
         XCTAssertNotNil(model.annotationToSelectWithClick(atView: middle))

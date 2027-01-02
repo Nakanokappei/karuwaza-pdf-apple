@@ -4,7 +4,7 @@ import SwiftUI
 
 /// The horizontal toolbar of a file tab, under the tab bar (as in a browser) unless it was dragged to the
 /// bottom of the window or out of it (ToolbarDocking.swift): the find
-/// results, the tools that select, the buttons that open OCR, Organize & Combine Pages and Compress PDF, and the
+/// results, the Hand Tool and the tools that select, the buttons that open OCR, Organize & Combine Pages and Compress PDF, and the
 /// Find field. The panels are opened in View > Panels. Page navigation, Page Display and zoom are in the status
 /// bar along the bottom (`StatusBar`), as in Word.
 ///

@@ -222,7 +222,7 @@ final class FillInTests: XCTestCase {
             Fixtures.asOneStep(undoManager) {
                 model.fillIn(on: file.pdf.page(at: 0)!, from: CGPoint(x: 200, y: 100), to: CGPoint(x: 290, y: 190))
             }
-            XCTAssertEqual(model.annotationTool, .selectText)
+            XCTAssertEqual(model.annotationTool, .hand)
             XCTAssertNil(model.pictureToPlace)
             let signed = try XCTUnwrap(file.pdf.page(at: 0))
             try assertShows(kind, on: signed, "with a signature")

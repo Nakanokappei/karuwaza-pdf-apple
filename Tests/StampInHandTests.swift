@@ -119,7 +119,7 @@ final class StampInHandTests: XCTestCase {
         let (restricted, _) = Fixtures.model(for: Fixtures.restrictedLikeTheTaxForm(Fixtures.document(pages: [{ _ in }])))
         restricted.pickUp(StampInHand(stamp(), mode: .once))
         XCTAssertNil(restricted.stampInHand)
-        XCTAssertEqual(restricted.annotationTool, .selectText)
+        XCTAssertEqual(restricted.annotationTool, .hand)
     }
 
     /// For those who cannot point at a place.

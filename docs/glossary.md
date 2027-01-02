@@ -45,6 +45,12 @@ These names are written into files and must not change, or what people have kept
 
 A stamp another app put on a page is listed as "Stamp" too. A signature, mark or text placed here is listed by its own name.
 
+## Tools for reading
+
+| Interface (English) | Interface (Japanese) | Code |
+|---|---|---|
+| Hand Tool | 手のひらツール | `AnnotationTool.hand`, in use until another tool is picked and after one is ended (`endAnnotationTool()`) |
+
 ## Elements and Layers
 
 | Interface (English) | Interface (Japanese) | Code |

@@ -63,7 +63,7 @@ extension ViewerModel {
         guard !isLocked, pageCount > 0, permitsChangingPages() else { return }
         endFormFieldTyping()
         // The drawing tools would take the same drags.
-        annotationTool = .selectText
+        endAnnotationTool()
         blackOutAreas = []
     }
 

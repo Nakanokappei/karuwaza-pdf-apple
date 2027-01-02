@@ -233,7 +233,7 @@ final class PageObjectTests: XCTestCase {
         model.annotationTool = .rectangle
         XCTAssertNil(model.pageObjectTool, "one tool at a time")
         model.pick(.star)
-        XCTAssertEqual(model.annotationTool, .selectText)
+        XCTAssertEqual(model.annotationTool, .hand)
     }
 
     func testEyedropperAndMeasure() throws {

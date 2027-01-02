@@ -10,7 +10,7 @@ final class AnnotationCategoryTests: XCTestCase {
         let listed = AnnotationTool.selecting + AnnotationCategory.allCases.flatMap(\.tools)
         let inSheets = AnnotationTool.allCases.filter(\.placesPicture)
         XCTAssertEqual((listed + inSheets).map(\.rawValue).sorted(), AnnotationTool.allCases.map(\.rawValue).sorted())
-        XCTAssertEqual(AnnotationTool.selecting, [.selectText, .selectAnnotation])
+        XCTAssertEqual(AnnotationTool.selecting, [.hand, .selectText, .selectAnnotation])
         XCTAssertEqual(AnnotationCategory.allCases.flatMap(\.markups).map(\.rawValue).sorted(),
                        TextMarkup.allCases.map(\.rawValue).sorted())
     }
@@ -38,7 +38,7 @@ final class AnnotationCategoryTests: XCTestCase {
             model.annotationTool = tool
             XCTAssertEqual(model.toolStripCategory, tool.category, tool.rawValue)
             model.endAnnotationTool()
-            XCTAssertEqual(model.annotationTool, .selectText, tool.rawValue)
+            XCTAssertEqual(model.annotationTool, .hand, tool.rawValue)
             XCTAssertNil(model.toolStripCategory, tool.rawValue)
         }
     }
