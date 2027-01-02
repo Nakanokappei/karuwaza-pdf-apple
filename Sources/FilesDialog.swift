@@ -16,6 +16,23 @@ extension View {
     }
 }
 
+/// The buttons below the contents, at the right. On an iPhone they do not fit beside one another in every language,
+/// and then stand one below the other.
+struct FilesDialogFooter<Buttons: View>: View {
+    @ViewBuilder let buttons: Buttons
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                Spacer(minLength: 0)
+                buttons
+            }
+            VStack(spacing: 10) { buttons }
+        }
+        .padding(12)
+    }
+}
+
 extension URL {
     /// Writes a PDF made in one of these windows to a file, new or there already.
     func writePDF(_ data: Data) async throws {
@@ -75,6 +92,11 @@ final class FilesDialogWindow: NSObject, NSWindowDelegate {
         return await withCheckedContinuation { continuation in
             panel.beginSheetModal(for: window) { continuation.resume(returning: $0 == .OK ? panel.url : nil) }
         }
+    }
+
+    /// Opens a file made in the window. A window that has it open already goes on showing what it showed.
+    static func openSavedFile(at url: URL) {
+        if NSDocumentController.shared.document(for: url) == nil { MacAppDelegate.openDocument(at: url) }
     }
 
     private init(_ title: String, undoManager: UndoManager?, mayClose: @escaping (NSWindow) -> Bool) {

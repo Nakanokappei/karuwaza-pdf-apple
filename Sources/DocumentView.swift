@@ -432,7 +432,7 @@ struct DocumentView: View {
             // Open already as a place in it is chosen in the Lounge. A document that is only being
             // opened for it takes the place from the history (see `goOnReading`).
             .onChange(of: OpenHistory.shared.chosenPlace) { _, chosen in
-                guard let chosen, let fileURL, fileURL.resolvingSymlinksInPath().path == chosen.path else { return }
+                guard let chosen, let fileURL, fileURL.resolvedPath == chosen.path else { return }
                 _ = OpenHistory.shared.takePlaceToGoOnFrom(of: fileURL)
                 model.goOnReading(at: chosen.place)
             }

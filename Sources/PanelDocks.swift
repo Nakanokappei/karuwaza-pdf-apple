@@ -53,8 +53,8 @@ struct PanelDocks: ViewModifier {
     }
 }
 
-/// Marks where panels would go.
-private struct DropMark: View {
+/// Marks where the panels or the toolbar that are dragged would go.
+struct DropMark: View {
     var body: some View {
         Rectangle()
             .fill(Color.accentColor.opacity(0.35))

@@ -31,7 +31,7 @@ enum FileMoving {
 
     /// Where a file goes in another folder. Nil when it is in that folder already.
     nonisolated static func destination(of url: URL, in folder: URL) throws(Failure) -> URL? {
-        guard url.deletingLastPathComponent().resolvingSymlinksInPath().path != folder.resolvingSymlinksInPath().path else { return nil }
+        guard url.deletingLastPathComponent().resolvedPath != folder.resolvedPath else { return nil }
         let destination = folder.appending(path: url.lastPathComponent, directoryHint: .notDirectory)
         try checkIsFree(destination)
         return destination
@@ -45,8 +45,8 @@ enum FileMoving {
         func take(_ isIt: (URL) -> Bool) -> URL? { remaining.firstIndex(where: isIt).map { remaining.remove(at: $0) } }
         var places: [OpenedFile.ID: URL] = [:]
         for (file, _) in files {
-            guard let path = OpenHistory.location(of: file)?.resolvingSymlinksInPath().path else { continue }
-            places[file.id] = take { $0.resolvingSymlinksInPath().path == path }
+            guard let path = OpenHistory.location(of: file)?.resolvedPath else { continue }
+            places[file.id] = take { $0.resolvedPath == path }
         }
         for (file, url) in files where places[file.id] == nil {
             places[file.id] = take { $0.lastPathComponent == url.lastPathComponent }
@@ -71,8 +71,8 @@ enum FileMoving {
     /// Puts a file in the Trash, or on iOS in Recently Deleted, and returns where it is there. Not one that
     /// is open: its window would go on with a file the person has thrown away, or lose what was not saved.
     static func putInTrash(_ file: OpenedFile, at url: URL, in history: OpenHistory = .shared) async throws -> URL {
-        let paths = Set(OpenDocuments.shared.paths.map { URL(filePath: $0).resolvingSymlinksInPath().path })
-        guard !paths.contains(url.resolvingSymlinksInPath().path) else { throw Failure.isOpen(file.name) }
+        let paths = Set(OpenDocuments.shared.paths.map { URL(filePath: $0).resolvedPath })
+        guard !paths.contains(url.resolvedPath) else { throw Failure.isOpen(file.name) }
         return try await url.withSecurityScopedAccess {
             // Not on the main thread, as it waits for others that use the file.
             let trashedURL = try await Task.detached { try trashOnDisk(url) }.value

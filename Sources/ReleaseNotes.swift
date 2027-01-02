@@ -72,11 +72,7 @@ struct ReleaseNotesSection: View {
                 VStack(alignment: .leading, spacing: 4) { nameAndDate(of: release) }
             }
             Spacer(minLength: 0)
-            Image(systemName: isOpen ? "chevron.down" : "chevron.forward")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(minWidth: 14)
-                .accessibilityHidden(true)
+            FoldingChevron(isOpen: isOpen)
         }
         .padding(.vertical, 4)
         // The empty space belongs to the button as well.
